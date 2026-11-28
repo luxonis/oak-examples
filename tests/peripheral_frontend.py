@@ -17,6 +17,25 @@ logger = logging.getLogger(__name__)
 FRONTEND_URL = "http://127.0.0.1:8082"
 
 
+@contextmanager
+def temporary_directory(prefix):
+    """Remove test files, allowing Windows time to release file locks."""
+    directory = TemporaryDirectory(prefix=prefix)
+    try:
+        yield directory.name
+    finally:
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                directory.cleanup()
+                break
+            except PermissionError:
+                if os.name != "nt" or time.monotonic() >= deadline:
+                    raise
+                logger.debug("Waiting for Windows to release %s", directory.name)
+                time.sleep(0.25)
+
+
 def stop_process_tree(process):
     """Stop the subprocess and its descendants, including build workers."""
     if os.name == "nt":
@@ -70,7 +89,7 @@ def build_frontend(source: Path, timeout: float):
     if int(version.lstrip("v").split(".")[0]) < 22:
         raise RuntimeError(f"Frontend tests require Node.js 22+; found {version}.")
     logger.info("Building %s with Node.js %s", source, version)
-    with TemporaryDirectory(prefix="oak-frontend-") as directory:
+    with temporary_directory(prefix="oak-frontend-") as directory:
         frontend = Path(directory) / "frontend"
         shutil.copytree(
             source,

@@ -6,7 +6,6 @@ import pytest
 import time
 from collections import deque
 from contextlib import ExitStack
-from tempfile import TemporaryDirectory
 import threading
 from pathlib import Path
 from venv import EnvBuilder
@@ -20,6 +19,7 @@ from peripheral_frontend import (
     check_frontend,
     check_frontend_ports,
     stop_process_tree,
+    temporary_directory,
 )
 from constants import KNOWN_FAILING, IGNORED_WARNINGS
 
@@ -64,7 +64,7 @@ def test_example_runs_in_peripheral(example_dir, example_test_args):
                 )
             )
         venv_dir = Path(
-            stack.enter_context(TemporaryDirectory(prefix="oak-test-venv-"))
+            stack.enter_context(temporary_directory(prefix="oak-test-venv-"))
         )
         env_exe = venv_dir / (
             "Scripts/python.exe" if os.name == "nt" else "bin/python3"
