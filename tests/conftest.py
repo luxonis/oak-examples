@@ -4,6 +4,7 @@ import os
 import logging
 
 from constants import STARTUP_TIMEOUT_SECONDS
+from example_layout import resolve_example
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -22,6 +23,18 @@ def pytest_addoption(parser):
         type=int,
         default=30,
         help="Timeout for script execution (default: 30s).",
+    )
+    parser.addoption(
+        "--startup-timeout",
+        type=float,
+        default=300,
+        help="Frontend app pipeline/HTTP startup deadline in seconds (default: 300).",
+    )
+    parser.addoption(
+        "--frontend-build-timeout",
+        type=float,
+        default=600,
+        help="Deadline for each npm install/build step in seconds (default: 600).",
     )
     parser.addoption(
         "--depthai-version",
@@ -70,7 +83,7 @@ def pytest_addoption(parser):
         "--device",
         default="",
         type=str,
-        help="Device to perform standalone tests on. If testing just peripheral then not required.",
+        help="Device name, or ID/IP for custom frontend and standalone apps.",
     )
     parser.addoption(
         "--device-password",
@@ -92,6 +105,8 @@ def test_args(request):
     args = {
         "root_dir": request.config.getoption("--root-dir"),
         "timeout": request.config.getoption("--timeout"),
+        "startup_timeout": request.config.getoption("--startup-timeout"),
+        "frontend_build_timeout": request.config.getoption("--frontend-build-timeout"),
         "depthai_version": request.config.getoption("--depthai-version"),
         "depthai_nodes_version": request.config.getoption("--depthai-nodes-version"),
         "environment_variables": request.config.getoption("--environment-variables"),
@@ -127,35 +142,20 @@ def pytest_generate_tests(metafunc):
     if "example_dir" in metafunc.fixturenames:
         root_dirs = metafunc.config.getoption("--root-dir")
         exp_dirs = set()  # Use a set to avoid duplicates
-        is_standalone_test = metafunc.module.__name__ == "test_examples_standalone"
-
         for root_dir in root_dirs:
             for dirpath, dirnames, filenames in os.walk(root_dir):
+                dirnames[:] = [
+                    name
+                    for name in dirnames
+                    if name not in ("node_modules", "dist", "__pycache__")
+                    and not name.startswith(".")
+                ]
                 example_dir = Path(dirpath)
-                backend_dir = example_dir / "backend"
-                backend_requirements = (
-                    backend_dir / "requirements.txt",
-                    backend_dir / "src" / "requirements.txt",
-                )
-                if (
-                    is_standalone_test
-                    and "oakapp.toml" in filenames
-                    and any(path.is_file() for path in backend_requirements)
-                    and (backend_dir / "src" / "main.py").is_file()
-                ):
+                layout = resolve_example(example_dir)
+                if layout:
                     exp_dirs.add(example_dir)
-                    if "backend" in dirnames:
+                    if layout.main != example_dir / "main.py" and "backend" in dirnames:
                         dirnames.remove("backend")
-                    continue
-
-                if "main.py" in filenames and "requirements.txt" in filenames:
-                    exp_dirs.add(example_dir)
-                elif "main.py" in filenames and "requirements.txt" not in filenames:
-                    logger.info(
-                        f"Skipping {dirpath} because it has no requirements.txt"
-                    )
-                elif "main.py" not in filenames and "requirements.txt" in filenames:
-                    logger.info(f"Skipping {dirpath} because it has no main.py")
 
         exp_dirs = sorted(exp_dirs)  # Sort for consistency
         metafunc.parametrize("example_dir", exp_dirs, ids=[str(p) for p in exp_dirs])

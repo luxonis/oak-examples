@@ -20,6 +20,7 @@ from utils import (
     local_base_image,
 )
 from constants import KNOWN_FAILING
+from example_layout import resolve_example
 
 logger = logging.getLogger()
 logging.basicConfig(level=logging.INFO)
@@ -52,52 +53,16 @@ def test_example_runs_in_standalone(example_dir, example_test_args):
     # Time that device is waiting before timing out, set for RVC4 tests
     os.environ["DEPTHAI_SEARCH_TIMEOUT"] = "30000"
 
-    main_script = example_dir / "main.py"
-    requirements_path = example_dir / "requirements.txt"
+    layout = resolve_example(example_dir)
     oakapp_toml = example_dir / "oakapp.toml"
-
-    if not (
-        oakapp_toml.exists() and main_script.exists() and requirements_path.exists()
-    ):
-        logger.debug(
-            "Checking for a frontend/backend standalone app layout. Expected layout: "
-            "<root>/oakapp.toml, <root>/backend/requirements.txt, and "
-            "<root>/backend/src/main.py."
+    if layout is None or not oakapp_toml.is_file():
+        pytest.skip(
+            f"Skipping {example_dir}, no compatible standalone app layout found."
         )
-        candidate_root = example_dir if oakapp_toml.exists() else example_dir.parents[1]
-        fallback_oak = candidate_root / "oakapp.toml"
-        fallback_main = candidate_root / "backend" / "src" / "main.py"
-        fallback_requirements = next(
-            (
-                path
-                for path in (
-                    candidate_root / "backend" / "requirements.txt",
-                    candidate_root / "backend" / "src" / "requirements.txt",
-                )
-                if path.exists()
-            ),
-            None,
-        )
-
-        if fallback_oak.exists() and fallback_main.exists() and fallback_requirements:
-            logger.debug("Frontend/backend standalone app layout confirmed.")
-            oakapp_toml = fallback_oak
-            main_script = fallback_main
-            requirements_path = fallback_requirements
-            example_dir = candidate_root
-        else:
-            pytest.skip(
-                f"Skipping {example_dir}, no compatible standalone app layout found."
-            )
-
-    if not main_script.exists():
-        pytest.skip(f"Skipping {example_dir}, no main.py found.")
-    if not requirements_path.exists():
-        pytest.skip(f"Skipping {example_dir}, no requirements.txt found.")
 
     setup_env(
         base_dir=example_dir,
-        requirements_path=requirements_path,
+        requirements_path=layout.requirements,
         depthai_version=example_test_args["depthai_version"],
         depthai_nodes_version=example_test_args["depthai_nodes_version"],
         oakapp_toml_path=oakapp_toml,
