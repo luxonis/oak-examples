@@ -1,6 +1,5 @@
 import logging
 import os
-import time
 import depthai as dai
 from pathlib import Path
 from depthai_nodes.runtime import serve_frontend
@@ -38,9 +37,6 @@ with serve_frontend(
         pipeline.start()
         print("Pipeline started.")
         print("Running pipeline...")
-
-        time.sleep(10)
-        raise RuntimeError("INTENTIONAL_CI_FAILURE: raw-stream runtime fault")
 
         while pipeline.isRunning():
             key_pressed = visualizer.waitKey(1)
