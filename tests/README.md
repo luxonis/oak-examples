@@ -12,6 +12,8 @@ source .venv/bin/activate  # Windows: .venv\Scripts\activate
 python -m pip install -r tests/requirements.txt
 ```
 
+Custom frontend tests require Node.js 22+ and npm. The peripheral Docker image includes them; the native peripheral launch scripts install Node into their test virtual environment.
+
 ## CI Python versions
 
 Both workflows default to **Python 3.12**. Set `python_version` to `3.10`, `3.12`, `3.14`, or `all` for Linux peripheral tests. PR tests, Windows/macOS jobs, and standalone runners use 3.12; standalone app runtimes are defined in `oakapp.toml`.
