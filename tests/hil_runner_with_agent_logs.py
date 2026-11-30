@@ -8,6 +8,7 @@ reserved and before hil_runner restores camera power and frees the reservation.
 """
 
 import gzip
+import logging
 import os
 import subprocess
 import sys
@@ -16,6 +17,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from hil_framework.lib_testbed.tools import hil
+
+logger = logging.getLogger(__name__)
 
 
 def run_camera(camera, *arguments, timeout=60):
@@ -134,7 +137,7 @@ def collect_agent_logs(testbed, reservation_name, output_dir):
             )
         except OSError:
             pass
-        print("Warning: some OAK device logs could not be collected.", file=sys.stderr)
+        logger.warning("Some OAK device logs could not be collected.")
 
 
 def main():
@@ -178,7 +181,7 @@ def main():
             server.ssh = ssh
 
     def collect(server):
-        print("Test commands failed, collecting OAK agent logs.", flush=True)
+        logger.info("Test commands failed, collecting OAK agent logs.")
         collect_agent_logs(
             server.testbed_name, runner.args.reservation_name, Path(output_dir)
         )
