@@ -1,12 +1,21 @@
-"""Collect OAK device diagnostics through the reserved testbed's HIL tools."""
+"""Run hil_runner and collect OAK agent logs on this machine if the test commands fail.
+
+Set OAK_AGENT_LOGS_DIR to the local directory where the logs should be saved.
+Without it, this behaves like plain hil_runner.
+
+Logs are collected right after the commands fail, while the testbed is still
+reserved and before hil_runner restores camera power and frees the reservation.
+"""
 
 import gzip
-import json
+import os
 import subprocess
 import sys
 import zlib
 from pathlib import Path
 from uuid import uuid4
+
+from hil_framework.lib_testbed.tools import hil
 
 
 def run_camera(camera, *arguments, timeout=60):
@@ -97,32 +106,90 @@ def collect_logs(camera, output_dir):
     return errors
 
 
-def main():
-    artifacts_dir = Path(__file__).resolve().parents[1] / ".artifacts"
-    output_dir = artifacts_dir / "agent-logs"
-    output_dir.mkdir(parents=True, exist_ok=True)
+def collect_agent_logs(testbed, reservation_name, output_dir):
+    """Save the testbed camera's OAK agent logs to output_dir. Never raises."""
+    output_dir = Path(output_dir)
     try:
-        context = json.loads(
-            (artifacts_dir / "hil-context.json").read_text(encoding="utf-8")
-        )
-        # The HIL CLI accepts "." only for a testbed with exactly one camera.
+        output_dir.mkdir(parents=True, exist_ok=True)
+        # Run the HIL camera CLI from this interpreter, so it doesn't depend on PATH.
+        # The CLI accepts "." only for a testbed with exactly one camera.
         camera = [
-            "hil_camera",
+            sys.executable,
+            "-m",
+            "hil_framework.lib_testbed.tools.camera",
             "--testbed",
-            context["testbed"],
+            testbed,
             "--reservation-name",
-            context["reservation_name"],
+            reservation_name,
             ".",
         ]
         errors = collect_logs(camera, output_dir)
-    except (OSError, ValueError, KeyError):
-        errors = ["Could not read the HIL context or save device logs."]
+    except OSError as error:
+        errors = [f"Saving device logs: {error}"]
 
     if errors:
-        (output_dir / "log-collection-errors.log").write_text(
-            "\n".join(errors) + "\n", encoding="utf-8"
-        )
+        try:
+            (output_dir / "log-collection-errors.log").write_text(
+                "\n".join(errors) + "\n", encoding="utf-8"
+            )
+        except OSError:
+            pass
         print("Warning: some OAK device logs could not be collected.", file=sys.stderr)
+
+
+def main():
+    runner = hil.Hil(parse_and_run=False)
+    runner.parse_args()
+    output_dir = os.environ.get("OAK_AGENT_LOGS_DIR")
+    if not output_dir:
+        runner.execute_hil()
+        return
+
+    # The list passed to server.ssh() for the user commands. It is the parsed
+    # --commands list, unless the Docker manager wraps the commands in a new list.
+    test_commands = [runner.args.commands]
+
+    class AgentLogsDockerManager(hil.HilDockerManager):
+        def get_docker_command_list(self, *args, **kwargs):
+            commands = super().get_docker_command_list(*args, **kwargs)
+            test_commands[0] = commands
+            return commands
+
+    class AgentLogsWorkspaceSyncManager(hil.WorkspaceSyncManager):
+        def check_and_sync_workspace(self, server):
+            # The runner calls this after acquiring the reservation and before
+            # running the test commands, which go through server.ssh().
+            super().check_and_sync_workspace(server)
+            run_ssh = server.ssh
+
+            def ssh(*args, **kwargs):
+                commands = kwargs.get("commands", args[0] if args else None)
+                if test_commands[0] is None or commands is not test_commands[0]:
+                    return run_ssh(*args, **kwargs)
+                try:
+                    result = run_ssh(*args, **kwargs)
+                except Exception:
+                    collect(server)
+                    raise
+                if result.returncode != 0:
+                    collect(server)
+                return result
+
+            server.ssh = ssh
+
+    def collect(server):
+        print("Test commands failed, collecting OAK agent logs.", flush=True)
+        collect_agent_logs(
+            server.testbed_name, runner.args.reservation_name, Path(output_dir)
+        )
+
+    originals = (hil.HilDockerManager, hil.WorkspaceSyncManager)
+    try:
+        hil.HilDockerManager = AgentLogsDockerManager
+        hil.WorkspaceSyncManager = AgentLogsWorkspaceSyncManager
+        runner.execute_hil()
+    finally:
+        hil.HilDockerManager, hil.WorkspaceSyncManager = originals
 
 
 if __name__ == "__main__":
