@@ -62,9 +62,9 @@ flowchart LR
     UI -->|"Inspect, update, choose overlays"| Controller
 ```
 
-Object segmentation and dimensioning use the selected support plane and the scene's point cloud. They do not use a neural-network object detector. Stereo depth uses the unified `Depth` node's SDK defaults, which can include neural depth inference.
+Object segmentation and dimensioning use the selected support plane and the scene's point cloud. They do not use a neural-network object detector. Stereo depth uses the unified `Depth` node's defaults, which can include neural depth inference.
 
-The backend pairs measurements with their source RGB frame before encoding. Video follows measurement throughput after calibration and live capture before calibration. The **Processing** section reports capture and measurement rates separately. Capture defaults to 10 FPS; measurement throughput depends on the scene and the backend CPU.
+The **Processing** section reports capture and measurement rates separately. Capture defaults to 10 FPS; measurement throughput depends on the scene and the backend CPU.
 
 ## Usage
 
