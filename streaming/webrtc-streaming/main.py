@@ -1,3 +1,5 @@
+import logging
+
 import asyncio
 import json
 import time
@@ -12,14 +14,17 @@ from utils.datachannel import setup_datachannel
 from utils.options_wrapper import OptionsWrapper
 from utils.transform import VideoTransform, start_pipeline
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 # There can be only one
 #  if every VideoTransform tries to create its own pipeline they would all try to connect to their own device
 #  one device can run only one pipeline at a time
 pipeline = dai.Pipeline()
 startup_queues = start_pipeline(pipeline, OptionsWrapper({}))
-print("Pipeline created.")
+logger.info("Pipeline created.")
 pipeline.start()
-print("Pipeline started.")
+logger.info("Pipeline started.")
 
 
 async def index(request):
@@ -55,18 +60,18 @@ async def offer(request):
 
     for t in pc.getTransceivers():
         if t.kind == "video":
-            print("Created for {}".format(request.remote))
+            logger.info("Created for {}".format(request.remote))
 
             # Removes the connection to the device so that a new pipeline can connect to the device
             try:
                 if pipeline is not None and pipeline.isRunning():
-                    print("Restarting pipeline...")
+                    logger.info("Restarting pipeline...")
                     time.sleep(0.5)
                     pipeline.stop()
                     pipeline = None
             # This can be hit because VideoTransform can call "del pipeline"
             except NameError:
-                print("Restarting pipeline...")
+                logger.info("Restarting pipeline...")
                 time.sleep(0.5)
 
             pipeline = dai.Pipeline()
@@ -81,14 +86,14 @@ async def offer(request):
     async def on_iceconnectionstatechange():
         global pipelines_counter
 
-        print("ICE connection state is {}".format(pc.iceConnectionState))
+        logger.info("ICE connection state is {}".format(pc.iceConnectionState))
         if pc.iceConnectionState == "failed":
             await pc.close()
             request.app.pcs.discard(pc)
 
     @pc.on("track")
     def on_track(track):
-        print("Track {} received".format(track.kind))
+        logger.info("Track {} received".format(track.kind))
 
     await pc.setLocalDescription(await pc.createAnswer())
 

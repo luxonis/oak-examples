@@ -105,6 +105,7 @@ def main():
         visualizer.addTopic("BEV Detections", bev.detections, group="BEV")
 
         pipeline.start()
+        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
         logger.info(f"Pipeline started with {len(device_ids)} devices.")
 

@@ -1,3 +1,5 @@
+import logging
+
 import argparse as argparse
 import asyncio
 
@@ -14,6 +16,9 @@ from utils.foxglove_utils import (
     send_pointcloud,
 )
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 _, args = initialize_argparser()
 
 resolution = (640, 400)
@@ -25,7 +30,7 @@ downsample_pcl = True
 async def main():
     device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
     with dai.Pipeline(device) as pipeline:
-        print("Creating pipeline...")
+        logger.info("Creating pipeline...")
 
         color_q = None
         left_q = None
@@ -85,9 +90,9 @@ async def main():
         else:
             pcl_q = None
 
-        print("Pipeline created.")
+        logger.info("Pipeline created.")
         pipeline.start()
-        print("Pipeline started.")
+        logger.info("Pipeline started.")
 
         # Start server and wait for foxglove connection
         async with FoxgloveServer("0.0.0.0", 8765, "DepthAI server") as server:

@@ -1,3 +1,5 @@
+import logging
+
 import depthai as dai
 import os
 from depthai_nodes.node import ApplyDepthColormap
@@ -6,6 +8,9 @@ from utils.arguments import initialize_argparser
 from utils.frame_editor import FrameEditor
 from utils.disparity_to_dets import DisparityToDetections
 from utils.annotation_node import AnnotationNode
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 _, args = initialize_argparser()
@@ -16,10 +21,10 @@ SIZE = (640, 400)
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 platform = device.getPlatformAsString()
-print(f"Platform: {platform}")
+logger.info(f"Platform: {platform}")
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     # media/camera disparity input
     if args.media_path:
@@ -90,13 +95,13 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Disparity", color_transform_disparity.out, "disparity")
     visualizer.addTopic("Count", annotation_node.out, "disparity")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 from pathlib import Path
 
@@ -9,6 +10,9 @@ from utils.visualizer_node import VisualizeLicensePlates
 from utils.crop_regions import PlateRegions, VehicleRegions
 from utils.ocr_crops import OcrCrops
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 REQ_WIDTH, REQ_HEIGHT = (
     1920 * 2,
     1080 * 2,
@@ -19,7 +23,7 @@ _, args = initialize_argparser()
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 platform = device.getPlatform().name
-print(f"Platform: {platform}")
+logger.info(f"Platform: {platform}")
 
 if platform != "RVC4":
     raise ValueError("This example is only supported for RVC4 platform.")
@@ -28,12 +32,12 @@ frame_type = dai.ImgFrame.Type.BGR888i
 
 if args.fps_limit is None:
     args.fps_limit = 25
-    print(
+    logger.info(
         f"\nFPS limit set to {args.fps_limit} for {platform} platform. If you want to set a custom FPS limit, use the --fps_limit flag.\n"
     )
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     # vehicle detection model
     vehicle_det_model_description = dai.NNModelDescription.fromYamlFile(
@@ -197,13 +201,13 @@ with dai.Pipeline(device) as pipeline:
     # visualization
     visualizer.addTopic("License Plates", visualizer_node.out)
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key. Exiting...")
+            logger.info("Got q key. Exiting...")
             break

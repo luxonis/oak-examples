@@ -89,6 +89,7 @@ def calibrate(device_ids, output, sample_count, known_distance):
         control_queue = calibration.inputControl.createInputQueue()
         result_queue = calibration.calibrationOutput.createOutputQueue()
         pipeline.start()
+        logger.info("Pipeline started.")
         logger.info(
             "Collecting %d synchronized samples. "
             "Point the cameras at a shared textured scene and keep them still.",

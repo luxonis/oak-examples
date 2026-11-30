@@ -1,7 +1,12 @@
+import logging
+
 import depthai as dai
 from utils.arguments import initialize_argparser
 from depthai_nodes.node import ApplyDepthColormap
 import cv2
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -9,12 +14,12 @@ color_resolution = (1920, 1080)
 
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
-print("Device Information: ", device.getDeviceInfo())
+logger.info("Device Information:  %s", device.getDeviceInfo())
 
-print(device.getConnectedCameraFeatures())
+logger.info(device.getConnectedCameraFeatures())
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     color = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
     left = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
@@ -47,13 +52,13 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Left", left_output, "images")
     visualizer.addTopic("Right", right_output, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

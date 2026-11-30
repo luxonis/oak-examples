@@ -21,6 +21,8 @@ from people.joiner.people_faces_join import PeopleJoinNode
 from visualization.monitor_node import MonitorFacesNode
 from visualization.annotation_node import AnnotationNode
 
+logging.basicConfig(level=logging.INFO)
+
 logger = logging.getLogger(__name__)
 shutdown_requested = False
 
@@ -41,7 +43,7 @@ def main():
     visualizer = dai.RemoteConnection(serveFrontend=False)
 
     platform = device.getPlatform().name
-    print(f"Device: {device.getDeviceId()}  Platform: {platform}")
+    logger.info(f"Device: {device.getDeviceId()}  Platform: {platform}")
 
     if platform != "RVC4":
         raise ValueError("This example is supported only on RVC4 platform")
@@ -50,7 +52,7 @@ def main():
     archive_loader = NNArchiveLoader(platform)
 
     with dai.Pipeline(device) as pipeline:
-        print("Creating pipeline...")
+        logger.info("Creating pipeline...")
 
         camera_source = pipeline.create(CameraSourceNode).build(cfg=sys_config.video)
         cam_out = camera_source.preview
@@ -120,9 +122,9 @@ def main():
         visualizer.addTopic("Video", encoded_out, "images")
         visualizer.addTopic("Annotations", annotation_node.out, "images")
 
-        print("Pipeline created.")
+        logger.info("Pipeline created.")
         pipeline.start()
-        print("Pipeline started.")
+        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
 
         while pipeline.isRunning():
@@ -132,7 +134,7 @@ def main():
             key = visualizer.waitKey(1)
             pipeline.processTasks()
             if key == ord("q"):
-                print("Got q key. Exiting...")
+                logger.info("Got q key. Exiting...")
                 break
 
 

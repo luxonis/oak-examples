@@ -1,9 +1,12 @@
+import logging
 from tokenizers import Tokenizer
 from tqdm import tqdm
 import os
 import requests
 import onnxruntime
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 
 QUANT_VALUES = {
@@ -82,7 +85,7 @@ def extract_text_embeddings(class_names, max_num_classes=80, precision="fp16"):
 
 def download_tokenizer(url, save_path):
     if not os.path.exists(save_path):
-        print(f"Downloading tokenizer config from {url}...")
+        logger.info(f"Downloading tokenizer config from {url}...")
         with open(save_path, "wb") as f:
             f.write(requests.get(url).content)
     return save_path
@@ -90,7 +93,7 @@ def download_tokenizer(url, save_path):
 
 def download_base_model(model_slug: str, local_filename: str):
     if os.path.exists(local_filename):
-        print(f"Model already exists at {local_filename}.")
+        logger.info(f"Model already exists at {local_filename}.")
         return
 
     model_name_slug = model_slug.split("/")[-1].split(":")[0]

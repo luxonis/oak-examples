@@ -1,3 +1,5 @@
+import logging
+
 import depthai as dai
 from depthai_nodes.utils import AnnotationHelper
 from depthai_nodes.node.utils.message_remapping import remap_message
@@ -6,6 +8,8 @@ import numpy as np
 import cv2
 import json
 from .overlay_layout import draw_label
+
+logger = logging.getLogger(__name__)
 
 Point = Tuple[float, float]
 
@@ -70,7 +74,7 @@ class AnnotationNode(dai.node.ThreadedHostNode):
 
     def clearSelection(self) -> None:
         self._selection_point = None
-        print("Selection cleared.")
+        logger.info("Selection cleared.")
 
     def setKeepTopOnly(self, keep_top: bool) -> None:
         """If True, keep only the highest-confidence detection under the click."""
@@ -196,7 +200,7 @@ class AnnotationNode(dai.node.ThreadedHostNode):
             self._last_dims = j.get("dims", None)
             self._last_vol = j.get("vol", None)
         except Exception as e:
-            print("AnnotationNode: bad meas payload:", e)
+            logger.warning("AnnotationNode: bad meas payload: %s", e)
 
     def run(self) -> None:
         while self.isRunning():

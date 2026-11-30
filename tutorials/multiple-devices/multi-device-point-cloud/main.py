@@ -68,6 +68,7 @@ def main():
         visualizer.addTopic("Merged point cloud", point_cloud.outputPointCloud, "3d")
 
         pipeline.start()
+        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
         logger.info(f"Pipeline started with {len(device_infos)} devices.")
 

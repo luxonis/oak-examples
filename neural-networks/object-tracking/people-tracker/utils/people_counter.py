@@ -1,8 +1,11 @@
+import logging
 from datetime import timedelta
 
 import depthai as dai
 
 from depthai_nodes.utils import AnnotationHelper
+
+logger = logging.getLogger(__name__)
 
 
 class PeopleCounter(dai.node.HostNode):
@@ -83,12 +86,12 @@ class PeopleCounter(dai.node.HostNode):
         if abs(dx) > abs(dy) and abs(dx) > self._threshold:
             direction = "left" if dx < 0 else "right"
             self.counter[direction] += 1
-            print(f"Person moved {direction}")
+            logger.info(f"Person moved {direction}")
 
         elif abs(dy) > abs(dx) and abs(dy) > self._threshold:
             direction = "up" if dy < 0 else "down"
             self.counter[direction] += 1
-            print(f"Person moved {direction}")
+            logger.info(f"Person moved {direction}")
 
 
 def get_centroid(roi):

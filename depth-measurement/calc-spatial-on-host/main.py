@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 
+import logging
+
 import cv2
 import depthai as dai
 from utils.roi_control import ROIControl
 from utils.arguments import initialize_argparser
 from depthai_nodes.node import ApplyDepthColormap
 from utils.measure_distance import MeasureDistance
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 _, args = initialize_argparser()
@@ -32,15 +37,15 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Depth", spatials.passthrough)
     visualizer.addTopic("Spatial Calculations", spatials.annotation_output)
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break
         else:
             spatials.handle_key_press(key)

@@ -8,6 +8,8 @@ import cv2
 from utils.arguments import initialize_argparser
 from utils.point_tracker import PointTracker
 
+logging.basicConfig(level=logging.INFO)
+
 logger = logging.getLogger(__name__)
 shutdown_requested = False
 
@@ -33,7 +35,7 @@ if platform != "RVC4":
 
 if args.fps_limit is None:
     args.fps_limit = 15
-    print(
+    logger.info(
         f"\nFPS limit set to {args.fps_limit} for {platform} platform. If you want to set a custom FPS limit, use the --fps_limit flag.\n"
     )
 
@@ -41,7 +43,7 @@ FRAME_WIDTH = 640
 FRAME_HEIGHT = 400
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     cam = pipeline.create(dai.node.Camera).build(
         boardSocket=dai.CameraBoardSocket.CAM_A
@@ -126,9 +128,9 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Depth", coloredDepth.out, "images")
     visualizer.addTopic("Point Annotations", point_tracker.output_annotations, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
 
     visualizer.registerPipeline(pipeline)
 
@@ -139,5 +141,5 @@ with dai.Pipeline(device) as pipeline:
         pipeline.processTasks()
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key. Exiting...")
+            logger.info("Got q key. Exiting...")
             break

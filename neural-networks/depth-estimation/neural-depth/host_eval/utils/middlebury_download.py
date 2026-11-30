@@ -1,3 +1,5 @@
+import logging
+
 import argparse
 import os
 import zipfile
@@ -5,6 +7,8 @@ from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
+
+logger = logging.getLogger(__name__)
 
 
 MIDDLEBURY_ZIP_URL = "https://vision.middlebury.edu/stereo/data/scenes2014/zip/"
@@ -17,7 +21,7 @@ def download_and_process_zips(
         response = requests.get(target_url)
         response.raise_for_status()
     except requests.exceptions.RequestException as exc:
-        print(f"Error fetching URL: {exc}")
+        logger.error(f"Error fetching URL: {exc}")
         return
 
     soup = BeautifulSoup(response.text, "html.parser")
@@ -29,7 +33,7 @@ def download_and_process_zips(
     ]
 
     if not links:
-        print("No zip files found on the page.")
+        logger.warning("No zip files found on the page.")
         return
 
     if calibration:
@@ -44,7 +48,7 @@ def download_and_process_zips(
     if max_scenes:
         links = links[:max_scenes]
 
-    print(f"Found {len(links)} zip files to download. Starting process...\n")
+    logger.info(f"Found {len(links)} zip files to download. Starting process...\n")
 
     for link in links:
         filename = os.path.basename(link)
@@ -69,20 +73,21 @@ def download_and_process_zips(
                     for chunk in response.iter_content(chunk_size=8192):
                         file_handle.write(chunk)
 
-            print("    Extracting...")
+            logger.info("    Extracting...")
             with zipfile.ZipFile(local_zip_path, "r") as zip_ref:
                 zip_ref.extractall(target_dir)
 
-            print("    Deleting zip file...")
+            logger.info("    Deleting zip file...")
             os.remove(local_zip_path)
 
         except Exception as exc:
-            print(f"    Error processing {filename}: {exc}")
+            logger.error(f"    Error processing {filename}: {exc}")
 
-    print("\nDone!")
+    logger.info("\nDone!")
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )

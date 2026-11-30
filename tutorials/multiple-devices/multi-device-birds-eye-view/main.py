@@ -78,6 +78,7 @@ def estimate_ground_plane(device_infos, origin_id, origin_socket, fps):
         )
         results = support_plane.out.createOutputQueue()
         pipeline.start()
+        logger.info("Pipeline started.")
         logger.info("Searching for the ground plane...")
         result = results.get(timedelta(seconds=60))
 
@@ -160,6 +161,7 @@ def main():
         visualizer.addTopic("Birds-eye view", stitching.out, group="Birds-eye view")
 
         pipeline.start()
+        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
         logger.info(f"Pipeline started with {len(device_infos)} devices.")
 
