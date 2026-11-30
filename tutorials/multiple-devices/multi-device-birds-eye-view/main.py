@@ -161,9 +161,9 @@ def main():
         visualizer.addTopic("Birds-eye view", stitching.out, group="Birds-eye view")
 
         pipeline.start()
-        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
-        logger.info(f"Pipeline started with {len(device_infos)} devices.")
+        logger.info("Pipeline started.")
+        logger.info(f"Using {len(device_infos)} devices.")
 
         while pipeline.isRunning():
             pipeline.processTasks()

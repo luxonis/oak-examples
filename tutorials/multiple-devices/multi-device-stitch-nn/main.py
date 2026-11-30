@@ -227,8 +227,8 @@ def main():
         visualizer.addTopic("PanoramaDetections", merged.out, group="Panorama")
 
         pipeline.start()
-        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
+        logger.info("Pipeline started.")
         logger.info(
             "Keys: 1 duplicates off, 2 NMS, 3 average, W/S IoU +/-0.05, q quit."
         )

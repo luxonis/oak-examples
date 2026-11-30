@@ -87,7 +87,7 @@ Every application used in OAK4 standalone tests must emit the exact message `Pip
 
 The [standalone test runner](tests/test_examples_standalone.py) waits for this application log before starting its run-duration timer. The `App output:` header from `oakctl` does not satisfy this requirement: it indicates log attachment, not successful pipeline startup. Without `Pipeline started.`, the test keeps waiting for startup and cannot begin monitoring the application's required run duration.
 
-For Python applications, configure logging in the entrypoint and log the message immediately after startup:
+For Python applications, configure logging in the entrypoint and log the message after successful startup. In multi-device examples, emit it after `visualizer.registerPipeline(pipeline)` and report the device count separately as `Using N devices.`:
 
 ```python
 import logging

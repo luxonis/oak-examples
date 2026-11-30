@@ -61,9 +61,9 @@ def run_multi_device_pipeline(
             setup_device(pipeline, device, visualizer)
 
         pipeline.start()
-        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
-        logger.info(f"Pipeline started with {len(device_infos)} device(s).")
+        logger.info("Pipeline started.")
+        logger.info(f"Using {len(device_infos)} devices.")
 
         while pipeline.isRunning():
             pipeline.processTasks()
