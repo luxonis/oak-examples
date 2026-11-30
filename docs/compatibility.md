@@ -21,17 +21,26 @@ accepted by this validator; later schema changes will use a new version.
 - Profiles are alternatives (OR). One matching profile is enough.
 - Every device group in a profile must be satisfied (AND), using distinct
   devices. Within a group, all `requires` values and all `camera_sockets` must
-  be present (AND). Values in `platforms` are alternatives (OR).
-- A device may have additional capabilities and sockets. Unused connected
-  devices do not make a setup incompatible.
+  be present (AND), at least one `requires_any` value must be present when that
+  list is nonempty (inclusive OR), and every `requires_none` value must be absent.
+  Values in `platforms` are alternatives (OR).
+- A device may have additional capabilities and sockets unless they are listed
+  in `requires_none`. Unused connected devices do not make a setup incompatible.
+- `optional` capabilities are reported as present, absent, or unknown for each
+  selected device. They do not change compatibility or the exit code. The
+  example must handle their absence in its own code.
+- `socket_requirements` binds sensor-local capabilities to a named socket. An
+  entry implies that socket is populated; `camera_sockets` alone checks
+  population only. Unknown socket properties produce an `unknown` match when
+  the rest of the profile could match.
 - `platform_mixing = false` means all devices chosen for a profile must share
   one platform. `true` permits RVC2 and RVC4 together.
 - `mode` is the intended deployment mode supplied by the caller, rather than
   a fact detected from a device. RVC2 supports `peripheral` only; a
   `standalone` profile must list only RVC4.
-- A capability such as `fixed_focus` means **at least one camera** of that type
-  on each device in the group. This version cannot say which socket must have
-  that capability. `camera_sockets` checks population only.
+- A device-level capability such as `fixed_focus` means **at least one camera**
+  of that type on each device in the group. Use `socket_requirements` when a
+  specific socket needs that capability.
 
 ## Keys and values
 
@@ -53,7 +62,38 @@ and host operating systems must not contain duplicates.
 | Device group | `count`                | No       | Positive integer or `{ min = 1, max = 3 }`; default `1`                                                                                           |
 | Device group | `platforms`            | Yes      | Nonempty subset of `"rvc2"`, `"rvc4"`                                                                                                             |
 | Device group | `requires`             | No       | Array from the capability vocabulary below; default `[]`                                                                                          |
+| Device group | `requires_any`         | No       | Nonempty array requires at least one listed capability; default `[]`                                                                              |
+| Device group | `requires_none`        | No       | Every listed capability must be absent; default `[]`                                                                                              |
+| Device group | `optional`             | No       | Capabilities to report without affecting compatibility; default `[]`                                                                              |
 | Device group | `camera_sockets`       | No       | Subset of `"CAM_A"` through `"CAM_H"`; default `[]`                                                                                               |
+| Device group | `socket_requirements`  | No       | Array of `{ socket = "CAM_A", requires = ["autofocus"] }`; default `[]`                                                                           |
+
+`socket_requirements` accepts `camera`, `color_camera`, `mono_camera`,
+`calibrated_camera`, `tof`, `thermal`, `autofocus`, and `fixed_focus`. Each entry
+must have at least one capability, and a socket may appear only once. The
+checker uses the sensor's reported type, focus hardware, and calibration for
+that socket. Capabilities such as `imu`, `ir`, and `stereo` describe the device
+or a camera pair and cannot be bound to one socket.
+
+For example, this device group needs a color camera, either stereo or ToF
+depth, and an autofocus camera specifically on CAM_A. IMU availability is
+reported but does not affect compatibility:
+
+```toml
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["color_camera"]
+requires_any = ["stereo", "tof"]
+optional = ["imu"]
+socket_requirements = [
+  { socket = "CAM_A", requires = ["color_camera", "autofocus"] }
+]
+```
+
+Use `requires_none` only when the presence of a capability actually prevents
+the example from running. An unused IMU, for example, is not a reason to put
+`imu` in `requires_none`. A known present capability fails `requires_none`;
+an unverified one leaves the match `unknown`.
 
 For a count range, `min` defaults to `1` and an omitted `max` has no upper
 bound. Both bounds must be positive, and `max` must be at least `min`. The
@@ -143,6 +183,8 @@ per-camera sensor, type, focus, and calibration details. With `--example`,
 
 Inventory-only mode returns 0 when at least one device was inspected and 2
 otherwise. `--validate` returns 0 for a valid file and 2 for invalid input.
+For matching profiles, `optional_capabilities` lists each selected device's
+optional capabilities as `present`, `absent`, or `unknown`.
 
 ### Current checker limits
 

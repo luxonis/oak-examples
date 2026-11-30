@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict, dataclass
-from itertools import combinations
 import json
-from pathlib import Path
 import sys
 import tomllib
+from dataclasses import asdict, dataclass
+from itertools import combinations
+from pathlib import Path
 
 from scripts.compatibility.schema import Compatibility, CountRange, Profile
 
@@ -102,7 +102,8 @@ def inspect_device(device) -> DeviceSnapshot:
     # and their calibration.
     stereo_pairs = device.getAvailableStereoPairs()
     calibration = None
-    if device.isCalibrationAvailable():
+    calibration_available = device.isCalibrationAvailable()
+    if calibration_available:
         try:
             calibration = device.readCalibration()
         except RuntimeError as exc:
@@ -115,16 +116,17 @@ def inspect_device(device) -> DeviceSnapshot:
                 calibrated_sockets.add(feature.socket.name)
         if calibrated_sockets:
             capabilities.add("calibrated_camera")
-    elif device.isCalibrationAvailable():
+    elif calibration_available:
         unknown.add("calibrated_camera")
 
     if stereo_pairs:
         capabilities.add("stereo")
 
     for camera in cameras:
-        camera["calibrated"] = (
-            camera["socket"] in calibrated_sockets if calibration else None
-        )
+        if calibration is not None:
+            camera["calibrated"] = camera["socket"] in calibrated_sockets
+        else:
+            camera["calibrated"] = None if calibration_available else False
 
     return DeviceSnapshot(
         id=device.getDeviceId(),
@@ -166,6 +168,40 @@ def group_count(group) -> int:
     return group.count.min if isinstance(group.count, CountRange) else group.count
 
 
+def socket_capability(
+    device: DeviceSnapshot, socket: str, capability: str
+) -> bool | None:
+    camera = next((item for item in device.cameras if item["socket"] == socket), None)
+    if camera is None:
+        return None
+    if capability == "calibrated_camera":
+        return camera.get("calibrated")
+    sensor_type = camera.get("type")
+    if sensor_type not in {"color", "mono", "tof", "thermal"}:
+        return None
+    if capability == "camera":
+        return sensor_type in {"color", "mono"}
+    if capability in {"color_camera", "mono_camera", "tof", "thermal"}:
+        return sensor_type == capability.removesuffix("_camera")
+    if sensor_type not in {"color", "mono"}:
+        return False
+    focus = camera.get("focus")
+    return focus == capability if focus is not None else None
+
+
+def fits_socket_requirements(
+    device: DeviceSnapshot, group, allow_unknown: bool
+) -> bool:
+    for item in group.socket_requirements:
+        if item.socket.value not in device.camera_sockets:
+            return False
+        for capability in item.requires:
+            state = socket_capability(device, item.socket.value, capability.value)
+            if state is False or (state is None and not allow_unknown):
+                return False
+    return True
+
+
 def fits_group(device: DeviceSnapshot, group, allow_unknown: bool) -> bool:
     available = set(device.capabilities)
     if allow_unknown:
@@ -173,8 +209,51 @@ def fits_group(device: DeviceSnapshot, group, allow_unknown: bool) -> bool:
     return (
         device.platform in {platform.value for platform in group.platforms}
         and {capability.value for capability in group.requires} <= available
+        and (
+            not group.requires_any
+            or any(capability.value in available for capability in group.requires_any)
+        )
+        and all(
+            capability.value not in device.capabilities
+            and (allow_unknown or capability.value not in device.unknown_capabilities)
+            for capability in group.requires_none
+        )
         and {socket.value for socket in group.camera_sockets} <= device.camera_sockets
+        and fits_socket_requirements(device, group, allow_unknown)
     )
+
+
+def capability_status(device: DeviceSnapshot, capability: str) -> str:
+    if capability in device.capabilities:
+        return "present"
+    if capability in device.unknown_capabilities:
+        return "unknown"
+    return "absent"
+
+
+def optional_report(
+    profile: Profile, devices: list[DeviceSnapshot], assignment: list[list[int]]
+) -> list[dict]:
+    report = []
+    for group_index, (group, selected) in enumerate(
+        zip(profile.devices, assignment), 1
+    ):
+        for index in selected:
+            device = devices[index]
+            if group.optional:
+                report.append(
+                    {
+                        "group": group_index,
+                        "device": device.id,
+                        "capabilities": {
+                            capability.value: capability_status(
+                                device, capability.value
+                            )
+                            for capability in group.optional
+                        },
+                    }
+                )
+    return report
 
 
 def find_assignment(
@@ -228,6 +307,7 @@ def check_profile(profile: Profile, devices: list[DeviceSnapshot], mode: str) ->
         return {
             "status": "compatible",
             "devices_by_group": [[devices[i].id for i in group] for group in confirmed],
+            "optional_capabilities": optional_report(profile, devices, confirmed),
         }
     possible = find_assignment(profile, devices, allow_unknown=True)
     if possible is not None:
@@ -235,6 +315,7 @@ def check_profile(profile: Profile, devices: list[DeviceSnapshot], mode: str) ->
             "status": "unknown",
             "reason": "A match depends on capabilities DepthAI could not verify.",
             "devices_by_group": [[devices[i].id for i in group] for group in possible],
+            "optional_capabilities": optional_report(profile, devices, possible),
         }
     return {
         "status": "incompatible",

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 import tomllib
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 from pydantic import ValidationError
 
@@ -16,7 +16,6 @@ from scripts.compatibility.checker import (
     inspect_device,
 )
 from scripts.compatibility.schema import Compatibility
-
 
 REFERENCE = Path(__file__).resolve().parents[1] / "reference.toml"
 
@@ -28,6 +27,7 @@ def snapshot(
     *,
     unknown: set[str] | None = None,
     sockets: set[str] | None = None,
+    cameras: tuple[dict, ...] = (),
 ) -> DeviceSnapshot:
     return DeviceSnapshot(
         id=identifier,
@@ -36,6 +36,7 @@ def snapshot(
         capabilities=frozenset(capabilities),
         unknown_capabilities=frozenset(unknown or set()),
         camera_sockets=frozenset(sockets or set()),
+        cameras=cameras,
     )
 
 
@@ -74,6 +75,42 @@ class SchemaTests(unittest.TestCase):
             with self.subTest(profile=profile), self.assertRaises(ValidationError):
                 Compatibility.model_validate(base | {"profiles": [profile]})
 
+    def test_new_constraints_reject_contradictions_and_nonlocal_socket_capabilities(
+        self,
+    ):
+        base = {"schema_version": "1.0.0", "summary": "test"}
+        invalid_groups = [
+            {"requires_any": ["stereo", "stereo"]},
+            {"requires": ["imu"], "requires_none": ["imu"]},
+            {"requires_any": ["stereo"], "requires_none": ["stereo"]},
+            {"optional": ["imu"], "requires": ["imu"]},
+            {"socket_requirements": [{"socket": "CAM_A", "requires": []}]},
+            {"socket_requirements": [{"socket": "CAM_A", "requires": ["imu"]}]},
+            {
+                "socket_requirements": [
+                    {"socket": "CAM_A", "requires": ["autofocus"]},
+                    {"socket": "CAM_A", "requires": ["color_camera"]},
+                ]
+            },
+            {
+                "socket_requirements": [{"socket": "CAM_A", "requires": ["tof"]}],
+                "requires_none": ["tof"],
+            },
+        ]
+        for group in invalid_groups:
+            with self.subTest(group=group), self.assertRaises(ValidationError):
+                Compatibility.model_validate(
+                    base
+                    | {
+                        "profiles": [
+                            {
+                                "mode": "peripheral",
+                                "devices": [{"platforms": ["rvc2"], **group}],
+                            }
+                        ]
+                    }
+                )
+
     def test_validate_all_checks_new_declarations(self):
         script = REFERENCE.parents[2] / "scripts/check_compatibility.py"
         with TemporaryDirectory() as directory:
@@ -88,6 +125,27 @@ class SchemaTests(unittest.TestCase):
             )
             self.assertEqual(valid.returncode, 0, valid.stderr)
             self.assertIn('"files_validated": 1', valid.stdout)
+
+            declaration.write_text(
+                'schema_version = "1.0.0"\n'
+                'summary = "New constraints"\n'
+                "[[profiles]]\n"
+                'mode = "peripheral"\n'
+                "[[profiles.devices]]\n"
+                'platforms = ["rvc2"]\n'
+                'requires_any = ["stereo", "tof"]\n'
+                'requires_none = ["thermal"]\n'
+                'optional = ["imu"]\n'
+                'socket_requirements = [{ socket = "CAM_A", requires = ["autofocus"] }]\n'
+            )
+            new_valid = subprocess.run(
+                [sys.executable, str(script), "--validate-all"],
+                cwd=directory,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(new_valid.returncode, 0, new_valid.stderr)
 
             declaration.write_text('schema_version = "2.0.0"\n')
             invalid = subprocess.run(
@@ -157,6 +215,203 @@ class MatchingTests(unittest.TestCase):
         )
         self.assertEqual(
             check_compatibility(spec, [device], "peripheral")["status"], "incompatible"
+        )
+
+    def test_any_none_and_optional_are_evaluated_independently(self):
+        spec = Compatibility.model_validate(
+            {
+                "schema_version": "1.0.0",
+                "summary": "test",
+                "profiles": [
+                    {
+                        "mode": "peripheral",
+                        "devices": [
+                            {
+                                "platforms": ["rvc2", "rvc4"],
+                                "requires": ["color_camera"],
+                                "requires_any": ["stereo", "tof"],
+                                "requires_none": ["thermal"],
+                                "optional": ["imu", "ir"],
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
+        tof = snapshot(
+            "tof-device",
+            "rvc4",
+            {"color_camera", "tof", "ir"},
+            unknown={"imu"},
+        )
+        report = check_compatibility(spec, [tof], "peripheral")
+        self.assertEqual(report["status"], "compatible")
+        self.assertEqual(
+            report["profiles"][0]["optional_capabilities"][0]["capabilities"],
+            {"imu": "unknown", "ir": "present"},
+        )
+        stereo = snapshot("stereo-device", "rvc2", {"color_camera", "stereo"})
+        stereo_report = check_compatibility(spec, [stereo], "peripheral")
+        self.assertEqual(stereo_report["status"], "compatible")
+        self.assertEqual(
+            stereo_report["profiles"][0]["optional_capabilities"][0]["capabilities"],
+            {"imu": "absent", "ir": "absent"},
+        )
+        self.assertEqual(
+            check_compatibility(
+                spec, [snapshot("no-depth", "rvc4", {"color_camera"})], "peripheral"
+            )["status"],
+            "incompatible",
+        )
+        self.assertEqual(
+            check_compatibility(
+                spec,
+                [
+                    snapshot("color-only", "rvc4", {"color_camera"}),
+                    snapshot("tof-only", "rvc4", {"tof"}),
+                ],
+                "peripheral",
+            )["status"],
+            "incompatible",
+        )
+        self.assertEqual(
+            check_compatibility(
+                spec,
+                [snapshot("maybe-depth", "rvc4", {"color_camera"}, unknown={"tof"})],
+                "peripheral",
+            )["status"],
+            "unknown",
+        )
+        self.assertEqual(
+            check_compatibility(
+                spec,
+                [snapshot("thermal", "rvc4", {"color_camera", "stereo", "thermal"})],
+                "peripheral",
+            )["status"],
+            "incompatible",
+        )
+        self.assertEqual(
+            check_compatibility(
+                spec,
+                [
+                    snapshot(
+                        "maybe-thermal",
+                        "rvc4",
+                        {"color_camera", "stereo"},
+                        unknown={"thermal"},
+                    )
+                ],
+                "peripheral",
+            )["status"],
+            "unknown",
+        )
+
+    def test_socket_requirement_must_match_the_named_sensor(self):
+        spec = Compatibility.model_validate(
+            {
+                "schema_version": "1.0.0",
+                "summary": "focus camera",
+                "profiles": [
+                    {
+                        "mode": "peripheral",
+                        "devices": [
+                            {
+                                "platforms": ["rvc2"],
+                                "requires": ["autofocus"],
+                                "socket_requirements": [
+                                    {
+                                        "socket": "CAM_A",
+                                        "requires": ["color_camera", "autofocus"],
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
+        fixed_a = snapshot(
+            "wrong-socket",
+            "rvc2",
+            {"camera", "color_camera", "autofocus"},
+            sockets={"CAM_A", "CAM_B"},
+            cameras=(
+                {"socket": "CAM_A", "type": "color", "focus": "fixed_focus"},
+                {"socket": "CAM_B", "type": "color", "focus": "autofocus"},
+            ),
+        )
+        self.assertEqual(
+            check_compatibility(spec, [fixed_a], "peripheral")["status"],
+            "incompatible",
+        )
+        autofocus_a = snapshot(
+            "correct-socket",
+            "rvc2",
+            {"camera", "color_camera", "autofocus"},
+            sockets={"CAM_A"},
+            cameras=({"socket": "CAM_A", "type": "color", "focus": "autofocus"},),
+        )
+        self.assertEqual(
+            check_compatibility(spec, [autofocus_a], "peripheral")["status"],
+            "compatible",
+        )
+        unclassified = snapshot(
+            "unknown-focus",
+            "rvc2",
+            {"autofocus"},
+            sockets={"CAM_A"},
+            cameras=({"socket": "CAM_A", "type": "unknown", "focus": None},),
+        )
+        self.assertEqual(
+            check_compatibility(spec, [unclassified], "peripheral")["status"],
+            "unknown",
+        )
+
+    def test_tof_on_another_socket_does_not_satisfy_cam_a_requirement(self):
+        spec = Compatibility.model_validate(
+            {
+                "schema_version": "1.0.0",
+                "summary": "ToF on CAM_A",
+                "profiles": [
+                    {
+                        "mode": "peripheral",
+                        "devices": [
+                            {
+                                "platforms": ["rvc4"],
+                                "requires": ["tof"],
+                                "socket_requirements": [
+                                    {"socket": "CAM_A", "requires": ["tof"]}
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
+        wrong_socket = snapshot(
+            "wrong-socket",
+            "rvc4",
+            {"tof", "color_camera"},
+            sockets={"CAM_A", "CAM_B"},
+            cameras=(
+                {"socket": "CAM_A", "type": "color", "focus": "fixed_focus"},
+                {"socket": "CAM_B", "type": "tof"},
+            ),
+        )
+        self.assertEqual(
+            check_compatibility(spec, [wrong_socket], "peripheral")["status"],
+            "incompatible",
+        )
+        on_cam_a = snapshot(
+            "tof-cam-a",
+            "rvc4",
+            {"tof"},
+            sockets={"CAM_A"},
+            cameras=({"socket": "CAM_A", "type": "tof"},),
+        )
+        self.assertEqual(
+            check_compatibility(spec, [on_cam_a], "peripheral")["status"],
+            "compatible",
         )
 
     def test_multi_device_groups_need_distinct_devices_and_obey_platform_mixing(self):
@@ -267,6 +522,7 @@ class DetectionTests(unittest.TestCase):
         )
         self.assertNotIn("autofocus", detected.capabilities)
         self.assertEqual(detected.cameras[0]["focus"], "fixed_focus")
+        self.assertIs(detected.cameras[0]["calibrated"], False)
 
         class UnclassifiedCamera(FakeDevice):
             def getConnectedCameraFeatures(self):

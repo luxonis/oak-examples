@@ -70,6 +70,34 @@ class Capability(StrEnum):
     FIXED_FOCUS = "fixed_focus"
 
 
+SOCKET_CAPABILITIES = frozenset(
+    {
+        Capability.CAMERA,
+        Capability.COLOR_CAMERA,
+        Capability.MONO_CAMERA,
+        Capability.CALIBRATED_CAMERA,
+        Capability.TOF,
+        Capability.THERMAL,
+        Capability.AUTOFOCUS,
+        Capability.FIXED_FOCUS,
+    }
+)
+
+
+class SocketRequirement(StrictModel):
+    socket: CameraSocket
+    requires: list[Capability] = Field(min_length=1)
+
+    @field_validator("requires")
+    @classmethod
+    def local_capabilities(cls, values: list[Capability]) -> list[Capability]:
+        if len(values) != len(set(values)):
+            raise ValueError("socket requirements contain duplicate capabilities")
+        if not set(values) <= SOCKET_CAPABILITIES:
+            raise ValueError("socket requirements must use sensor-local capabilities")
+        return values
+
+
 class CountRange(StrictModel):
     min: StrictInt = Field(default=1, ge=1)
     max: StrictInt | None = Field(default=None, ge=1)
@@ -110,7 +138,11 @@ class DeviceGroup(StrictModel):
     count: StrictInt | CountRange = Field(default=1)
     platforms: list[Platform] = Field(min_length=1)
     requires: list[Capability] = Field(default_factory=list)
+    requires_any: list[Capability] = Field(default_factory=list)
+    requires_none: list[Capability] = Field(default_factory=list)
+    optional: list[Capability] = Field(default_factory=list)
     camera_sockets: list[CameraSocket] = Field(default_factory=list)
+    socket_requirements: list[SocketRequirement] = Field(default_factory=list)
 
     @field_validator("count")
     @classmethod
@@ -121,10 +153,29 @@ class DeviceGroup(StrictModel):
 
     @model_validator(mode="after")
     def unique_values(self) -> DeviceGroup:
-        for key in ("platforms", "requires", "camera_sockets"):
+        for key in (
+            "platforms",
+            "requires",
+            "requires_any",
+            "requires_none",
+            "optional",
+            "camera_sockets",
+        ):
             items = getattr(self, key)
             if len(items) != len(set(items)):
                 raise ValueError(f"{key} contains duplicates")
+        forbidden = set(self.requires_none)
+        if forbidden & set(self.requires):
+            raise ValueError("requires and requires_none overlap")
+        if self.requires_any and set(self.requires_any) <= forbidden:
+            raise ValueError("requires_none excludes every requires_any alternative")
+        if set(self.optional) & (set(self.requires) | forbidden):
+            raise ValueError("optional overlaps a required or forbidden capability")
+        sockets = [item.socket for item in self.socket_requirements]
+        if len(sockets) != len(set(sockets)):
+            raise ValueError("socket_requirements contains duplicate sockets")
+        if any(set(item.requires) & forbidden for item in self.socket_requirements):
+            raise ValueError("socket_requirements conflicts with requires_none")
         return self
 
 
