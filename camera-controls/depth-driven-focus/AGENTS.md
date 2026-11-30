@@ -48,7 +48,7 @@ This is the best reference in the repo for autofocus driven by metric face dista
 - `CAM_A` provides the camera frame used for the preview and for face detection. Depth is aligned to that same frame.
 - `Depth` owns depth-source selection and stereo camera setup when stereo is selected.
 - A `ParsingNeuralNetwork` runs YuNet face detection.
-- Each face detection receives a 3D position from the aligned depth.
+- Each face detection receives a 3D position from the depth frame captured with it.
 - The custom [utils/depth_driven_focus.py](utils/depth_driven_focus.py) host node finds the closest detected face, converts the 3D distance to a lens position, and sends manual-focus commands back into the camera control queue.
 - The host node also publishes annotation text showing the current face distance and current lens position.
 

@@ -56,10 +56,8 @@ with dai.Pipeline(device) as pipeline:
     if platform == "RVC2":
         nn_parser.setNNArchive(det_model_nn_archive, numShaves=6)
 
-    # Attach depth, then keep a stable ID for each person.
-    spatial_calculator = create_spatial_calculator(pipeline)
-    nn_parser.out.link(spatial_calculator.inputDetections)
-    depth.depth.link(spatial_calculator.inputDepth)
+    # Attach the depth from that moment, then keep a stable ID for each person.
+    spatial_calculator = create_spatial_calculator(pipeline, nn_parser.out, depth.depth)
 
     tracker = pipeline.create(dai.node.ObjectTracker)
     tracker.setDetectionLabelsToTrack([0])

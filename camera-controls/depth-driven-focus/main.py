@@ -57,9 +57,9 @@ with dai.Pipeline(device) as pipeline:
     face_det_nn = pipeline.create(ParsingNeuralNetwork).build(color_out, nn_archive)
     if platform == dai.Platform.RVC2:
         face_det_nn.setNNArchive(nn_archive, numShaves=7)
-    spatial_calculator = create_spatial_calculator(pipeline)
-    face_det_nn.out.link(spatial_calculator.inputDetections)
-    depth.depth.link(spatial_calculator.inputDepth)
+    spatial_calculator = create_spatial_calculator(
+        pipeline, face_det_nn.out, depth.depth
+    )
 
     depth_color_transform = pipeline.create(ApplyDepthColormap).build(depth.depth)
 
