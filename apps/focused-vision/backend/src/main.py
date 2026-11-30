@@ -264,5 +264,5 @@ with dai.Pipeline(device) as pipeline:
         if counter % 100_000 == 0:
             logger.error("Running")
         if key == ord("q"):
-            print("[MAIN] Got q key. Exiting...")
+            logger.info("[MAIN] Got q key. Exiting...")
             break

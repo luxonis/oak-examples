@@ -1,3 +1,5 @@
+import logging
+
 import numpy as np
 import depthai as dai
 import re
@@ -5,6 +7,8 @@ from typing import Tuple
 from utils.constants import Config
 from depthai_nodes.utils import AnnotationHelper
 from whisper.decoding import get_tokenizer
+
+logger = logging.getLogger(__name__)
 
 
 class AnnotationNode(dai.node.ThreadedHostNode):
@@ -69,7 +73,7 @@ class AnnotationNode(dai.node.ThreadedHostNode):
             if token_msg:
                 tokens = token_msg.getTensor("tokens")
                 text = self.tokenizer.decode(tokens)
-                print(f"Decoded text: {text}")
+                logger.info(f"Decoded text: {text}")
                 word, color = self.parser_text(text)
 
                 if len(color) == 3:

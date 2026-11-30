@@ -1,3 +1,5 @@
+import logging
+
 import time
 from pathlib import Path
 
@@ -6,6 +8,9 @@ from depthai_nodes.node import ParsingNeuralNetwork
 from utils.arguments import initialize_argparser
 from utils.mjpeg_streamer import MJPEGStreamer
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 _, args = initialize_argparser()
 
 
@@ -13,7 +18,7 @@ device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device(
 
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     platform = device.getPlatform()
     model_description = dai.NNModelDescription.fromYamlFile(
@@ -56,9 +61,9 @@ with dai.Pipeline(device) as pipeline:
         labels=nn_archive.getConfigV1().model.heads[0].metadata.classes,
     )
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
 
     while pipeline.isRunning():
         pipeline.processTasks(waitForTasks=True)

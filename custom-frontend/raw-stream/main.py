@@ -1,8 +1,13 @@
+import logging
+
 import os
 import depthai as dai
 from pathlib import Path
 from frontend_server import FrontendServer
 from utils.arguments import initialize_argparser
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -11,7 +16,7 @@ IP = args.ip or "localhost"
 PORT = args.port or 8082
 
 frontend_server = FrontendServer(IP, PORT, FRONTEND_DIRECTORY)
-print(f"Serving frontend at http://{IP}:{PORT}")
+logger.info(f"Serving frontend at http://{IP}:{PORT}")
 frontend_server.start()
 
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
@@ -25,12 +30,12 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Raw Stream", raw_stream)
 
     def custom_service(message):
-        print("Received message:", message)
+        logger.info("Received message: %s", message)
         return {"response": "Message received"}
 
     visualizer.registerService("Message Service", custom_service)
     pipeline.start()
-    print("Running pipeline...")
+    logger.info("Pipeline started.")
 
     while pipeline.isRunning():
         key_pressed = visualizer.waitKey(1)

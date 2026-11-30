@@ -124,6 +124,7 @@ def main():
 
         pipeline.start()
         visualizer.registerPipeline(pipeline)
+        logger.info("Pipeline started.")
         logger.info(
             f"Open http://localhost:{HTTP_PORT}, aim all cameras at a shared textured scene "
             "and keep them still. Press 'c' to calibrate, 'q' to quit."

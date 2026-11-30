@@ -74,7 +74,7 @@ with dai.Pipeline(device) as pipeline:
         globalDetection=DEFAULT_TILING_PARAMS["global_detection"],
         gridMatrix=DEFAULT_TILING_PARAMS["grid_matrix"],
     )
-    print(f"tiling ID: {tiling.id=}")
+    logger.debug(f"tiling ID: {tiling.id=}")
 
     nn_input_size = nn_archive.getInputSize()
     tiling_cropper = (
@@ -88,7 +88,7 @@ with dai.Pipeline(device) as pipeline:
             inputImage=fps_controller.rgb_nn,
         )
     )
-    print(f"tiling_cropper ID: {tiling_cropper.id=}")
+    logger.debug(f"tiling_cropper ID: {tiling_cropper.id=}")
 
     nn = pipeline.create(ParsingNeuralNetwork).build(
         input=tiling_cropper.out, nnSource=nn_archive
@@ -104,14 +104,14 @@ with dai.Pipeline(device) as pipeline:
         inputData=detections_in_display_space.outputAligned,
         cameraFps=300000,
     )
-    print(f"collected_detections ID: {collected_detections.id=}")
+    logger.debug(f"collected_detections ID: {collected_detections.id=}")
 
-    print(f"detections_in_display_space ID: {detections_in_display_space.id=}")
+    logger.debug(f"detections_in_display_space ID: {detections_in_display_space.id=}")
 
     merged_detections = pipeline.create(MergeImgDetections).build(
         input=collected_detections.out
     )
-    print(f"merged_detections ID: {merged_detections.id=}")
+    logger.debug(f"merged_detections ID: {merged_detections.id=}")
 
     filtered_detections = (
         pipeline.create(ImgDetectionsFilter)
@@ -121,19 +121,19 @@ with dai.Pipeline(device) as pipeline:
         )
         .build(input=merged_detections.out)
     )
-    print(f"filtered_detections ID: {filtered_detections.id=}")
+    logger.debug(f"filtered_detections ID: {filtered_detections.id=}")
 
     qr_decoder = pipeline.create(QRDecoder).build(
         input_frame=fps_controller.rgb_nn,
         input_detections=filtered_detections.out,
     )
-    print(f"qr_decoder ID: {qr_decoder.id=}")
+    logger.debug(f"qr_decoder ID: {qr_decoder.id=}")
 
     pipeline_health_monitor = pipeline.create(PipelineHealthMonitor).build(
         pipeline=pipeline,
         initial_tile_count=tiling.tileCount,
     )
-    print(f"pipeline_health_monitor ID: {pipeline_health_monitor.id=}")
+    logger.debug(f"pipeline_health_monitor ID: {pipeline_health_monitor.id=}")
     pipeline_health_monitor.out.link(fps_controller.target_fps)
 
     tiling_service = TilingConfigService(
@@ -151,7 +151,7 @@ with dai.Pipeline(device) as pipeline:
         get_tile_positions=tiling_service.get_tile_positions,
         source_frame=fps_controller.rgb_nn,
     )
-    print(f"grid_overlay ID: {grid_overlay.id=}")
+    logger.debug(f"grid_overlay ID: {grid_overlay.id=}")
 
     grid_manip = pipeline.create(dai.node.ImageManip)
     grid_manip.initialConfig.setOutputSize(OUT_SIZE[0], OUT_SIZE[1])
