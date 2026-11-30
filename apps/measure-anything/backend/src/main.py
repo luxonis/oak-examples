@@ -6,7 +6,6 @@ from pathlib import Path
 import signal
 import threading
 
-import cv2
 import depthai as dai
 
 from measurement.history import MeasurementStore
@@ -37,7 +36,6 @@ def main():
     )
     if not 0 < args.fps <= 30:
         parser.error("--fps must be greater than zero and at most 30")
-    cv2.setNumThreads(1)
 
     stopped = threading.Event()
     signal.signal(signal.SIGINT, lambda *_: stopped.set())

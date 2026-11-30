@@ -23,7 +23,7 @@ MONO_SIZE = (1280, 800)
 DEFAULT_FPS = 10
 
 
-def init_pipeline(pipeline, fps=DEFAULT_FPS, evidence=None, store=None):
+def init_pipeline(pipeline, fps, evidence, store):
     replay_calibration = load_replay_calibration(os.environ.get("DEPTHAI_REPLAY"))
     profile = {
         "configured_fps": fps,
@@ -40,10 +40,9 @@ def init_pipeline(pipeline, fps=DEFAULT_FPS, evidence=None, store=None):
     controller = pipeline.create(
         MeasurementController, profile=profile, evidence=evidence, store=store
     )
-    if store is not None:
-        storage = pipeline.create(StorageHostNode, store=store)
-        controller.history_jobs.link(storage.inputJobs)
-        storage.outSaved.link(controller.events["saved"])
+    storage = pipeline.create(StorageHostNode, store=store)
+    controller.history_jobs.link(storage.inputJobs)
+    storage.outSaved.link(controller.events["saved"])
     streams = {}
     for role, socket in (
         ("color", dai.CameraBoardSocket.CAM_A),
@@ -129,7 +128,6 @@ def init_pipeline(pipeline, fps=DEFAULT_FPS, evidence=None, store=None):
         ("dimensioner", dimensioner.out),
     ):
         benchmark = pipeline.create(dai.node.BenchmarkIn)
-        benchmark.setRunOnHost(True)
         benchmark.sendReportEveryNMessages(1)
         benchmark.logReportsAsWarnings(False)
         output.link(benchmark.input)
