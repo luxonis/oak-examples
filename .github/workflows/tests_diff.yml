@@ -261,7 +261,7 @@ jobs:
               --dockerfile ./tests/Dockerfile_standalone \
               --docker-build-args "--build-arg PYTHON_VERSION=3.12 --build-arg OAKCTL_VERSION=$OAKCTL_VERSION" \
               --docker-run-args "$ENV_VARS" \
-              --after-docker 'if [ "${exit_code:-0}" -ne 0 ]; then python3 /tmp/oak-examples/tests/collect_agent_logs.py || true; fi'
+              --after-docker 'if [ "${exit_code:-0}" -ne 0 ]; then bash -l -c "exec python3 /tmp/oak-examples/tests/collect_agent_logs.py" || true; fi'
 
       - name: Upload agent logs
         if: ${{ failure() && steps.run_tests.outputs.agent_logs_dir != '' }}
