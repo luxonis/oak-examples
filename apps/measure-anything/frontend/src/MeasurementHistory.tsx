@@ -348,7 +348,10 @@ export function MeasurementHistory({ connected }: { connected: boolean }) {
 									{date(record.captured_at)},{' '}
 									{record.point_count.toLocaleString()} points
 								</SubLabel>
-								<SubLabel className="font-semibold text-primary group-hover:underline group-focus-visible:underline">
+								<SubLabel
+									weight="bold"
+									className="text-primary group-hover:underline group-focus-visible:underline"
+								>
 									View details
 								</SubLabel>
 							</span>

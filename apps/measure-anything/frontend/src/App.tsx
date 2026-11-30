@@ -1,5 +1,9 @@
 import { Streams, useDaiConnection } from '@luxonis/depthai-viewer-common';
 import {
+	Accordion,
+	AccordionContent,
+	AccordionItem,
+	AccordionTrigger,
 	Button,
 	Card,
 	Label,
@@ -175,28 +179,32 @@ function App() {
 						color="label"
 						text="Works best with larger, box-like objects that are separated, fully visible, and well lit. Keep the camera fixed."
 					/>
-					<details className="measurement-instructions">
-						<summary className="cursor-pointer rounded font-semibold focus-visible:outline-2 focus-visible:outline-primary">
-							How to use
-						</summary>
-						<ol className="mt-2 list-decimal space-y-1 pl-5">
-							<li>
-								<Label text="In Calibration, find and select the surface supporting your objects." />
-							</li>
-							<li>
-								<Label text="Open Measurements to view saved objects. Select a card to inspect its point cloud and dimensions." />
-							</li>
-							<li>
-								<Label text="Open Configuration to choose a depth or support-plane overlay." />
-							</li>
-						</ol>
-						<p className="mt-2">
-							<SubLabel
-								color="label"
-								text="Objects appear after 10 consecutive observations. Recalibrate if the camera or support surface moves."
-							/>
-						</p>
-					</details>
+					<Accordion type="single" collapsible>
+						<AccordionItem value="how-to-use">
+							<AccordionTrigger>
+								<Label weight="bold" text="How to use" />
+							</AccordionTrigger>
+							<AccordionContent>
+								<ol className="mt-2 list-decimal space-y-1 pl-5">
+									<li>
+										<Label text="In Calibration, find and select the surface supporting your objects." />
+									</li>
+									<li>
+										<Label text="Open Measurements to view saved objects. Select a card to inspect its point cloud and dimensions." />
+									</li>
+									<li>
+										<Label text="Open Configuration to choose a depth or support-plane overlay." />
+									</li>
+								</ol>
+								<p className="mt-2">
+									<SubLabel
+										color="label"
+										text="Objects appear after 10 consecutive observations. Recalibrate if the camera or support surface moves."
+									/>
+								</p>
+							</AccordionContent>
+						</AccordionItem>
+					</Accordion>
 				</div>
 				<section aria-label="Processing">
 					<Card
