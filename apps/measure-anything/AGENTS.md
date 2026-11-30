@@ -73,34 +73,18 @@ The React frontend uses the same Luxonis viewer, service hooks, static build pat
 
 ## Constraints
 
-- Import only names exported by `depthai_nodes.node` and `depthai_nodes.message` at runtime. Do not import frozen algorithms or node implementation internals.
-- Standalone packaging uses the Quay `oakapp-base` image and Python 3.12. Keep `/entrypoint.sh` and the `static_frontend` build so the base image serves the frontend.
-- Keep `libgfortran5` and `libegl1` in the container dependencies; the ARM64 Open3D wheel requires them even without a GUI.
-- Keep the DepthAI pin aligned with the pinned depthai-nodes revision. The commit pin is for development; switch to a compatible released depthai-nodes version before merging this example.
-- MeasureAnythingDetection messages stay in one host process. They have no XLink or RemoteConnection serialization. Publish native encoded frames and annotations instead.
-- Keep PointCloud's explicit CAM_A RGB coordinates, millimeters, calibrated translation, identity custom transform, and organized output. Check that raw image and cloud metadata share the CAM_A reference. Do not apply the source optical pose again.
-- Keep ImageAlign's target branch undistorted and separate from raw detector RGB. Its target input reuses the latest geometry and stays nonblocking. Keep the correction node's aligned and exact source-passthrough streams lossless. Do not substitute a left camera image or apply correction twice.
-- Stereo replay can deliver NV12 despite a GRAY8 request. `mono_frame` in `rendering.py` extracts exact active luma while preserving frame identity and calibration. Native GRAY8 and RAW8 pass through unchanged.
-- Holistic replay binds PointCloud to the recording's camera ID and calibration through `util/replay.py`. Do not substitute the attached device's calibration or rewrite recorded frame metadata. Bound validation to the first loop because replay timestamps can drift independently across sources.
-- The calibration cloud stays organized to 768 × 480. Detector input contains only finite, nonzero XYZ and retains its native metadata.
-- Keep raw RGB and mono inputs unrectified. Do not substitute the depth backend's rectified views or resize detector inputs.
-- Capture defaults to 10 FPS. Video follows matching measurement frames after plane selection. The frontend reports capture and measurement rates separately.
-- Enable the IR laser dot projector at normalized intensity `1.0` when `getIrDrivers()` reports hardware. Log unsuccessful enabling without stopping the app, and skip devices without IR drivers.
-- Keep native annotation metadata aligned to the displayed color frame, including its independent sequence counter. Use the delivered intrinsics, distortion, and pose for projection.
-- Keep both `BenchmarkIn` sinks on the host. Count outputs and failures independently of native report cadence. `latency_samples` describes sampled cumulative capture-to-output latency, not isolated node execution time.
-- Works best with larger, separated, box-like objects in good lighting on a flat support surface. Point-cloud segmentation does not require a neural object detector, but the SDK default depth backend can use neural inference.
-- Keep the camera fixed after plane selection. Recalibrate whenever the camera or support surface moves.
-- Calibration attempts cannot overlap. Candidate selection carries a generation to reject stale clicks.
-- Candidate IDs are frame-local. Never display them as temporal tracking IDs without the app's association step.
-- Require 10 consecutive observations of a tentative tracking ID before display, live visibility, or storage scheduling. Keep tentative associations internally; never construct snapshot data for them. A missed observation resets tentative confirmation, while a confirmed track retains confirmation through its tracking grace period.
-- RGB thumbnails belong to the same snapshot sequence as cloud/cuboid. Crop decoding and JPEG encoding run only in the storage worker. Fetch thumbnails by tracking ID and saved revision, without point-cloud reads or images in recurring history summaries. Old records without thumbnails remain valid.
-- Preview overlays are mutually exclusive. Color depth through public `ApplyDepthColormap`, sanitize RAW16 sentinel values, and match its sequence/timestamp before blending at 50%. Support-plane preview colors only valid points within 10 mm of the selected plane. Keep explicit NV12 chroma offsets matching the SDK header before hardware encoding.
-- Failed frames, no-fit results, and unknown heights are distinct outcomes. Do not replace missing dimensions with zeros.
-- Keep local scene images under ignored `evidence/`.
-- Keep storage serialization and I/O off the controller thread. Retain the single in-flight job and later-sequence gates, atomic replacement, 20-record retention, and durable ID high-water. Do not derive visibility from the tracker's grace-period entries. Keep `in_frame` tied to observed objects and publish `track_active` separately for confirmed, retained tracks. Use track lifetime for update availability and pending-update retention. Only removed tracks show Object not in frame; expiry must also run without new measurement results. Track removal cancels pending requests without releasing an in-flight writer or creating a global storage error. Initial-save errors retry automatically after a one-second monotonic cooldown while the track is retained. Check `SaveScheduler.needs_snapshot` before constructing snapshot data and again during selection. Saved-record update errors still require an explicit update request.
-- Keep the startup OpenCV thread budget and lazy active-plane NV12 decoding. The preview conversion uses Python OpenCV and public frame setters; its NV12 bytes must match the SDK conversion. Storage padding is outside the delivered RGB image.
-- Use `measured.plane.normal` for cuboid height and width axes. The measurement plane can normalize the selected plane's sign.
-- Keep Processing outside the scrollable tab panels. Overlay controls belong to Configuration. Camera-to-cuboid-center distance is computed in the frontend from saved CAM_A coordinates as the norm of `base_center_mm + up_axis * height_mm / 2`; it requires no pipeline output or storage change.
+- Use public `depthai_nodes.node` and `depthai_nodes.message` APIs with compatible dependency pins. Detection messages stay in one process; publish encoded video and native annotations.
+- Support OAK4 standalone only. Keep Python 3.12, the Quay base image, `/entrypoint.sh`, `static_frontend`, `libgfortran5`, and `libegl1`.
+- Preserve CAM_A coordinates, millimeter units, calibrated transforms, and frame metadata. Keep calibration clouds organized and detector XYZ finite and nonzero. Use `measured.plane.normal` for cuboid axes.
+- Keep detector images raw and unrectified. Align depth to a separate undistorted RGB branch; correct it once using the exact ImageAlign source passthrough before PointCloud.
+- Replay must use recorded camera IDs and calibration. Preserve metadata when extracting NV12 stereo luma. Validate within the first recording loop to avoid timestamp drift.
+- Keep the camera fixed after calibration and recalibrate after movement. Allow one calibration attempt at a time and reject stale generations.
+- Candidate IDs are frame-local. Require 10 consecutive observations before showing or saving a tracking ID; distinguish current visibility from a retained track.
+- Match video, annotations, overlays, and snapshots by frame identity. Keep overlays mutually exclusive, preserve NV12 layout, and avoid per-frame cloud reprojection. Decode images only when needed.
+- Keep storage work off the controller thread, with one job in flight, atomic updates, 20-record retention, and durable IDs. Save only newer observations; retry initial saves automatically and updates only on request. Keep thumbnails tied to their saved revision.
+- Keep missing dimensions distinct from zero and distinguish failed frames from no-fit results. Store scene evidence only under ignored `evidence/`.
+- Keep benchmark sinks on the host; report capture and measurement rates separately. Latency samples include capture-to-output time. Enable IR only when supported and continue if enabling fails.
+- Keep Processing outside scrolling panels and overlays in Configuration. Compute camera-to-cuboid-center distance in the frontend from saved coordinates.
 
 ## Related Examples
 
