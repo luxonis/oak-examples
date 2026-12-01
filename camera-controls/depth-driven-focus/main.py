@@ -1,9 +1,13 @@
+import logging
 from pathlib import Path
 
 import depthai as dai
 from depthai_nodes.node import ParsingNeuralNetwork, ApplyDepthColormap, DepthMerger
 from utils.arguments import initialize_argparser
 from utils.depth_driven_focus import DepthDrivenFocus
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 MODEL_DIR = Path(__file__).resolve().parent / "depthai_models"
@@ -13,7 +17,7 @@ device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device(
 
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     platform = device.getPlatform()
 
@@ -56,13 +60,13 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Depth", depth_color_transform.out, "images")
     visualizer.addTopic("Focus distance", depth_driven_focus.output, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

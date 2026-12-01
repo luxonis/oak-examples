@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 import depthai as dai
@@ -12,6 +13,8 @@ except ImportError:
     DECODE = False
 
 from utils.qr_detections import QRDetection, QRDetections
+
+logger = logging.getLogger(__name__)
 
 
 class QRScanner(dai.node.HostNode):
@@ -74,7 +77,7 @@ class QRScanner(dai.node.HostNode):
         """
         assert DECODE
         if bbox[1] == bbox[3] or bbox[0] == bbox[2]:
-            print("Detection bbox is empty")
+            logger.warning("Detection bbox is empty")
             return ""
 
         bbox = expand_bbox(bbox, frame, 5)  # expand bbox by 5%
@@ -83,15 +86,15 @@ class QRScanner(dai.node.HostNode):
         data = decode(img)
         if data:
             text = data[0].data.decode("utf-8")
-            print("Decoded text", text)
+            logger.info("Decoded text %s", text)
             return text
         else:
-            print("Decoding failed")
+            logger.warning("Decoding failed")
             return ""
 
     def draw_grid(self, frame: np.ndarray, timestamp: timedelta) -> None:
         if not self.tile_positions:
-            print("Error: Tile positions are not set.")
+            logger.error("Error: Tile positions are not set.")
             return
 
         img_height, img_width, _ = frame.shape

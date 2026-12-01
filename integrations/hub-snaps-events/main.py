@@ -1,3 +1,5 @@
+import logging
+
 import os
 from pathlib import Path
 from dotenv import load_dotenv
@@ -9,13 +11,16 @@ from depthai_nodes.node import SnapsUploader
 from utils.snaps_producer import SnapsProducer
 from utils.arguments import initialize_argparser
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 load_dotenv(override=True)
 
 _, args = initialize_argparser()
 
 if args.fps_limit and args.media_path:
     args.fps_limit = None
-    print(
+    logger.info(
         "WARNING: FPS limit is set but media path is provided. FPS limit will be ignored."
     )
 
@@ -26,7 +31,7 @@ visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     platform = device.getPlatform()
     model_description = dai.NNModelDescription.fromYamlFile(
@@ -64,7 +69,9 @@ with dai.Pipeline(device) as pipeline:
             labels_to_keep.append(curr_index)
             label_map[curr_index] = curr_class
         except ValueError:
-            print(f"Class `{curr_class}` not predicted by the model, skipping.")
+            logger.warning(
+                f"Class `{curr_class}` not predicted by the model, skipping."
+            )
 
     det_process_filter = pipeline.create(dai.node.ImgDetectionsFilter)
     det_process_filter.initialConfig.labelsToKeep = labels_to_keep
@@ -82,14 +89,14 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Video", nn_with_parser.passthrough, "images")
     visualizer.addTopic("Visualizations", det_process_filter.out, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
 
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

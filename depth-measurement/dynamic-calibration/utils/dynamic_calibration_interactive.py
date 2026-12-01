@@ -1,3 +1,4 @@
+import logging
 from collections import deque
 import numpy as np
 import cv2
@@ -13,6 +14,9 @@ from helper_functions import (
     draw_key_commands,
     print_final_calibration_results,
 )
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 def nice_disparity_viz(in_disp_frame):
@@ -107,6 +111,7 @@ calibOld = device.readCalibration()
 device.setCalibration(calibOld)
 # ---------- Device and runtime loop ----------
 pipeline.start()
+logger.info("Pipeline started.")
 start = time.time()
 leftFrame = None
 rightFrame = None
@@ -115,23 +120,23 @@ depthDiff = []
 rotationDiff = []
 displayTimer = time.time()
 state = ""
-print(
+logger.info(
     "<<< -----------------------------|Introduction|------------------------------->>>"
 )
-print("Key commands:")
-print("[c] -> Calibration quality check")
-print("[r] -> Recalibrate")
-print("[a] -> Force calibration check")
-print("[d] -> Force recalibrate")
-print("[l] Load image")
-print("[n] -> Apply new calibration")
-print("[o] -> Apply old calibration")
-print("[s] -> Flash new calibration")
-print("[k] -> Flash old calibration")
-print("[f] -> Flash factory calibration")
-print("[x] -> Save current frames.")
-print("[q] -> Quit")
-print(
+logger.info("Key commands:")
+logger.info("[c] -> Calibration quality check")
+logger.info("[r] -> Recalibrate")
+logger.info("[a] -> Force calibration check")
+logger.info("[d] -> Force recalibrate")
+logger.info("[l] Load image")
+logger.info("[n] -> Apply new calibration")
+logger.info("[o] -> Apply old calibration")
+logger.info("[s] -> Flash new calibration")
+logger.info("[k] -> Flash old calibration")
+logger.info("[f] -> Flash factory calibration")
+logger.info("[x] -> Save current frames.")
+logger.info("[q] -> Quit")
+logger.info(
     "<<< -----------------------------|Start the pipeline!|------------------------->>>"
 )
 cv2.namedWindow("MasterFrame", cv2.WINDOW_NORMAL)
@@ -175,7 +180,7 @@ with pipeline:
             rightFrame = in_right.getCvFrame()
 
         if calibration_result:
-            print(f"Intermediate Information: {calibration_result.info}")
+            logger.info(f"Intermediate Information: {calibration_result.info}")
 
         if calibration_result and calibration_result.calibrationData:
             state = "Recalibration"
@@ -201,7 +206,7 @@ with pipeline:
                     )
                 )
             )
-            print("Applying new calibration.")
+            logger.info("Applying new calibration.")
 
         if coverage:
             overall_coverage = coverage.coveragePerCellA
@@ -415,7 +420,7 @@ with pipeline:
             depthDiff = getattr(quality.qualityData, "depthErrorDifference", []).copy()
             rotationDiff = getattr(quality.qualityData, "rotationChange", []).copy()
             print_final_calibration_results(quality.qualityData, state)
-            print("Sending command for calibQualityCheck")
+            logger.info("Sending command for calibQualityCheck")
 
         elif key == ord("r"):
             depthDiff = []
@@ -425,7 +430,7 @@ with pipeline:
                 )
             )
             state = "CollectFrames"
-            print("Sending command for recalibration")
+            logger.info("Sending command for recalibration")
 
         elif key == ord("a"):
             depthDiff = []
@@ -446,7 +451,7 @@ with pipeline:
             rotationDiff = getattr(quality.qualityData, "rotationChange", []).copy()
             finalDisplay = True
             print_final_calibration_results(quality.qualityData, state)
-            print("Sending command for forced calibQualityCheck")
+            logger.info("Sending command for forced calibQualityCheck")
 
         elif key == ord("d"):
             command_input.send(
@@ -456,70 +461,70 @@ with pipeline:
             )
             state = "Recalibration"
             finalDisplay = True
-            print("Sending command for forced recalibration.")
+            logger.info("Sending command for forced recalibration.")
 
         elif key == ord("n"):
             state = "Display Text"
             text = "New calibration applied successfully."
             finalDisplay = True
-            print("Device applying new calibration")
+            logger.info("Device applying new calibration")
             command_input.send(
                 dai.DynamicCalibrationControl(
                     dai.DynamicCalibrationControl.Commands.ApplyCalibration(calibNew)
                 )
             )
-            print("New calibration applied successfully.")
+            logger.info("New calibration applied successfully.")
             start_time = time.time()
 
         elif key == ord("o"):
             state = "Display Text"
             text = "Old calibration applied successfully."
             finalDisplay = True
-            print("Device applying old calibration")
+            logger.info("Device applying old calibration")
             command_input.send(
                 dai.DynamicCalibrationControl(
                     dai.DynamicCalibrationControl.Commands.ApplyCalibration(calibOld)
                 )
             )
-            print("Old calibration applied successfully.")
+            logger.info("Old calibration applied successfully.")
             start_time = time.time()
 
         elif key == ord("s"):
             state = "Display Text"
             text = "New calibration flashed successfully."
             finalDisplay = True
-            print("Device flasing new calibration")
+            logger.info("Device flasing new calibration")
             device.flashCalibration(calibNew)
-            print("New calibration flashed successfully.")
+            logger.info("New calibration flashed successfully.")
             start_time = time.time()
 
         elif key == ord("k"):
             state = "Display Text"
             text = "Old calibration flashed successfully."
             finalDisplay = True
-            print("Device flasing old calibration")
+            logger.info("Device flasing old calibration")
             device.flashCalibration(calibOld)
-            print("Old calibration flashed successfully.")
+            logger.info("Old calibration flashed successfully.")
             start_time = time.time()
         elif key == ord("f"):
             state = "Display Text"
             text = "Factory calibration flashed successfully."
             finalDisplay = True
-            print("Device flashing factory calibration")
+            logger.info("Device flashing factory calibration")
             device.flashCalibration(device.readFactoryCalibration())
-            print("Factory calibration flashed successfully.")
+            logger.info("Factory calibration flashed successfully.")
             start_time = time.time()
         elif key == ord("l"):
             state = "Display Text"
             text = "Image loaded successfully."
             finalDisplay = True
-            print("Loading image ... ")
+            logger.info("Loading image ... ")
             command_input.send(
                 dai.DynamicCalibrationControl(
                     dai.DynamicCalibrationControl.Commands.LoadImage()
                 )
             )
-            print("Image loaded successfully.")
+            logger.info("Image loaded successfully.")
             start_time = time.time()
 
         elif key == ord("+"):
@@ -546,7 +551,7 @@ with pipeline:
             state = "Display Text"
             text = "Saved current frames to img_left_*.npy and img_right_*.npy"
             finalDisplay = True
-            print("Saved current frames to img_left_*.npy and img_right_*.npy.")
+            logger.info("Saved current frames to img_left_*.npy and img_right_*.npy.")
             import os
 
             path = os.path.dirname(os.path.abspath(__file__))
@@ -558,15 +563,15 @@ with pipeline:
             i = time.time() - start
             with open(f"{folder}calibration_before.json", "w") as f:
                 json.dump(device.readCalibration().eepromToJson(), f, indent=4)
-            print("Saved current calibration to calibration_before.json")
+            logger.info("Saved current calibration to calibration_before.json")
             np.save(f"{folder}img_left_{i}.npy", leftFrame)
             np.save(f"{folder}img_right_{i}.npy", rightFrame)
-            print("Saved current frames to img_left_*.npy and img_right_*.npy")
+            logger.info("Saved current frames to img_left_*.npy and img_right_*.npy")
 
             calibFactory = device.readFactoryCalibration()
             device.readCalibration().eepromToJsonFile(f"{folder}calibration.json")
             calibFactory.eepromToJsonFile(f"{folder}factoryCalibration.json")
             start_time = time.time()
 
-            print("Finished saving dataset.")
+            logger.info("Finished saving dataset.")
     pipeline.stop()

@@ -38,7 +38,7 @@ def main(args):
     visualizer = dai.RemoteConnection(serveFrontend=False)
 
     platform = device.getPlatform().name
-    print(f"Device: {device.getDeviceId()}  Platform: {platform}")
+    logger.info(f"Device: {device.getDeviceId()}  Platform: {platform}")
 
     if platform != "RVC4":
         raise ValueError("This example is supported only on RVC4 platform")
@@ -47,7 +47,7 @@ def main(args):
     archive_loader = NNArchiveLoader(platform)
 
     with dai.Pipeline(device) as pipeline:
-        print("Creating pipeline...")
+        logger.info("Creating pipeline...")
 
         camera_source = pipeline.create(CameraSourceNode).build(cfg=sys_config.video)
         cam_out = camera_source.preview
@@ -117,9 +117,9 @@ def main(args):
         visualizer.addTopic("Video", encoded_out, "images")
         visualizer.addTopic("Annotations", annotation_node.out, "images")
 
-        print("Pipeline created.")
+        logger.info("Pipeline created.")
         pipeline.start()
-        print("Pipeline started.")
+        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
 
         while pipeline.isRunning():
@@ -129,7 +129,7 @@ def main(args):
             key = visualizer.waitKey(1)
             pipeline.processTasks()
             if key == ord("q"):
-                print("Got q key. Exiting...")
+                logger.info("Got q key. Exiting...")
                 break
 
 

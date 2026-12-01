@@ -1,8 +1,13 @@
+import logging
+
 import depthai as dai
 from depthai_nodes.node import ApplyDepthColormap, ParsingNeuralNetwork
 from utils.annotation_node import AnnotationNode
 
 from utils.arguments import initialize_argparser
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 CAMERA_RESOLUTION = (640, 400)
 BENCHMARK_REPORT_INTERVAL_SECONDS = 1
@@ -15,11 +20,11 @@ platform = device.getPlatform().name
 frame_type = (
     dai.ImgFrame.Type.BGR888p if platform == "RVC2" else dai.ImgFrame.Type.BGR888i
 )
-print(f"Platform: {platform}")
+logger.info(f"Platform: {platform}")
 
 if not args.fps_limit:
     args.fps_limit = 10 if platform == "RVC2" else 25
-    print(
+    logger.info(
         f"\nFPS limit set to {args.fps_limit} for {platform} platform. If you want to set a custom FPS limit, use the --fps_limit flag.\n"
     )
 
@@ -29,7 +34,7 @@ if len(device.getConnectedCameras()) < 3:
     )
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
     pipeline.enablePipelineDebugging(True)
 
     # depth estimation model
@@ -100,13 +105,13 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Cutout", output_cutout_encoder.out)
     visualizer.addTopic("Depth", output_depth_encoder.out)
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key. Exiting...")
+            logger.info("Got q key. Exiting...")
             break

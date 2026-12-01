@@ -39,7 +39,7 @@ with serve_frontend(
 
     if args.fps_limit is None:
         args.fps_limit = 15
-        print(
+        logger.info(
             f"\nFPS limit set to {args.fps_limit} for {platform} platform. If you want to set a custom FPS limit, use the --fps_limit flag.\n"
         )
 
@@ -47,7 +47,7 @@ with serve_frontend(
     FRAME_HEIGHT = 400
 
     with dai.Pipeline(device) as pipeline:
-        print("Creating pipeline...")
+        logger.info("Creating pipeline...")
 
         cam = pipeline.create(dai.node.Camera).build(
             boardSocket=dai.CameraBoardSocket.CAM_A
@@ -134,9 +134,9 @@ with serve_frontend(
             "Point Annotations", point_tracker.output_annotations, "images"
         )
 
-        print("Pipeline created.")
+        logger.info("Pipeline created.")
         pipeline.start()
-        print("Pipeline started.")
+        logger.info("Pipeline started.")
 
         visualizer.registerPipeline(pipeline)
 
@@ -147,5 +147,5 @@ with serve_frontend(
             pipeline.processTasks()
             key = visualizer.waitKey(1)
             if key == ord("q"):
-                print("Got q key. Exiting...")
+                logger.info("Got q key. Exiting...")
                 break

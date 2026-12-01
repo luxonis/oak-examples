@@ -1,4 +1,8 @@
 KNOWN_FAILING = {
+    "apps/measure-anything": {
+        "reason": "Requires an OAK4 with RGB, stereo depth, and an accelerometer",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
+    },
     "apps/focused-vision": {
         "reason": "RVC4 models required; peripheral test runner does not build frontend/dist.",
         "rules": {"or": [{"platform": ["rvc2"]}, {"mode": ["peripheral"]}]},

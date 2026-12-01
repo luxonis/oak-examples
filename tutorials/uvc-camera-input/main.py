@@ -1,4 +1,6 @@
 from __future__ import annotations
+import logging
+
 
 import os
 import time
@@ -9,6 +11,9 @@ import depthai as dai
 import numpy as np
 
 from utils.arguments import initialize_argparser
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 def read_text(path: Path) -> str:
@@ -167,11 +172,11 @@ class UvcCamera(dai.node.ThreadedHostNode):
                 self._buffer_size,
             )
         except RuntimeError as exc:
-            print(f"Failed to open UVC camera: {exc}")
+            logger.warning(f"Failed to open UVC camera: {exc}")
             self.stopPipeline()
             return
 
-        print(f"Capturing UVC camera from {selected_device}")
+        logger.info(f"Capturing UVC camera from {selected_device}")
         self._log_actual_format(cap, first_frame)
 
         frame_count = 0
@@ -188,7 +193,7 @@ class UvcCamera(dai.node.ThreadedHostNode):
                     if not ok or frame is None or not frame.size:
                         failed_reads += 1
                         if failed_reads > 50:
-                            print("UVC camera stopped producing frames.")
+                            logger.warning("UVC camera stopped producing frames.")
                             self.stopPipeline()
                             break
                         time.sleep(0.02)
@@ -209,7 +214,7 @@ class UvcCamera(dai.node.ThreadedHostNode):
                     self._fps_log_interval > 0
                     and window_elapsed >= self._fps_log_interval
                 ):
-                    print(
+                    logger.info(
                         f"UVC delivered FPS: {window_frames / window_elapsed:.2f} "
                         f"over {window_elapsed:.1f}s"
                     )
@@ -219,7 +224,7 @@ class UvcCamera(dai.node.ThreadedHostNode):
                 if self._max_frames and frame_count >= self._max_frames:
                     elapsed = time.monotonic() - run_start
                     measured_fps = frame_count / elapsed if elapsed > 0 else 0.0
-                    print(
+                    logger.info(
                         f"Sent {frame_count} UVC frames in {elapsed:.2f}s "
                         f"({measured_fps:.2f} FPS); stopping."
                     )
@@ -234,7 +239,7 @@ class UvcCamera(dai.node.ThreadedHostNode):
         actual_fps = cap.get(cv2.CAP_PROP_FPS)
         actual_fourcc = decode_fourcc(cap.get(cv2.CAP_PROP_FOURCC))
         requested_fourcc = self._fourcc or "default"
-        print(
+        logger.info(
             "UVC format: "
             f"requested={self._width}x{self._height}@{self._fps}, "
             f"actual={actual_width}x{actual_height}@{actual_fps:.2f}, "
@@ -273,10 +278,10 @@ def main() -> None:
 
     visualizer = dai.RemoteConnection(httpPort=args.http_port)
     device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
-    print("Device Information:", device.getDeviceInfo())
+    logger.info("Device Information: %s", device.getDeviceInfo())
 
     with dai.Pipeline(device) as pipeline:
-        print("Creating pipeline...")
+        logger.info("Creating pipeline...")
 
         uvc = pipeline.create(UvcCamera).build(
             device=args.uvc_device,
@@ -292,14 +297,15 @@ def main() -> None:
 
         visualizer.addTopic("UVC camera", processed, "images")
 
-        print("Pipeline created.")
+        logger.info("Pipeline created.")
         pipeline.start()
+        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
 
         while pipeline.isRunning():
             key = visualizer.waitKey(1)
             if key == ord("q"):
-                print("Got q key from the remote connection!")
+                logger.info("Got q key from the remote connection!")
                 break
 
 

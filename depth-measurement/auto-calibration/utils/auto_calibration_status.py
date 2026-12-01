@@ -1,6 +1,10 @@
+import logging
+
 import json
 
 import depthai as dai
+
+logger = logging.getLogger(__name__)
 
 
 class AutoCalibrationStatus(dai.node.HostNode):
@@ -53,7 +57,7 @@ class AutoCalibrationStatus(dai.node.HostNode):
                 "calibrationChanged": changed,
                 "flashCalibration": False,
             }
-            print("AutoCalibration: " + json.dumps(self._result), flush=True)
+            logger.info("AutoCalibration: " + json.dumps(self._result))
 
         lines = [
             f"AutoCalibration - {self._mode}",
