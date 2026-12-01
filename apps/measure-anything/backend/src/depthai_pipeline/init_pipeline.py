@@ -93,15 +93,16 @@ def init_pipeline(pipeline, fps, evidence, store):
     scene = pipeline.create(dai.node.Sync)
     scene.setRunOnHost(True)
     scene.setTimestampSource(dai.node.Sync.TimestampSource.DEVICE)
-    scene.setSyncThreshold(timedelta(milliseconds=10))
+    scene.setSyncThreshold(timedelta(seconds=0.5 / fps))
     scene.setSyncAttempts(-1)
     for name, output in streams.items():
         output.link(scene.inputs[name])
     scene.out.link(controller.events["scene"])
     imu = pipeline.create(dai.node.IMU)
     imu.enableIMUSensor(dai.IMUSensor.ACCELEROMETER_UNCALIBRATED, 100)
-    imu.setBatchReportThreshold(10)
-    imu.setMaxBatchReports(20)
+    imu_batch_size = min(50, max(10, round(100 / fps)))
+    imu.setBatchReportThreshold(imu_batch_size)
+    imu.setMaxBatchReports(2 * imu_batch_size)
     imu.out.link(controller.events["imu"])
     calibrator = pipeline.create(SupportPlaneCalibrator).build(
         controller.calibration_cloud,

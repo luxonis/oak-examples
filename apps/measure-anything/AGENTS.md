@@ -2,7 +2,7 @@
 
 ## Summary
 
-Automatically segment point-cloud objects and measure length, width, and height without a neural-network object detector. This standalone OAK4 app combines support-plane calibration, RGB tracking overlays, and saved 3D measurements.
+Automatically segment point-cloud objects and measure length, width, and height without a neural-network object detector. This RVC4 peripheral and standalone app combines support-plane calibration, RGB tracking overlays, and saved 3D measurements.
 
 ## Use This Example When
 
@@ -29,10 +29,10 @@ Automatically segment point-cloud objects and measure length, width, and height 
 - `Domain state:` [backend/src/measurement/domain.py](backend/src/measurement/domain.py), calibration lifecycle and tracking
 - `Measurement history:` [backend/src/measurement/history.py](backend/src/measurement/history.py), durable snapshots and scheduling; [backend/src/measurement/storage_node.py](backend/src/measurement/storage_node.py), asynchronous writer; [backend/src/measurement/snapshot.py](backend/src/measurement/snapshot.py), public message extraction
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx), React and Luxonis `DepthAIContext` and `Streams`
-- `Frontend hosting:` [oakapp.toml](oakapp.toml), static build and the base image's HTTPS proxy
-- `Mode:` OAK4 standalone only
+- `Frontend hosting:` `depthai_nodes.runtime.serve_frontend` serves the static build in peripheral mode; [oakapp.toml](oakapp.toml) uses the base image's HTTPS proxy in standalone mode
+- `Mode:` RVC4 peripheral and standalone
 - `Requires:` OAK4 RGB, stereo, processed accelerometer reports, Python 3.12, and Node.js 24 for the frontend build
-- `Capture:` 10 FPS, unrectified RGB 2000 × 1500 NV12 and left and right 1280 × 800 GRAY8
+- `Capture:` defaults to 2 FPS peripheral and 10 FPS standalone, with unrectified RGB 2000 × 1500 NV12 and left and right 1280 × 800 GRAY8
 - `Depth:` unified `Depth.build(fps=10)` with SDK defaults, ImageAlign to an undistorted 768 × 480 RGB branch, public ImageAlignDepthCorrection, then native organized PointCloud
 - `Topics:` `Color stream` as H.264 and `Object annotations` as native `ImgAnnotations`, in the `preview` group
 - `Replay calibration:` [backend/src/util/replay.py](backend/src/util/replay.py), recorded device reference and PointCloud calibration
@@ -53,17 +53,17 @@ One device-backed pipeline creates every node before startup. Detector images re
 
 `read_scene` validates the depth, cloud, and correction frame identity. It zeros rows for invalid RAW16 depth or nonfinite XYZ, preserving organized layout. The controller's `calibration_cloud` output supplies that sanitized organized cloud to SupportPlaneCalibrator. The detector receives its finite nonzero rows. Correction provenance travels with SceneFrame, state, startup logs, and saved measurement details.
 
-`MeasurementController` is a `ThreadedHostNode`. Its blocking `MessageQueue.getAny` dispatches scene, IMU, calibration, detection, measurement, and command inputs. Service callbacks enqueue commands or read locked state snapshots. `backend/src/main.py` manages pipeline tasks, remote key input, and shutdown. The base image serves the frontend. It does not poll application data queues.
+`MeasurementController` is a `ThreadedHostNode`. Its blocking `MessageQueue.getAny` dispatches scene, IMU, calibration, detection, measurement, and command inputs. Service callbacks enqueue commands or read locked state snapshots. `backend/src/main.py` manages pipeline tasks, remote key input, and shutdown. In peripheral mode it serves the built frontend at `http://localhost:8082`; in standalone mode the base image serves it. It does not poll application data queues.
 
 `SupportPlaneCalibrator` receives the organized native cloud. The controller rotates processed accelerometer specific force from RGB optical axes into the common reference, without negation. Calibration candidates retain a generation so stale selections can be rejected. Every five seconds, the controller sends public `SupportPlaneCalibrationControl.verify` and consumes `verificationOutput`. Only one verification is pending. Generation, plane, and source sequence guard stale replies. Rejection expires the selected plane, stops admission, invalidates pending previews/results, and prompts recalibration in the frontend.
 
-The detector builds without a support plane. The controller admits object scenes after selection and sends `MeasureAnythingDetectorConfig` immediately before the first scene. Later selections use the same config input. At most two scenes remain in flight to absorb timing jitter, retaining RGB until detection and measurement results join by cloud sequence. Recalibration keeps old jobs in those slots until they complete, then rejects their results. Sequence regression cannot rewind tracking or video. This measurement bound is separate from the single in-flight storage job.
+The detector builds without a support plane. The controller admits object scenes after selection and sends `MeasureAnythingDetectorConfig` immediately before the first scene. Later selections use the same config input. At most two scenes remain in flight to absorb timing jitter, retaining RGB until detection and measurement results join by cloud sequence. The outer scene Sync admits cameras within half a frame period; the detector's internal Sync allows only 10 ms, so the controller gives detector-only image messages the matched cloud's device timestamp while retaining the original RGB for preview. Recalibration and failed plane verification discard pending jobs and ignore late results. Sequence regression cannot rewind tracking or video. This measurement bound is separate from the single in-flight storage job.
 
 The controller sends preview jobs to `PreviewRendererNode`, whose size-one nonblocking queue keeps the latest waiting frame. The worker emits paired native NV12 RGB and `ImgAnnotations`, retaining the color sequence, timestamps, and transformation. It drops stale-generation work before and after rendering. RGB decoding is lazy; normal RGB preview passes the original NV12 frame directly to the H.264 encoder. Candidate previews are separate JPEG still images, fetched once per candidate generation. Depth stays internal.
 
 `BenchmarkLogger` is a host node with a timed blocking wait. It counts actual detector and dimensioner outputs and consumes the two host `BenchmarkIn` report streams. It emits ten-second DEBUG summaries even while the detector waits for its first plane. Successful support-plane verification details also use DEBUG; rejected verification remains a warning. Enable these diagnostics with `--log-level DEBUG`.
 
-The React frontend uses the same Luxonis viewer, service hooks, static build pattern, and shared `AppShell` as the other apps. Keep `AppShell.tsx` and the shared `index.css` synchronized with `custom-frontend/raw-stream`; app-specific layout lives in `App.css`. Processing and tab navigation stay outside the scrolling panel content. Failed-frame explanations use `frame.failure_code` and `frame.message` in a fixed-height area shared with the healthy-frame help text. Healthy or idle frames clear the failure code. Never restore ordinary detection-count text above the tabs. `getMeasurementState` returns state without preview images. `calibrateSupportPlane` starts calibration, `selectSupportPlane` accepts `{generation, index}`, and `getSupportPlanePreview` accepts the same candidate key and returns `{jpeg}`. The base image serves the compiled frontend and proxies `/dai` to `RemoteConnection` on port 8765.
+The React frontend uses the same Luxonis viewer, service hooks, static build pattern, and shared `AppShell` as the other apps. Keep `AppShell.tsx` and the shared `index.css` synchronized with `custom-frontend/raw-stream`; app-specific layout lives in `App.css`. Processing and tab navigation stay outside the scrolling panel content. Failed-frame explanations use `frame.failure_code` and `frame.message` in a fixed-height area shared with the healthy-frame help text. Healthy or idle frames clear the failure code. Never restore ordinary detection-count text above the tabs. `getMeasurementState` returns state without preview images. `calibrateSupportPlane` starts calibration, `selectSupportPlane` accepts `{generation, index}`, and `getSupportPlanePreview` accepts the same candidate key and returns `{jpeg}`. The base image serves the compiled frontend and proxies `/dai` to `RemoteConnection` on port 8765 in standalone mode; the peripheral frontend connects to the backend WebSocket on port 8765 directly.
 
 `MeasurementStore` uses SQLite in `OAKAGENT_STORAGE_APP`. Startup loads at most 20 summaries and the tracking ID high-water mark. `SaveScheduler` owns saved, waiting, update-requested, and busy state. The controller sends one immutable segmented-cloud reference and small metadata through `history_jobs`. `StorageHostNode` performs encoding and the transaction, then acknowledges success or failure. No further snapshot is submitted until acknowledgement, and no sequence can submit twice. Waiting IDs keep their first-seen order; evicted IDs remain marked saved for the current run.
 
@@ -74,7 +74,8 @@ The React frontend uses the same Luxonis viewer, service hooks, static build pat
 ## Constraints
 
 - Use public `depthai_nodes.node` and `depthai_nodes.message` APIs with compatible dependency pins. Detection messages stay in one process; publish encoded video and native annotations.
-- Support OAK4 standalone only. Keep Python 3.12, the Quay base image, `/entrypoint.sh`, `static_frontend`, `libgfortran5`, and `libegl1`.
+- Support RVC4 peripheral and standalone mode. Keep Python 3.12, the Quay base image, `/entrypoint.sh`, `static_frontend`, `libgfortran5`, and `libegl1`.
+- Keep the peripheral default at a rate supported by the host link; higher rates can delay synchronized scenes and trigger the controller watchdog. The scene sync threshold is half the configured frame period.
 - Preserve CAM_A coordinates, millimeter units, calibrated transforms, and frame metadata. Keep calibration clouds organized and detector XYZ finite and nonzero. Use `measured.plane.normal` for cuboid axes.
 - Keep detector images raw and unrectified. Align depth to a separate undistorted RGB branch; correct it once using the exact ImageAlign source passthrough before PointCloud.
 - Replay must use recorded camera IDs and calibration. Preserve metadata when extracting NV12 stereo luma. Validate within the first recording loop to avoid timestamp drift.
@@ -95,6 +96,7 @@ The React frontend uses the same Luxonis viewer, service hooks, static build pat
 
 ## Validation
 
+- In peripheral mode, build `frontend/dist`, run `python3 backend/src/main.py` on an OAK4, and open `http://localhost:8082`. Confirm live video, services, and calibration controls. Check `--device`, `--storage`, `--no-frontend`, and missing-build behavior where applicable.
 - Run `oakctl app run .` on an OAK4, open its frontend, trigger support-plane calibration, inspect previews, and select the true supporting surface.
 - Confirm matching H.264 RGB and native boxes with tracking IDs and dimensions. Recalibrate and verify that measurement resumes without restarting the pipeline.
 - Inspect `Color stream` and `Object annotations` with oakctl. Depth is internal. Process startup alone does not validate measurement.

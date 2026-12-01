@@ -15,9 +15,9 @@ flowchart LR
     UI["Frontend<br/>Calibration, Measurements, Configuration"]
 
     subgraph Capture["OAK4 capture"]
-        RGB["RGB camera<br/>2000 × 1500 · 10 FPS"]
+        RGB["RGB camera<br/>2000 × 1500 · 2/10 FPS"]
         Target["Undistorted RGB branch<br/>768 × 480"]
-        Stereo["Stereo cameras<br/>1280 × 800 · 10 FPS"]
+        Stereo["Stereo cameras<br/>1280 × 800 · 2/10 FPS"]
         IMU["Accelerometer"]
         Depth["Depth<br/>SDK default algorithm and configuration"]
         Align["ImageAlign and axial depth correction"]
@@ -30,7 +30,7 @@ flowchart LR
         Align --> Cloud
     end
 
-    subgraph Backend["Backend on OAK4"]
+    subgraph Backend["Backend on OAK4 or host"]
         Scene["Synchronized scene<br/>RGB, stereo, corrected depth, cloud"]
         Calibration["Support-plane calibration and verification"]
         Controller["Measurement controller<br/>Scene admission, tracking, result pairing"]
@@ -64,7 +64,7 @@ flowchart LR
 
 Object segmentation and dimensioning use the selected support plane and the scene's point cloud. They do not use a neural-network object detector. Stereo depth uses the unified `Depth` node's defaults, which can include neural depth inference.
 
-The **Processing** section reports capture and measurement rates separately. Capture defaults to 10 FPS; measurement throughput depends on the scene and the backend CPU.
+The **Processing** section reports capture and measurement rates separately. Capture defaults to 10 FPS in standalone mode and 2 FPS in peripheral mode; measurement throughput depends on the scene and the backend CPU.
 
 ## Usage
 
@@ -88,13 +88,28 @@ Open **Measurements** and click an object's card to view its RGB thumbnail, segm
 
 Click **Update Measurement** to replace the saved snapshot with a fresh observation of the same tracking ID. Temporary tracking loss keeps a pending update through the two-second tracking grace period. After a track expires, recalibration, or an app restart, the object needs a new tracking ID. The app does not recognize physical objects across restarts.
 
-History retains the latest 20 saved measurements and survives app restarts. The database is stored in `OAKAGENT_STORAGE_APP/measure-anything.sqlite3`.
+History retains the latest 20 saved measurements and survives app restarts. In standalone mode, the database is stored in `OAKAGENT_STORAGE_APP/measure-anything.sqlite3`. In peripheral mode, it defaults to `data/measure-anything.sqlite3` in this example directory. Use `--storage` to choose another location.
 
 A failed first save retries automatically while its track remains active. If updating an existing record fails, click **Update Measurement** again. Records saved before thumbnail support show **No preview** until updated.
 
 ### Choose RGB overlays
 
 Open **Configuration** to select an overlay. **Colorized depth over RGB** blends depth colors at 50% opacity. Invalid depth stays transparent. **Show selected support plane** highlights the selected surface in green after calibration. Enabling either overlay switches the other off; both default off.
+
+## Peripheral Mode (RVC4)
+
+Run the backend on your computer with an OAK4 connected. From this example directory, install the Python requirements in a Python 3.12 environment and build the frontend with Node.js 24:
+
+```bash
+python3 -m pip install -r backend/requirements.txt
+cd frontend
+npm ci
+npm run build
+cd ..
+python3 backend/src/main.py
+```
+
+Open http://localhost:8082. The backend serves `frontend/dist`; streams and controls connect to port 8765. Rebuild the frontend after changing it. Peripheral capture defaults to 2 FPS because higher rates can overwhelm the host link for this app's RGB, stereo, and point-cloud streams. Use `--device <MXID-or-IP>` to select a device, `--frontend-dir <path>` to use another build, or `--no-frontend` when serving the frontend separately. `--fps` and `--log-level` also work in either mode.
 
 ## Standalone Mode (RVC4 only)
 
@@ -104,6 +119,8 @@ Install [oakctl](https://docs.luxonis.com/software-v3/oak-apps/oakctl), select t
 oakctl connect <OAK4-IP>
 oakctl app run .
 ```
+
+The OAK App base image serves the frontend. The backend does not start a second frontend server in standalone mode.
 
 ## Diagnostics
 

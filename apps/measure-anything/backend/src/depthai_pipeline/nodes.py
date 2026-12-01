@@ -287,10 +287,16 @@ class MeasurementController(dai.node.ThreadedHostNode):
             return {"error": str(exception)}
         return {"ok": True}
 
+    def _discard_inflight(self):
+        self.inflight.clear()
+        self.pending_detections.clear()
+        self.pending_measurements.clear()
+
     def _command(self, message):
         try:
             if message.action == "calibrate":
                 self.session.start()
+                self._discard_inflight()
                 self.tracker.clear()
                 self.visible_tracks.clear()
                 self.scheduler.retain_tracks(set())
@@ -385,8 +391,14 @@ class MeasurementController(dai.node.ThreadedHostNode):
                 )
                 self.config_dirty = False
             self.inflight[frame.sequence] = time.monotonic(), frame
+            # The detector's internal Sync accepts 10 ms; this scene already
+            # paired the cameras within half a frame period.
+            color_for_detector = frame.color.clone()
+            detector_timestamp = frame.cloud.getTimestampDevice()
+            for image in (color_for_detector, frame.left, frame.right):
+                image.setTimestampDevice(detector_timestamp)
             for name, message in (
-                ("color", frame.color),
+                ("color", color_for_detector),
                 ("left", frame.left),
                 ("right", frame.right),
                 ("cloud", cloud),
@@ -483,6 +495,7 @@ class MeasurementController(dai.node.ThreadedHostNode):
             "The support plane no longer matches the scene or gravity. "
             "Measurements are paused. Keep the camera fixed and recalibrate the support surface."
         )
+        self._discard_inflight()
         self.tracker.clear()
         self.visible_tracks.clear()
         self.last_measurement_at = None
