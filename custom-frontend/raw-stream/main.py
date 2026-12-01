@@ -6,6 +6,7 @@ from depthai_nodes.runtime import serve_frontend
 from utils.arguments import initialize_argparser
 
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
