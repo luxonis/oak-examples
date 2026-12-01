@@ -36,7 +36,7 @@ Automatically segment point-cloud objects and measure length, width, and height 
 - `Depth:` unified `Depth.build(fps=10)` with SDK defaults, ImageAlign to an undistorted 768 × 480 RGB branch, public ImageAlignDepthCorrection, then native organized PointCloud
 - `Topics:` `Color stream` as H.264 and `Object annotations` as native `ImgAnnotations`, in the `preview` group
 - `Replay calibration:` [backend/src/util/replay.py](backend/src/util/replay.py), recorded device reference and PointCloud calibration
-- `Dependencies:` [backend/requirements.txt](backend/requirements.txt), immutable depthai-nodes PR 348 revision with `measure-anything` and `box-measurement` extras
+- `Dependencies:` [backend/requirements.txt](backend/requirements.txt), released depthai-nodes 0.9.0 with `measure-anything` and `box-measurement` extras
 
 ## Read First
 
