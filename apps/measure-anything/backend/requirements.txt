@@ -1,0 +1,4 @@
+depthai==3.12.0
+depthai-nodes[measure-anything,box-measurement]==0.9.0
+numpy==2.2.6
+opencv-python-headless==4.10.0.84
