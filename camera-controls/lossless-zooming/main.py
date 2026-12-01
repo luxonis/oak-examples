@@ -1,9 +1,13 @@
+import logging
 from pathlib import Path
 import depthai as dai
 from depthai_nodes.node import ParsingNeuralNetwork
 
 from utils.arguments import initialize_argparser
 from utils.crop_face import CropFace
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 REQ_WIDTH = 3840
 REQ_HEIGHT = 2880
@@ -13,7 +17,7 @@ _, args = initialize_argparser()
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 platform = device.getPlatform()
-print(f"Platform: {platform.name}")
+logger.info(f"Platform: {platform.name}")
 
 fps = args.fps_limit
 if fps is None:
@@ -37,7 +41,7 @@ model_width = nn_archive.getInputWidth()
 model_height = nn_archive.getInputHeight()
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     if args.media_path:
         replay = pipeline.create(dai.node.ReplayVideo)
@@ -117,13 +121,13 @@ while True:
     visualizer.addTopic("Visualizations", nn_with_parser.out, "images")
     visualizer.addTopic("Cropped Face", crop_encoder.out, "crop")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

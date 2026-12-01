@@ -1,7 +1,11 @@
+import logging
+
 import depthai as dai
 from depthai_nodes.message import SnapData
 
 import time
+
+logger = logging.getLogger(__name__)
 
 
 class SnapsProducer(dai.node.HostNode):
@@ -51,5 +55,5 @@ class SnapsProducer(dai.node.HostNode):
                 extras={"extra_key": "extra_value"},
             )
             self.out.send(snap)
-            print("Snap sent")
+            logger.info("Snap sent")
             self._last_sent = time.time()

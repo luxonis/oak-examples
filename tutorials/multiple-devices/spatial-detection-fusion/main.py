@@ -106,7 +106,8 @@ def main():
 
         pipeline.start()
         visualizer.registerPipeline(pipeline)
-        logger.info(f"Pipeline started with {len(device_ids)} devices.")
+        logger.info("Pipeline started.")
+        logger.info(f"Using {len(device_ids)} devices.")
 
         while pipeline.isRunning():
             pipeline.processTasks()

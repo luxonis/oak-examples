@@ -1,7 +1,12 @@
+import logging
+
 import depthai as dai
 from pathlib import Path
 from depthai_nodes.node import ParsingNeuralNetwork
 from utils.arguments import initialize_argparser
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 NN_CONCAT_SIZE = (300, 300)
 
@@ -59,14 +64,15 @@ with dai.Pipeline(device) as pipeline:
 
     visualizer.addTopic("Concat", nn_concat.out, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
 
     pipeline.start()
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         pipeline.processTasks()
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

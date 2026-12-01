@@ -79,22 +79,27 @@ CI runs the same validation on pull requests.
 
 ### Testing
 
-The runnability tests discover examples that have `main.py` and `requirements.txt` in the same directory. Detected examples are run as `python3 main.py` with no additional flags after installing their requirements.
+The runnability tests discover both `main.py`/`requirements.txt` scripts and frontend/backend app layouts. Peripheral tests build custom frontends and verify pipeline startup and static HTTP serving before measuring run duration. See [tests/README.md](tests/README.md) for prerequisites and coverage.
 
-#### Required startup log for OAK4 standalone tests
+#### Required startup log
 
-Every application used in OAK4 standalone tests must emit the exact message `Pipeline started.` after `pipeline.start()` returns successfully (or after the equivalent pipeline startup call in another language).
+Every application used in OAK4 standalone tests or custom frontend peripheral tests must emit the exact message `Pipeline started.` after `pipeline.start()` returns successfully (or after the equivalent pipeline startup call in another language).
 
-The [standalone test runner](tests/test_examples_standalone.py) waits for this application log before starting its run-duration timer. The `App output:` header from `oakctl` does not satisfy this requirement: it indicates log attachment, not successful pipeline startup. Without `Pipeline started.`, the test keeps waiting for startup and cannot begin monitoring the application's required run duration.
+The [standalone test runner](tests/test_examples_standalone.py) and [custom frontend peripheral runner](tests/test_examples_peripheral.py) wait for this application log before starting their run-duration timers. The `App output:` header from `oakctl` does not satisfy this requirement: it indicates log attachment, not successful pipeline startup. Without `Pipeline started.`, the test keeps waiting for startup and cannot begin monitoring the application's required run duration.
 
-For Python applications, print the message immediately after startup:
+For Python applications, configure logging in the entrypoint and log the message after successful startup:
 
 ```python
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 pipeline.start()
-print("Pipeline started.")
+logger.info("Pipeline started.")
 ```
 
-Logging is also supported, for example `logger.info("Pipeline started.")`, provided INFO logging is enabled and the message reaches stdout or stderr in the output captured by `oakctl app run`. Do not emit the message before startup succeeds. Applications using a blocking `pipeline.run()` must use explicit startup followed by their processing loop so they can emit the message while the pipeline is running.
+INFO logging must be enabled and reach stdout or stderr in the output captured by `oakctl app run`. Helper modules should use `logging.getLogger(__name__)` and leave logging configuration to the entrypoint. Use warning and error levels for problems, and the ROS node logger for ROS examples. Do not emit the startup message before startup succeeds. Applications using a blocking `pipeline.run()` must use explicit startup followed by their processing loop so they can emit the message while the pipeline is running.
 
 #### Running tests
 

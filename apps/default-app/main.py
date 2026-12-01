@@ -8,6 +8,7 @@ import depthai as dai
 from depthai_nodes.node import ApplyDepthColormap
 from utils.arguments import initialize_argparser
 
+logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
 shutdown_requested = False
 
@@ -29,7 +30,7 @@ device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device(
 NN_DIMENSIONS = (512, 288)
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
     platform = device.getPlatform()
 
     model_description = dai.NNModelDescription.fromYamlFile(
@@ -89,9 +90,9 @@ with dai.Pipeline(device) as pipeline:
         coloredDepth.setColormap(cv2.COLORMAP_JET)
         visualizer.addTopic("Depth", coloredDepth.out)
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
@@ -100,5 +101,5 @@ with dai.Pipeline(device) as pipeline:
             break
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

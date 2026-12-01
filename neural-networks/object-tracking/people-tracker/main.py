@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import depthai as dai
@@ -7,12 +8,15 @@ from utils.arguments import initialize_argparser
 from utils.people_counter import PeopleCounter
 from utils.tracklet_visualizer import TrackletVisualizer
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 _, args = initialize_argparser()
 
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 platform = device.getPlatform().name
-print(f"Platform: {platform}")
+logger.info(f"Platform: {platform}")
 
 frame_type = (
     dai.ImgFrame.Type.BGR888i if platform == "RVC4" else dai.ImgFrame.Type.BGR888p
@@ -20,12 +24,12 @@ frame_type = (
 
 if args.fps_limit is None:
     args.fps_limit = 10 if platform == "RVC2" else 30
-    print(
+    logger.info(
         f"\nFPS limit set to {args.fps_limit} for {platform} platform. If you want to set a custom FPS limit, use the --fps_limit flag.\n"
     )
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     # detection model
     model_description = dai.NNModelDescription.fromYamlFile(
@@ -75,13 +79,13 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Tracklets", tracklet_visualizer.out, "images")
     visualizer.addTopic("People count", people_counter.out, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key. Exiting...")
+            logger.info("Got q key. Exiting...")
             break

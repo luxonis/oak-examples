@@ -1,3 +1,5 @@
+import logging
+
 import depthai as dai
 import numpy as np
 import json
@@ -8,6 +10,8 @@ from threading import RLock
 from depthai_nodes.utils import AnnotationHelper
 from .PointCloudMeasurement import PointCloudMeasurement
 from .overlay_layout import draw_label
+
+logger = logging.getLogger(__name__)
 
 BOX_EDGES = (
     (0, 1),
@@ -313,7 +317,7 @@ class MeasurementNode(dai.node.ThreadedHostNode):
                 self.pcl_measure.set_point_cloud_plane(points)
                 plane, _, ok = self.pcl_measure.fit_plane(g_imu)
         except (RuntimeError, ValueError) as e:
-            print("MeasurementNode: plane capture failed:", e)
+            logger.error("MeasurementNode: plane capture failed: %s", e)
 
         if ok:
             self.pcl_measure.plane_eq = plane
@@ -359,7 +363,7 @@ class MeasurementNode(dai.node.ThreadedHostNode):
         try:
             points, colors = pcl_msg.getPointsRGB()
         except Exception as e:
-            print("MeasurementNode: getPointsRGB() failed:", e)
+            logger.error("MeasurementNode: getPointsRGB() failed: %s", e)
             return
         if points is None or len(points) == 0:
             return

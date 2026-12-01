@@ -1,5 +1,9 @@
+import logging
+
 import depthai as dai
 from typing import Tuple
+
+logger = logging.getLogger(__name__)
 
 
 class ResizeController(dai.node.HostNode):
@@ -38,19 +42,19 @@ class ResizeController(dai.node.HostNode):
         if key == ord("a"):
             self.current_mode = dai.ImageManipConfig.ResizeMode.LETTERBOX
             cfg.setOutputSize(*self.nn_size, dai.ImageManipConfig.ResizeMode.LETTERBOX)
-            print("sending letterbox RESIZE")
+            logger.info("sending letterbox RESIZE")
             self.out_cfg.send(cfg)
         elif key == ord("s"):
             self.current_mode = dai.ImageManipConfig.ResizeMode.STRETCH
             cfg.setOutputSize(*self.nn_size, dai.ImageManipConfig.ResizeMode.STRETCH)
-            print("sending stretch STRETCH")
+            logger.info("sending stretch STRETCH")
             self.out_cfg.send(cfg)
         elif key == ord("d"):
             self.current_mode = dai.ImageManipConfig.ResizeMode.CENTER_CROP
             cfg.setOutputSize(
                 *self.nn_size, dai.ImageManipConfig.ResizeMode.CENTER_CROP
             )
-            print("sending center CROP")
+            logger.info("sending center CROP")
             self.out_cfg.send(cfg)
 
     def create_text_annot(self, text: str, pos: Tuple[float, float]):

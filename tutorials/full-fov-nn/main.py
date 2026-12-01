@@ -1,7 +1,12 @@
+import logging
+
 import depthai as dai
 from depthai_nodes.node import ParsingNeuralNetwork
 from utils.arguments import initialize_argparser
 from utils.resize_controller import ResizeController
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -53,15 +58,15 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Visualizations", nn.out, "images")
     visualizer.addTopic("Resize mode", resize_controller.out_annotations, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break
         else:
             resize_controller.handle_key_press(key)

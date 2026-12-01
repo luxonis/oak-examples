@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 from datetime import timedelta
 
@@ -5,6 +6,9 @@ import depthai as dai
 from depthai_nodes.node import ParsingNeuralNetwork
 from utils.box_processing_node import BoxProcessingNode
 from utils.arguments import initialize_argparser
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 _, args = initialize_argparser()
@@ -17,7 +21,7 @@ CAMERA_RESOLUTION = (IMG_WIDTH, IMG_HEIGHT)
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(args.device) if args.device else dai.Device()
 if device.getIrDrivers() and not device.setIrLaserDotProjectorIntensity(1.0):
-    print("Failed to enable IR laser dot projector.")
+    logger.warning("Failed to enable IR laser dot projector.")
 
 with dai.Pipeline(device) as p:
     platform = device.getPlatform()
@@ -91,13 +95,13 @@ with dai.Pipeline(device) as p:
     visualizer.addTopic("Cuboid Fit", box_processing.outputANNCuboid, "images")
     visualizer.addTopic("Pointcloud", pcl.outputPointCloud, "point_clouds")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     p.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(p)
 
     while p.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

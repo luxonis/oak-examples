@@ -89,6 +89,7 @@ def calibrate(device_ids, output, sample_count, known_distance):
         control_queue = calibration.inputControl.createInputQueue()
         result_queue = calibration.calibrationOutput.createOutputQueue()
         pipeline.start()
+        logger.info("Pipeline started.")
         logger.info(
             "Collecting %d synchronized samples. "
             "Point the cameras at a shared textured scene and keep them still.",
@@ -226,8 +227,8 @@ def main():
         visualizer.addTopic("PanoramaDetections", merged.out, group="Panorama")
 
         pipeline.start()
-        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
+        logger.info("Pipeline started.")
         logger.info(
             "Keys: 1 duplicates off, 2 NMS, 3 average, W/S IoU +/-0.05, q quit."
         )

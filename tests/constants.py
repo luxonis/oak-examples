@@ -1,66 +1,36 @@
 KNOWN_FAILING = {
+    "apps/measure-anything": {
+        "reason": "Requires an OAK4 with RGB, stereo depth, and an accelerometer",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
+    },
     "apps/focused-vision": {
-        "reason": "RVC4 only app",
+        "reason": "RVC4 models required.",
         "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/object-volume-measurement-3d": {
-        "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {
-            "and": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/people-demographics-and-sentiment-analysis": {
-        "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {
-            "and": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
-    },
-    "apps/p2p-measurement": {
-        "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {
-            "and": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/machine-pov-proximity-alert": {
-        "reason": "RVC4 standalone only; peripheral mode and RVC2 are unsupported",
-        "rules": {
-            "or": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/dino-tracking": {
-        "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {
-            "and": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/qr-tiling": {
-        "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {
-            "and": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 model required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/llamacpp-vlm": {
         "reason": "Not supported for peripheral; RVC4 only app",
         "rules": {
-            "and": [
+            "or": [
                 {"mode": ["peripheral"]},
                 {"platform": ["rvc2"]},
             ],
@@ -77,7 +47,7 @@ KNOWN_FAILING = {
     },
     "apps/onnxruntime-track-anything": {
         "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {"and": [{"platform": ["rvc2"]}]},
+        "rules": {"or": [{"platform": ["rvc2"]}, {"mode": ["peripheral"]}]},
     },
     "apps/ros/ros-driver-basic": {
         "reason": "Needs ros base image",
@@ -119,35 +89,21 @@ KNOWN_FAILING = {
         "reason": "Test suite doesn't support multi-device testing",
         "rules": {"and": [{"platform": "all"}]},
     },
-    "custom-frontend/raw-stream": {
-        "reason": "Failed to start the HTTP server on peripheral.",
-        "rules": {"and": [{"mode": "all"}]},
-    },
     "custom-frontend/open-vocabulary-object-detection": {
-        "reason": "Not supported for peripheral",
-        "rules": {"and": [{"mode": ["peripheral"]}]},
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "integrations/rerun": {
         "reason": "rerun-sdk 0.44 requires Python 3.11 or newer",
         "rules": {"and": [{"python_version": ["3.10"]}]},
     },
     "apps/data-collection": {
-        "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {
-            "and": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/box-measurement": {
-        "reason": "RVC4 standalone only; peripheral mode and RVC2 are unsupported",
-        "rules": {
-            "or": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "integrations/roboflow-dataset": {
         "reason": "Can't run without arguments (e.g. roboflow api-key)",

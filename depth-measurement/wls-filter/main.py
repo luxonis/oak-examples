@@ -1,9 +1,14 @@
+import logging
+
 import cv2
 import depthai as dai
 from utils.host_wls_filter import WLSFilter
 from utils.disparity_units import get_disparity_scale
 from depthai_nodes.node import ApplyDepthColormap
 from utils.arguments import initialize_argparser
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -12,7 +17,7 @@ LR_CHECK = False  # Better handling for occlusions
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     left = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
     left_out = left.requestOutput(size=(640, 400), type=dai.ImgFrame.Type.NV12)
@@ -65,15 +70,15 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("WLS Raw Depth", wls_filter.depth_frame, "wls")
     visualizer.addTopic("WLS Filtered Disparity", wls_filter.filtered_disp, "wls")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break
         else:
             wls_filter.handle_key(key)
