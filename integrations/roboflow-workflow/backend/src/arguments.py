@@ -7,6 +7,9 @@ def initialize_argparser():
     )
     parser.add_argument("-d", "--device", help="Device ID or IP of the camera.")
     parser.add_argument(
+        "--config", help="Path to a separate workflow configuration YAML."
+    )
+    parser.add_argument(
         "--no-frontend", action="store_true", help="Use a separate frontend server."
     )
     parser.add_argument(

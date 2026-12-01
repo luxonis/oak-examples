@@ -175,8 +175,8 @@ KNOWN_FAILING = {
         "rules": {"and": [{"platform": "all"}]},
     },
     "tutorials/qr-with-tiling": {
-        "reason": "Missing bindings for RVC2 in Script node. Missing `libzbar-64.dll` module on Windows and MacOS",
-        "rules": {"or": [{"platform": ["rvc2"]}, {"os": ["win", "mac"]}]},
+        "reason": "The test environments on Windows and macOS lack the zbar shared library",
+        "rules": {"and": [{"os": ["win", "mac"]}]},
     },
     "tutorials/play-encoded-stream": {
         "reason": "Missing bindings for RVC2 in Script node. Cannot open include file for Windows",
