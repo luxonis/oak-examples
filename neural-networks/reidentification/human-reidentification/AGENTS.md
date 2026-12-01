@@ -42,7 +42,9 @@ This is the repository reference for person or face re-identification using inte
 
 - `--identify pose` selects person detection plus OSNet embeddings.
 - `--identify face` selects face detection plus ArcFace embeddings.
+- The RVC2 and RVC4 descriptors must select the same detector family for each mode: `scrfd-person-detection` for pose and `scrfd-face-detection` for face.
 - `FrameCropper` extracts crops for the embedding model.
+- RVC2 face mode uses one inference thread and both NCEs per model to avoid a device crash with concurrent SCRFD/ArcFace inference. Preserve this configuration when changing the pipeline.
 - `GatherData` joins embeddings back with detections, and [utils/identification.py](utils/identification.py) performs the host-side identity matching and annotation.
 
 ## Constraints

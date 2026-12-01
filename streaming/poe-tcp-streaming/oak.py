@@ -39,7 +39,8 @@ with dai.Pipeline(device) as pipeline:
     )
 
     script = pipeline.create(dai.node.Script)
-    script.setProcessor(dai.ProcessorType.LEON_CSS)
+    if platform == "RVC2":
+        script.setProcessor(dai.ProcessorType.LEON_CSS)
 
     video_enc.bitstream.link(script.inputs["frame"])
     script.inputs["frame"].setBlocking(False)
