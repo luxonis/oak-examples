@@ -58,10 +58,10 @@ class App:
         pipeline = dai.Pipeline()
         topics = init_pipeline(pipeline, settings, self._visualizer)
         pipeline.start()
+        log.info("Pipeline started.")
         self._visualizer.registerPipeline(pipeline)
         self._pipeline = pipeline
         self._topics = topics
-        log.info("Pipeline started.")
 
     def run(self) -> None:
         """Process pipeline tasks until exit or a stop signal."""

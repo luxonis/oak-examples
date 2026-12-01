@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import depthai as dai
@@ -12,6 +13,9 @@ from utils.arguments import initialize_argparser
 from utils.merge_img_detections import MergeImgDetections
 from utils.host_qr_scanner import QRScanner
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 _, args = initialize_argparser()
 
 IMG_SIZES = {"2160p": (3840, 2160), "1080p": (1920, 1080), "720p": (1280, 720)}
@@ -24,7 +28,7 @@ visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     platform = device.getPlatform()
     frame_type = (
@@ -113,14 +117,14 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Visualizations", scanner.out, "images")
     visualizer.addTopic("Tiling grid", scanner.out_grid, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         pipeline.processTasks()
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

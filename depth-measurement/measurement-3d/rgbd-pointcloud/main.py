@@ -1,5 +1,10 @@
+import logging
+
 import depthai as dai
 from utils.arguments import initialize_argparser
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -8,9 +13,9 @@ IMG_SHAPE = (640, 400)
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 if device.getIrDrivers() and not device.setIrLaserDotProjectorIntensity(1):
-    print("Failed to enable IR laser dot projector.")
+    logger.warning("Failed to enable IR laser dot projector.")
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     if args.mono:
         cam_node = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
@@ -32,13 +37,13 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("preview", cam_out)
     visualizer.addTopic("pointcloud", pcl.outputPointCloud)
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

@@ -19,7 +19,8 @@ The program prints the connected camera sockets for each device before starting 
     >>> Cameras: ['CAM_A', 'CAM_B', 'CAM_C']
 === Connected to device: 3121428587
     >>> Cameras: ['CAM_A', 'CAM_B', 'CAM_C']
-Pipeline started with 2 devices.
+Pipeline started.
+Using 2 devices.
 ```
 
 Running this example requires at least two calibrated, stereo-capable **Luxonis devices** connected to your computer. Refer to the [documentation](https://docs.luxonis.com/software-v3/) to setup your device if you haven't done it already.

@@ -1,9 +1,14 @@
+import logging
+
 import depthai as dai
 from depthai_nodes.node import ApplyDepthColormap
 
 from utils.arguments import initialize_argparser
 from utils.utility import get_resolution_profile
 from utils.fs_inferer import FSInferer
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -14,10 +19,10 @@ visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 
 if device.getIrDrivers() and not device.setIrLaserDotProjectorIntensity(1):
-    print("Failed to enable IR laser dot projector.")
+    logger.warning("Failed to enable IR laser dot projector.")
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     # Check if the device has color, left and right cameras
     available_cameras = device.getConnectedCameras()
@@ -58,15 +63,16 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Rectified right", stereo.rectifiedRight)
     visualizer.addTopic("Rectified left", stereo.rectifiedLeft)
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
 
     pipeline.start()
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break
         if key == ord("f"):
             fs_inferer.infer()

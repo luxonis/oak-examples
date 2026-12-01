@@ -4,17 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       oakctl_version:
-        description: 'oakctl version for Linux standalone tests. Leave empty for latest.'
+        description: "oakctl version for Linux standalone tests. Leave empty for latest."
         type: string
         required: false
       distinct_id:
-        description: 'run identifier'
+        description: "run identifier"
         required: false
       dai_versions:
         description: "DepthAI & depthai-nodes versions in the form: depthai=<ver>,nodes=<ver> (e.g. depthai=2.26.0,nodes=1.9.0). Each key is optional."
         required: false
       python_version:
-        description: 'Python version for Linux peripheral tests. Use all for 3.10, 3.12 and 3.14.'
+        description: "Python version for Linux peripheral tests. Use all for 3.10, 3.12 and 3.14."
         type: choice
         options:
           - "3.12"
@@ -24,7 +24,7 @@ on:
         default: "3.12"
         required: false
       log_level:
-        description: 'Log level to use for pytest.'
+        description: "Log level to use for pytest."
         type: choice
         options:
           - ERROR
@@ -33,7 +33,7 @@ on:
         default: INFO
         required: false
       reservation_name:
-        description: 'Reservation name - usually usually unique identifier of root CI run'
+        description: "Reservation name - usually usually unique identifier of root CI run"
         required: false
         type: string
       externally_managed_oak_artifacts:
@@ -42,7 +42,7 @@ on:
         type: boolean
         default: false
       platform:
-        description: 'Platform to use for testing. By default both RVC2 and RVC4 are used but you can use only one by passing only `rvc2` or `rvc4`(use lowercase).'
+        description: "Platform to use for testing. By default both RVC2 and RVC4 are used but you can use only one by passing only `rvc2` or `rvc4`(use lowercase)."
         default: "all"
         required: false
       root_dir:
@@ -365,6 +365,7 @@ jobs:
           pip install hil_framework --upgrade --no-cache-dir --index-url https://__token__:${{ secrets.HIL_FRAMEWORK_TOKEN }}@gitlab.luxonis.com/api/v4/projects/213/packages/pypi/simple
 
       - name: Run Test
+        id: run_tests
         env:
           OAKCTL_VERSION: ${{ inputs.oakctl_version }}
         run: |
@@ -406,10 +407,23 @@ jobs:
             ADDITIONAL_OPTIONS="$ADDITIONAL_OPTIONS ${{ github.event.inputs.additional_options }}"
           fi
 
-          exec hil_runner --models "oak4_pro or oak4_d" $RESERVATION_OPTION $HOLD_RESERVATION --wait $ADDITIONAL_OPTIONS $OAKCTL_OPTION --sync-workspace \
+          agent_logs_dir=$(mktemp -d "$RUNNER_TEMP/oak-agent-logs.XXXXXX")
+          echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
+          export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
+
+          exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" $RESERVATION_OPTION $HOLD_RESERVATION --wait $ADDITIONAL_OPTIONS $OAKCTL_OPTION --sync-workspace \
               --dockerfile ./tests/Dockerfile_standalone \
               --docker-build-args "--build-arg PYTHON_VERSION=3.12 --build-arg OAKCTL_VERSION=$OAKCTL_VERSION --build-arg EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS" \
               --docker-run-args "$ENV_VARS"
+
+      - name: Upload agent logs
+        if: ${{ failure() && steps.run_tests.outputs.agent_logs_dir != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: oak-agent-logs-${{ github.job }}-${{ github.run_attempt }}
+          path: ${{ steps.run_tests.outputs.agent_logs_dir }}
+          retention-days: 3
+          if-no-files-found: warn
 
   test_standalone_windows:
     if: >
@@ -432,6 +446,7 @@ jobs:
           pip install hil_framework --upgrade --no-cache-dir --index-url https://__token__:${{ secrets.HIL_FRAMEWORK_TOKEN }}@gitlab.luxonis.com/api/v4/projects/213/packages/pypi/simple
 
       - name: Run Test
+        id: run_tests
         run: |
           export RESERVATION_NAME="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#standalone-windows"
           export INFLUXDB_TOKEN=${{ secrets.INFLUXDB_TOKEN }}
@@ -455,8 +470,21 @@ jobs:
           OAKCTL_OPTION="--oakctl"
           if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then OAKCTL_OPTION=""; fi
 
-          exec hil_runner --no-shell --models "oak4_pro or oak4_d" $RESERVATION_OPTION $HOLD_RESERVATION --wait $ADDITIONAL_OPTIONS --sync-workspace  -os windows --basic-sanity $OAKCTL_OPTION \
+          agent_logs_dir=$(mktemp -d "$RUNNER_TEMP/oak-agent-logs.XXXXXX")
+          echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
+          export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
+
+          exec python3 tests/hil_runner_with_agent_logs.py --no-shell --models "oak4_pro or oak4_d" $RESERVATION_OPTION $HOLD_RESERVATION --wait $ADDITIONAL_OPTIONS --sync-workspace  -os windows --basic-sanity $OAKCTL_OPTION \
               --commands "set EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS&& cd %TEMP%\oak-examples && tests\run_tests_standalone.cmd 3.12 rvc4 ${{ secrets.DEVICE_PASSWORD }} ${{ secrets.LOCAL_STATIC_REGISTRY }} ${{ github.event.inputs.root_dir }} ${{ github.event.inputs.log_level }} ${{ needs.setup.outputs.dai_version }} ${{ needs.setup.outputs.dai_nodes_version }}"
+
+      - name: Upload agent logs
+        if: ${{ failure() && steps.run_tests.outputs.agent_logs_dir != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: oak-agent-logs-${{ github.job }}-${{ github.run_attempt }}
+          path: ${{ steps.run_tests.outputs.agent_logs_dir }}
+          retention-days: 3
+          if-no-files-found: warn
 
   test_standalone_mac:
     if: >
@@ -479,6 +507,7 @@ jobs:
           pip install hil_framework --upgrade --no-cache-dir --index-url https://__token__:${{ secrets.HIL_FRAMEWORK_TOKEN }}@gitlab.luxonis.com/api/v4/projects/213/packages/pypi/simple
 
       - name: Run Test
+        id: run_tests
         run: |
           export RESERVATION_NAME="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#standalone-mac"
           export INFLUXDB_TOKEN=${{ secrets.INFLUXDB_TOKEN }}
@@ -502,5 +531,18 @@ jobs:
           OAKCTL_OPTION="--oakctl"
           if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then OAKCTL_OPTION=""; fi
 
-          exec hil_runner --models "oak4_pro or oak4_d" $RESERVATION_OPTION $HOLD_RESERVATION --wait $ADDITIONAL_OPTIONS --sync-workspace  -os mac --basic-sanity $OAKCTL_OPTION \
+          agent_logs_dir=$(mktemp -d "$RUNNER_TEMP/oak-agent-logs.XXXXXX")
+          echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
+          export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
+
+          exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" $RESERVATION_OPTION $HOLD_RESERVATION --wait $ADDITIONAL_OPTIONS --sync-workspace  -os mac --basic-sanity $OAKCTL_OPTION \
               --commands "export EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS; cd /tmp/oak-examples && tests/run_tests_standalone.sh 3.12 rvc4 ${{ secrets.DEVICE_PASSWORD }} ${{ secrets.LOCAL_STATIC_REGISTRY }} ${{ github.event.inputs.root_dir }} ${{ github.event.inputs.log_level }} ${{ needs.setup.outputs.dai_version }} ${{ needs.setup.outputs.dai_nodes_version }}"
+
+      - name: Upload agent logs
+        if: ${{ failure() && steps.run_tests.outputs.agent_logs_dir != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: oak-agent-logs-${{ github.job }}-${{ github.run_attempt }}
+          path: ${{ steps.run_tests.outputs.agent_logs_dir }}
+          retention-days: 3
+          if-no-files-found: warn

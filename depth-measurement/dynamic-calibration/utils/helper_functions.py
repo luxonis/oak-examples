@@ -1,5 +1,9 @@
+import logging
+
 import cv2
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 
 def draw_recalibration_message(image, values, angles):
@@ -481,37 +485,37 @@ def print_final_calibration_results(calib_quality, state: str):
     rotation_change = getattr(calib_quality, "rotationChange", [])
     depth_accuracy = getattr(calib_quality, "depthErrorDifference", [])
 
-    print(
+    logger.info(
         f"\n<<< -----------------------------|Final Results -- {state}|------------------------------------>>>"
     )
 
     # Handle rotation change
     if rotation_change:
-        print(
-            "Rotation change[°]:",
+        logger.info(
+            "Rotation change[°]: %s",
             " ".join(f"{float(val):.3f}" for val in rotation_change),
         )
     else:
-        print("Rotation change[°]: N/A")
+        logger.info("Rotation change[°]: N/A")
 
     # Handle depth accuracy
     if depth_accuracy and len(depth_accuracy) >= 4:
-        print("Improvements if new calibration is applied (as float):")
-        print(
+        logger.info("Improvements if new calibration is applied (as float):")
+        logger.info(
             f"1m->{depth_accuracy[0]:.2f}%, \n2m->{depth_accuracy[1]:.2f}%, \n5m->{depth_accuracy[2]:.2f}%, \n10m->{depth_accuracy[3]:.2f}%"
         )
     else:
-        print("Depth accuracy data unavailable or incomplete.")
+        logger.info("Depth accuracy data unavailable or incomplete.")
 
     # Instructions
     if state == "Recalibration":
-        print(
+        logger.info(
             "New calibration has been applied, to apply the old one, press 'o'. To flash the new calibration, press 's'."
         )
     else:
-        print("To continue with recalibration, press 'r'.")
+        logger.info("To continue with recalibration, press 'r'.")
 
-    print(
+    logger.info(
         "<<< -----------------------------|Finished|------------------------------------>>>\n"
     )
 

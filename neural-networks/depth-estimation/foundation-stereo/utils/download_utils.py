@@ -1,7 +1,11 @@
+import logging
+
 import requests
 import os
 from typing import Tuple
 from tqdm import tqdm
+
+logger = logging.getLogger(__name__)
 
 
 def download_model(input_shape: Tuple[int, int]) -> str:
@@ -18,9 +22,9 @@ def download_model(input_shape: Tuple[int, int]) -> str:
     local_filename = model.replace("/", "_").replace(":", "_")  # sanitization
     local_filename = os.path.join(base_path, local_filename + ".onnx")
     if os.path.exists(local_filename):
-        print(f"Using cached model `{local_filename}`")
+        logger.info(f"Using cached model `{local_filename}`")
     else:
-        print(f"Downloading model `{model}` from Zoo...")
+        logger.info(f"Downloading model `{model}` from Zoo...")
         os.makedirs(base_path, exist_ok=True)
         download_base_model(model_slug=model, local_filename=local_filename)
 

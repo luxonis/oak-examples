@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import depthai as dai
@@ -7,6 +8,9 @@ from utils.helper_functions import extract_text_embeddings
 from utils.arguments import initialize_argparser
 from utils.detections_label_mapper import DetectionsLabelMapper
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 MAX_NUM_CLASSES = 80
 
 _, args = initialize_argparser()
@@ -14,7 +18,7 @@ _, args = initialize_argparser()
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 platform = device.getPlatformAsString()
-print(f"Platform: {platform}")
+logger.info(f"Platform: {platform}")
 
 frame_type = (
     dai.ImgFrame.Type.BGR888i if platform == "RVC4" else dai.ImgFrame.Type.BGR888p
@@ -31,12 +35,12 @@ if len(args.class_names) > MAX_NUM_CLASSES:
 
 if args.fps_limit is None:
     args.fps_limit = 30
-    print(
+    logger.info(
         f"\nFPS limit set to {args.fps_limit} for {platform} platform. If you want to set a custom FPS limit, use the --fps_limit flag.\n"
     )
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     # yolo world model
     model_description = dai.NNModelDescription.fromYamlFile(
@@ -91,20 +95,20 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Detections", label_mapper.out)
     visualizer.addTopic("Video", nn_with_parser.passthroughs["images"])
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     inputNNData = dai.NNData()
     inputNNData.addTensor("texts", text_features, dataType=dai.TensorInfo.DataType.U8F)
     textInputQueue.send(inputNNData)
 
-    print("Press 'q' to stop")
+    logger.info("Press 'q' to stop")
 
     while pipeline.isRunning():
         pipeline.processTasks()
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key. Exiting...")
+            logger.info("Got q key. Exiting...")
             break

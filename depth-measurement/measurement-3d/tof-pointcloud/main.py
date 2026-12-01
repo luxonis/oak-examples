@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+import logging
+
 import cv2
 import numpy as np
 import threading
@@ -12,6 +14,9 @@ import tkinter as tk
 from tkinter import ttk
 
 import depthai as dai
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # Point cloud globals
 latest_pointcloud_raw = None
@@ -183,11 +188,11 @@ def pointcloud_visualization():
         vis_raw.add_geometry(empty_pcd)
         vis_final.add_geometry(empty_pcd)
 
-        print("✅ Open3D windows created - LIVE RAW vs FINAL comparison")
-        print(
+        logger.info("✅ Open3D windows created - LIVE RAW vs FINAL comparison")
+        logger.info(
             "🎮 Use mouse to rotate/zoom, 'p' to pause/unpause, keys 1/2 for manual updates"
         )
-        print("📌 CAMERA POSITION PRESERVED during live updates!")
+        logger.info("📌 CAMERA POSITION PRESERVED during live updates!")
 
         # Main visualization loop
         while pointcloud_running:
@@ -217,7 +222,7 @@ def pointcloud_visualization():
                             vis_raw.reset_view_point(True)
                             if first_update_raw:
                                 first_update_raw = False
-                                print("🔄 RAW: First update - camera view set")
+                                logger.info("🔄 RAW: First update - camera view set")
                         elif camera_params_raw is not None:
                             try:
                                 view_control_raw = vis_raw.get_view_control()
@@ -229,7 +234,7 @@ def pointcloud_visualization():
 
                         if not is_paused() or source.startswith("Manual"):
                             status = "⏸️ PAUSED" if is_paused() else "🔴 LIVE"
-                            print(
+                            logger.info(
                                 f"📊 {status} RAW point cloud: {len(x)} points ({source})"
                             )
 
@@ -260,7 +265,7 @@ def pointcloud_visualization():
                             vis_final.reset_view_point(True)
                             if first_update_final:
                                 first_update_final = False
-                                print("🔄 FINAL: First update - camera view set")
+                                logger.info("🔄 FINAL: First update - camera view set")
                         elif camera_params_final is not None:
                             try:
                                 view_control_final = vis_final.get_view_control()
@@ -272,7 +277,7 @@ def pointcloud_visualization():
 
                         if not is_paused() or source.startswith("Manual"):
                             status = "⏸️ PAUSED" if is_paused() else "🔴 LIVE"
-                            print(
+                            logger.info(
                                 f"📊 {status} FINAL point cloud: {len(x)} points ({source})"
                             )
 
@@ -289,7 +294,7 @@ def pointcloud_visualization():
             time.sleep(0.01)
 
     except Exception as e:
-        print(f"❌ Error in Open3D visualization: {e}")
+        logger.error(f"❌ Error in Open3D visualization: {e}")
 
     finally:
         # Clean up
@@ -300,7 +305,7 @@ def pointcloud_visualization():
                 vis_final.destroy_window()
         except Exception:
             pass
-        print("🔄 Open3D windows closed")
+        logger.info("🔄 Open3D windows closed")
 
 
 def start_pointcloud_thread():
@@ -310,13 +315,13 @@ def start_pointcloud_thread():
     if not pointcloud_running:
         try:
             # Test if Open3D can be initialized
-            print("Testing Open3D compatibility...")
+            logger.info("Testing Open3D compatibility...")
             test_vis = o3d.visualization.Visualizer()
             test_vis.create_window(
                 window_name="Test", width=100, height=100, visible=False
             )
             test_vis.destroy_window()
-            print("✅ Open3D test successful")
+            logger.info("✅ Open3D test successful")
 
             # If test passes, start the real visualization
             pointcloud_running = True
@@ -324,14 +329,16 @@ def start_pointcloud_thread():
                 target=pointcloud_visualization, daemon=True
             )
             pointcloud_thread.start()
-            print("🚀 Open3D LIVE point cloud visualization started")
+            logger.info("🚀 Open3D LIVE point cloud visualization started")
 
         except Exception as e:
-            print(f"❌ Open3D initialization failed: {e}")
-            print(
+            logger.error(f"❌ Open3D initialization failed: {e}")
+            logger.info(
                 "Point cloud visualization disabled. You can still use 2D depth windows."
             )
-            print("Try installing: sudo apt-get install libgl1-mesa-glx libglib2.0-0")
+            logger.info(
+                "Try installing: sudo apt-get install libgl1-mesa-glx libglib2.0-0"
+            )
             return False
 
     return True
@@ -343,7 +350,7 @@ def stop_pointcloud_thread():
     pointcloud_running = False
     if pointcloud_thread:
         pointcloud_thread.join(timeout=3)
-    print("🔄 Open3D point cloud visualization stopped")
+    logger.info("🔄 Open3D point cloud visualization stopped")
 
 
 def update_pointcloud_live(source_key):
@@ -383,7 +390,7 @@ def update_pointcloud_live(source_key):
         last_pointcloud_update_time = current_time
 
     except Exception as e:
-        print(f"Error in live point cloud update from {source_key}: {e}")
+        logger.error(f"Error in live point cloud update from {source_key}: {e}")
 
 
 def update_pointcloud_manual(source_key):
@@ -392,11 +399,11 @@ def update_pointcloud_manual(source_key):
     global needs_update_raw, needs_update_final
 
     if not pointcloud_params["enabled"] or not pointcloud_running:
-        print("❌ Point cloud visualization not enabled")
+        logger.warning("❌ Point cloud visualization not enabled")
         return
 
     if source_key not in latest_frames or latest_frames[source_key] is None:
-        print(f"❌ No {source_key} frame data available")
+        logger.info(f"❌ No {source_key} frame data available")
         return
 
     try:
@@ -418,12 +425,12 @@ def update_pointcloud_manual(source_key):
                 needs_update_final = True
 
         status = "⏸️ PAUSED" if is_paused() else "🔴 LIVE"
-        print(
+        logger.info(
             f"🎯 {status} Manual update: {source_key.upper()} point cloud - {len(x)} points (view reset)"
         )
 
     except Exception as e:
-        print(f"❌ Error updating point cloud from {source_key}: {e}")
+        logger.error(f"❌ Error updating point cloud from {source_key}: {e}")
 
 
 class FilterGUI:
@@ -971,17 +978,19 @@ class FilterGUI:
 
             corrections_str = ", ".join(corrections) if corrections else "None"
 
-            print("ToF Base config updated:")
-            print(
+            logger.info("ToF Base config updated:")
+            logger.info(
                 f"  Phase unwrap: threshold={config.phaseUnwrapErrorThreshold}, level={config.phaseUnwrappingLevel}"
             )
-            print(f"  Phase unwrapping: {config.enablePhaseUnwrapping}")
-            print(f"  Phase shuffle filter: {config.enablePhaseShuffleTemporalFilter}")
-            print(f"  Corrections enabled: {corrections_str}")
-            print(f"  Burst mode: {config.enableBurstMode}")
+            logger.info(f"  Phase unwrapping: {config.enablePhaseUnwrapping}")
+            logger.info(
+                f"  Phase shuffle filter: {config.enablePhaseShuffleTemporalFilter}"
+            )
+            logger.info(f"  Corrections enabled: {corrections_str}")
+            logger.info(f"  Burst mode: {config.enableBurstMode}")
 
         except Exception as e:
-            print(f"Error updating ToF base config: {e}")
+            logger.error(f"Error updating ToF base config: {e}")
 
     def update_confidence_filter(self, event=None):
         """Update ToF confidence filter"""
@@ -993,9 +1002,11 @@ class FilterGUI:
             config.confidenceThreshold = self.confidence_threshold_var.get()
 
             self.confidence_config_queue.send(config)
-            print(f"Confidence filter updated: threshold={config.confidenceThreshold}")
+            logger.info(
+                f"Confidence filter updated: threshold={config.confidenceThreshold}"
+            )
         except Exception as e:
-            print(f"Error updating confidence filter: {e}")
+            logger.error(f"Error updating confidence filter: {e}")
 
     def update_pointcloud_settings(self, event=None):
         """Update point cloud settings"""
@@ -1009,7 +1020,7 @@ class FilterGUI:
         elif not pointcloud_params["enabled"] and pointcloud_running:
             stop_pointcloud_thread()
 
-        print(
+        logger.info(
             f"Point cloud settings updated: enabled={pointcloud_params['enabled']}, "
             f"decimation={pointcloud_params['decimation']}, max_distance={pointcloud_params['max_distance']}"
         )
@@ -1018,7 +1029,9 @@ class FilterGUI:
         """Toggle pause/resume for point cloud updates"""
         new_state = toggle_pause()
         status = "⏸️ PAUSED" if new_state else "🔴 LIVE"
-        print(f"{status} Point cloud updates {'paused' if new_state else 'resumed'}")
+        logger.info(
+            f"{status} Point cloud updates {'paused' if new_state else 'resumed'}"
+        )
 
     def manual_update(self, source):
         """Manually update point cloud"""
@@ -1073,25 +1086,25 @@ class FilterGUI:
         params = self.get_temporal_filter_params()
         config = dai.ImageFiltersConfig().updateFilterAtIndex(index=0, params=params)
         self.config_queue.send(config)
-        print(f"Temporal filter at index 0 updated: {params}")
+        logger.info(f"Temporal filter at index 0 updated: {params}")
 
     def update_speckle_filter(self, event=None):
         params = self.get_speckle_filter_params()
         config = dai.ImageFiltersConfig().updateFilterAtIndex(index=1, params=params)
         self.config_queue.send(config)
-        print(f"Speckle filter at index 1 updated: {params}")
+        logger.info(f"Speckle filter at index 1 updated: {params}")
 
     def update_spatial_filter(self, event=None):
         params = self.get_spatial_filter_params()
         config = dai.ImageFiltersConfig().updateFilterAtIndex(index=2, params=params)
         self.config_queue.send(config)
-        print(f"Spatial filter at index 2 updated: {params}")
+        logger.info(f"Spatial filter at index 2 updated: {params}")
 
     def update_median_filter(self, event=None):
         params = self.get_median_filter_params()
         config = dai.ImageFiltersConfig().updateFilterAtIndex(index=3, params=params)
         self.config_queue.send(config)
-        print(f"Median filter at index 3 updated: {params}")
+        logger.info(f"Median filter at index 3 updated: {params}")
 
     def run(self):
         self.root.mainloop()
@@ -1187,11 +1200,11 @@ def camera_pipeline(gui):
     CAMERA_INTRINSICS["cx"] = intrinsics[0][2]
     CAMERA_INTRINSICS["cy"] = intrinsics[1][2]
 
-    print("Found intrinsics:")
-    print(f"  fx: {intrinsics[0][0]}")
-    print(f"  fy: {intrinsics[1][1]}")
-    print(f"  cx: {intrinsics[0][2]}")
-    print(f"  cy: {intrinsics[1][2]}")
+    logger.info("Found intrinsics:")
+    logger.info(f"  fx: {intrinsics[0][0]}")
+    logger.info(f"  fy: {intrinsics[1][1]}")
+    logger.info(f"  cx: {intrinsics[0][2]}")
+    logger.info(f"  cy: {intrinsics[1][2]}")
 
     # Output queues
     depthQueue = tof.depth.createOutputQueue()
@@ -1208,31 +1221,32 @@ def camera_pipeline(gui):
     if pointcloud_params["enabled"]:
         start_pointcloud_thread()
 
-    print("=" * 80)
-    print("🔴 TOF DEPTH FILTER WITH POINT CLOUD VISUALIZATION")
-    print("=" * 80)
-    print("FEATURES:")
-    print("  ✅ ToF sensor with runtime filter control")
-    print("  ✅ Live dual point cloud visualization (RAW + FINAL)")
-    print("  ✅ Tkinter GUI for all parameters")
-    print("  ✅ Phase unwrap threshold and confidence threshold controls")
-    print("  ✅ Camera position preservation")
-    print("  ✅ Pause/resume functionality")
-    print("")
-    print("KEYBOARD CONTROLS (in OpenCV windows):")
-    print("  p: Pause/resume live updates")
-    print("  1: Manual RAW point cloud update")
-    print("  2: Manual FINAL point cloud update")
-    print("  v: Reset point cloud views")
-    print("  q: Quit application")
-    print("")
-    print("POINT CLOUD WINDOWS:")
-    print("  - RAW Point Cloud: Direct from ToF sensor")
-    print("  - FINAL Point Cloud: After all filters applied")
-    print("=" * 80)
+    logger.info("=" * 80)
+    logger.info("🔴 TOF DEPTH FILTER WITH POINT CLOUD VISUALIZATION")
+    logger.info("=" * 80)
+    logger.info("FEATURES:")
+    logger.info("  ✅ ToF sensor with runtime filter control")
+    logger.info("  ✅ Live dual point cloud visualization (RAW + FINAL)")
+    logger.info("  ✅ Tkinter GUI for all parameters")
+    logger.info("  ✅ Phase unwrap threshold and confidence threshold controls")
+    logger.info("  ✅ Camera position preservation")
+    logger.info("  ✅ Pause/resume functionality")
+    logger.info("")
+    logger.info("KEYBOARD CONTROLS (in OpenCV windows):")
+    logger.info("  p: Pause/resume live updates")
+    logger.info("  1: Manual RAW point cloud update")
+    logger.info("  2: Manual FINAL point cloud update")
+    logger.info("  v: Reset point cloud views")
+    logger.info("  q: Quit application")
+    logger.info("")
+    logger.info("POINT CLOUD WINDOWS:")
+    logger.info("  - RAW Point Cloud: Direct from ToF sensor")
+    logger.info("  - FINAL Point Cloud: After all filters applied")
+    logger.info("=" * 80)
 
     with pipeline as p:
         p.start()
+        logger.info("Pipeline started.")
         while p.isRunning():
             ## Visualize raw depth (unfiltered depth directly from the ToF sensor)
             depthRaw: dai.ImgFrame = depthRawQueue.get()
@@ -1266,7 +1280,7 @@ def camera_pipeline(gui):
                 # Toggle pause/unpause
                 new_state = toggle_pause()
                 status = "⏸️ PAUSED" if new_state else "🔴 LIVE"
-                print(
+                logger.info(
                     f"{status} Point cloud updates {'paused' if new_state else 'resumed'}"
                 )
             elif key == ord("1"):
@@ -1281,7 +1295,7 @@ def camera_pipeline(gui):
                     vis_raw.reset_view_point(True)
                 if vis_final:
                     vis_final.reset_view_point(True)
-                print("🔄 Reset both point cloud views to fit data")
+                logger.info("🔄 Reset both point cloud views to fit data")
 
     stop_pointcloud_thread()
 

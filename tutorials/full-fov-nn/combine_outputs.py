@@ -1,9 +1,13 @@
+import logging
 from enum import Enum
 from utils.keyboard_reader import KeyboardPress
 import cv2
 import numpy as np
 import depthai as dai
 from typing import Optional, List
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 class MANIP_MODE(Enum):
@@ -109,23 +113,23 @@ class CombineOutputs(dai.node.HostNode):
         if key_presses:
             for key_press in key_presses:
                 if key_press.key == ord("q"):
-                    print("Pipeline exited.")
+                    logger.info("Pipeline exited.")
                     self.stopPipeline()
                 elif key_press.key == ord("a"):
                     # config.setKeepAspectRatio(True)
                     # config.setResize(300, 300)
                     # # self._config.send(config)
                     self.manip_mode = MANIP_MODE.CROP
-                    print("Switched to crop mode.")
+                    logger.info("Switched to crop mode.")
                 elif key_press.key == ord("s"):
                     # config.setKeepAspectRatio(True)
                     # config.setResizeThumbnail(300, 300)
                     # # self._config.send(config)
                     self.manip_mode = MANIP_MODE.LETTERBOX
-                    print("Switched to letterbox mode.")
+                    logger.info("Switched to letterbox mode.")
                 elif key_press.key == ord("d"):
                     # config.setKeepAspectRatio(False)
                     # config.setResize(300, 300)
                     # # self._config.send(config)
                     self.manip_mode = MANIP_MODE.STRETCH
-                    print("Switched to stretch mode.")
+                    logger.info("Switched to stretch mode.")
