@@ -36,6 +36,8 @@ adb root
 
 python -m pip install --upgrade pip
 pip install -r tests/requirements.txt
+python -m pip install nodeenv==1.12.0
+python -m nodeenv --node=22.23.5 --python-virtualenv
 
 echo "Running tests..."
 pytest -v -r a --log-cli-level="${LOG_LEVEL}" --log-file=out.log --color=yes \
