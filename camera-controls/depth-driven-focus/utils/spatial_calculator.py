@@ -17,14 +17,12 @@ def _pair_with_depth(
 ) -> None:
     """Give the calculator a detection and the depth frame from that moment."""
     sync = pipeline.create(dai.node.Sync)
-    sync.setRunOnHost(True)
     sync.setSyncThreshold(_SYNC_THRESHOLD)
     sync.setSyncAttempts(-1)
     detections.link(sync.inputs["detections"])
     depth.link(sync.inputs["depth"])
 
     demux = pipeline.create(dai.node.MessageDemux)
-    demux.setRunOnHost(True)
     sync.out.link(demux.input)
     demux.outputs["detections"].link(calculator.inputDetections)
     demux.outputs["depth"].link(calculator.inputDepth)
