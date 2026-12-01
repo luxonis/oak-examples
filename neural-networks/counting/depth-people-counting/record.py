@@ -1,6 +1,11 @@
+import logging
+
 import os
 import argparse
 import depthai as dai
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--device", default=None, help="Device IP address")
@@ -46,12 +51,13 @@ with dai.Pipeline(device) as pipeline:
 
     # Start pipeline
     pipeline.start()
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
-    print("Recording: START")
+    logger.info("Recording: START")
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Recording: END")
+            logger.info("Recording: END")
             break

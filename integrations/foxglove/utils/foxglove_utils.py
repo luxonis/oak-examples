@@ -1,3 +1,5 @@
+import logging
+
 import base64
 import json
 import time
@@ -10,6 +12,8 @@ import numpy as np
 import open3d as o3d
 from foxglove_websocket.server import FoxgloveServer, FoxgloveServerListener
 from foxglove_websocket.types import ChannelId
+
+logger = logging.getLogger(__name__)
 
 
 def _timedelta_ns(value: timedelta) -> int:
@@ -33,10 +37,10 @@ def capture_stamp(msg: dai.Buffer, offset_ns: int) -> Tuple[int, int]:
 
 class Listener(FoxgloveServerListener):
     def on_subscribe(self, server: FoxgloveServer, channel_id: ChannelId):
-        print("First client subscribed to", channel_id)
+        logger.info("First client subscribed to %s", channel_id)
 
     def on_unsubscribe(self, server: FoxgloveServer, channel_id: ChannelId):
-        print("Last client unsubscribed from", channel_id)
+        logger.info("Last client unsubscribed from %s", channel_id)
 
 
 async def create_channels(server, color, pointcloud, left, right):

@@ -58,12 +58,12 @@ with serve_frontend(
 
     if args.fps_limit is None:
         args.fps_limit = 8
-        print(
+        logger.info(
             f"\nFPS limit set to {args.fps_limit} for {platform} platform. If you want to set a custom FPS limit, use the --fps_limit flag.\n"
         )
 
     with dai.Pipeline(device) as pipeline:
-        print("Creating pipeline...")
+        logger.info("Creating pipeline...")
 
         model_description = dai.NNModelDescription.fromYamlFile(
             Path(__file__).resolve().parent
@@ -162,10 +162,10 @@ with serve_frontend(
             """Changes classes to detect based on the user input"""
             global filter_config
             if len(new_classes) == 0:
-                print("List of new classes empty, skipping.")
+                logger.warning("List of new classes empty, skipping.")
                 return
             if len(new_classes) > MAX_NUM_CLASSES:
-                print(
+                logger.warning(
                     f"Number of new classes ({len(new_classes)}) exceeds maximum number of classes ({MAX_NUM_CLASSES}), skipping."
                 )
                 return
@@ -188,7 +188,7 @@ with serve_frontend(
                 filter_config_queue.send(config)
                 filter_config = config
             annotation_node.setLabelEncoding({k: v for k, v in enumerate(CLASS_NAMES)})
-            print(f"Classes set to: {CLASS_NAMES}")
+            logger.info(f"Classes set to: {CLASS_NAMES}")
 
         def conf_threshold_update_service(new_conf_threshold: float):
             """Changes confidence threshold based on the user input"""
@@ -201,7 +201,7 @@ with serve_frontend(
                 config.setConfidenceRange(CONFIDENCE_THRESHOLD, float("inf"))
                 filter_config_queue.send(config)
                 filter_config = config
-            print(f"Confidence threshold set to: {CONFIDENCE_THRESHOLD}:")
+            logger.info(f"Confidence threshold set to: {CONFIDENCE_THRESHOLD}:")
 
         def selection_service(clicks: dict):
             """Changes selected object based on the user click"""
@@ -219,7 +219,7 @@ with serve_frontend(
 
             measurement_node.reset_measurements()
             annotation_node.clearCachedMeasurements()
-            print(f"Selection point set to ({x:.3f}, {y:.3f})")
+            logger.info(f"Selection point set to ({x:.3f}, {y:.3f})")
             return {"ok": True}
 
         def measurement_method_service(payload: dict):
@@ -231,7 +231,7 @@ with serve_frontend(
             if method not in ("obb", "heightgrid"):
                 return {"ok": False, "error": f"unknown method '{method}'"}
             measurement_node.set_measurement_mode(method)
-            print("Selected method: ", method)
+            logger.info("Selected method:  %s", method)
             return {
                 "ok": True,
                 "method": method,
@@ -254,9 +254,9 @@ with serve_frontend(
         visualizer.addTopic("Measurement Overlay", measurement_node.out_ann, "images")
         visualizer.addTopic("Plane Status", measurement_node.out_plane_status, "images")
 
-        print("Pipeline created.")
+        logger.info("Pipeline created.")
         pipeline.start()
-        print("Pipeline started.")
+        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
 
         inputNNData = dai.NNData()
@@ -265,7 +265,7 @@ with serve_frontend(
         )
         textInputQueue.send(inputNNData)
 
-        print("Press 'q' to stop")
+        logger.info("Press 'q' to stop")
 
         while pipeline.isRunning():
             if shutdown_requested:
@@ -274,5 +274,5 @@ with serve_frontend(
             pipeline.processTasks()
             key = visualizer.waitKey(1)
             if key == ord("q"):
-                print("Got q key. Exiting...")
+                logger.info("Got q key. Exiting...")
                 break

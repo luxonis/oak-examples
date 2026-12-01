@@ -78,6 +78,7 @@ def estimate_ground_plane(device_infos, origin_id, origin_socket, fps):
         )
         results = support_plane.out.createOutputQueue()
         pipeline.start()
+        logger.info("Pipeline started.")
         logger.info("Searching for the ground plane...")
         result = results.get(timedelta(seconds=60))
 
@@ -161,7 +162,8 @@ def main():
 
         pipeline.start()
         visualizer.registerPipeline(pipeline)
-        logger.info(f"Pipeline started with {len(device_infos)} devices.")
+        logger.info("Pipeline started.")
+        logger.info(f"Using {len(device_infos)} devices.")
 
         while pipeline.isRunning():
             pipeline.processTasks()

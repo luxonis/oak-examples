@@ -6,6 +6,7 @@ from depthai_nodes.runtime import serve_frontend
 from utils.arguments import initialize_argparser
 
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -30,13 +31,12 @@ with serve_frontend(
         visualizer.addTopic("Raw Stream", raw_stream)
 
         def custom_service(message):
-            print("Received message:", message)
+            logger.info("Received message: %s", message)
             return {"response": "Message received"}
 
         visualizer.registerService("Message Service", custom_service)
         pipeline.start()
-        print("Pipeline started.")
-        print("Running pipeline...")
+        logger.info("Pipeline started.")
 
         while pipeline.isRunning():
             key_pressed = visualizer.waitKey(1)

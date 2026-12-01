@@ -1,9 +1,14 @@
+import logging
+
 import cv2
 import depthai as dai
 from depthai_nodes.node import ApplyDepthColormap
 from utils.arguments import initialize_argparser
 from utils.auto_calibration_status import AutoCalibrationStatus
 from utils.camera import select_stereo_resolution
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -56,13 +61,12 @@ with device, dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Depth", depth_preview.out, "images")
     visualizer.addTopic("AutoCalib HUD", status.out_annotations, "images")
 
-    print(
+    logger.info(
         f"AutoCalibration {args.mode}: {resolution[0]}x{resolution[1]}, "
         "flashCalibration=False; native validation thresholds and retries enabled.",
-        flush=True,
     )
     pipeline.start()
-    print("Pipeline started.", flush=True)
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():

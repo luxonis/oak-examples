@@ -37,6 +37,10 @@ You can also pass other custom options to the pytest command. Here is a list of 
 ```
   --root-dir=ROOT_DIR   One or more paths to directories containing examples (space-separated)..
   --timeout=TIMEOUT     Timeout for script execution (default: 30s).
+  --startup-timeout=SECONDS
+                        Deadline for custom frontend pipeline and HTTP startup (default: 300s).
+  --frontend-build-timeout=SECONDS
+                        Deadline for each npm install/build step (default: 600s).
   --depthai-version=DEPTHAI_VERSION
                         Specify a depthai version to override requirements.txt.
   --depthai-nodes-version=DEPTHAI_NODES_VERSION

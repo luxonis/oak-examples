@@ -1,15 +1,19 @@
+import logging
 from pathlib import Path
 
 import depthai as dai
 from utils.oak_arguments import initialize_argparser
 from utils.scripts import get_client_script, get_server_script
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 _, args = initialize_argparser()
 
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
     platform = pipeline.getDefaultDevice().getPlatformAsString()
 
     if args.media_path:
@@ -48,5 +52,9 @@ with dai.Pipeline(device) as pipeline:
 
     script.outputs["control"].link(cam.inputControl)
 
-    print("Pipeline created.")
-    pipeline.run()
+    logger.info("Pipeline created.")
+    pipeline.start()
+    logger.info("Pipeline started.")
+    while pipeline.isRunning():
+        pipeline.processTasks(True)
+    pipeline.wait()

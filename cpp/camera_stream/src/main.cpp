@@ -1,5 +1,6 @@
 #include <depthai/depthai.hpp>
 #include <depthai/remote_connection/RemoteConnection.hpp>
+#include <iostream>
 
 int main(int argc, char** argv) {
     dai::RemoteConnection remoteConnector;
@@ -15,6 +16,7 @@ int main(int argc, char** argv) {
 
     // Start the pipeline
     pipeline.start();
+    std::clog << "Pipeline started." << std::endl;
     while(pipeline.isRunning()) {
         int key = remoteConnector.waitKey(1);
         if(key == 'q') {

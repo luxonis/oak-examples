@@ -7,7 +7,15 @@ repos:
         # F841 Local variable <> is assigned to but never used
         # E701 Multiple statements on one line (colon)
         # E741 Ambiguous variable name:
-        args: [--fix, --exit-non-zero-on-fix, "--ignore=F821,F841,E701,E741"] 
+        args:
+          - --fix
+          - --exit-non-zero-on-fix
+          - --ignore=F821,F841,E701,E741
+          - --extend-select=T201,T203
+          # Report print/pprint calls without deleting them automatically.
+          - --unfixable=T201,T203
+          # CLI helpers may print output; other lint rules still apply.
+          - --extend-per-file-ignores=scripts/*:T20,.agents/*:T20
         types_or: [python, pyi, jupyter]
       - id: ruff-format
         types_or: [python, pyi, jupyter]

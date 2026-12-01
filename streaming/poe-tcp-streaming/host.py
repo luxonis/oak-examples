@@ -1,9 +1,14 @@
+import logging
+
 import re
 import socket
 
 import cv2
 import numpy as np
 from utils.host_arguments import initialize_argparser
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -22,13 +27,13 @@ def get_frame(socket, size):
 def send_lens_pos(socket, value):
     # Leave 28 bytes for other data user might want to send to the device, eg. exposure/iso setting
     header = f"{str(value).ljust(3)},{''.ljust(28)}"  # 32 bytes in total.
-    print("Setting manual focus to", value)
+    logger.info("Setting manual focus to %s", value)
     socket.send(bytes(header, encoding="ascii"))
 
 
 def send_autofocus(socket):
     header = f"AUT,{''.ljust(28)}"  # 32 bytes in total.
-    print("Setting autofocus")
+    logger.info("Setting autofocus")
     socket.send(bytes(header, encoding="ascii"))
 
 
@@ -40,7 +45,7 @@ else:
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.bind(("0.0.0.0", 9876))
     sock.listen()
-    print("Waiting for connection")
+    logger.info("Waiting for connection")
     connection, client = sock.accept()
 
 lens_pos = 100
@@ -69,6 +74,6 @@ while True:
         elif key == ord("a"):
             send_autofocus(connection)
     except Exception as e:
-        print("Error:", e)
+        logger.error("Error: %s", e)
 
 sock.close()

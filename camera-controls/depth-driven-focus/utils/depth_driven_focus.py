@@ -1,6 +1,10 @@
+import logging
+
 import math
 
 import depthai as dai
+
+logger = logging.getLogger(__name__)
 
 LENS_STEP = 3
 
@@ -43,7 +47,7 @@ class DepthDrivenFocus(dai.node.HostNode):
             if new_lens_pos != self._lens_pos and new_lens_pos != 255:
                 self._lens_pos = new_lens_pos
 
-                print("Setting automatic focus, lens position: ", new_lens_pos)
+                logger.info("Setting automatic focus, lens position:  %s", new_lens_pos)
                 ctrl = dai.CameraControl()
                 ctrl.setManualFocus(self._lens_pos)
                 self.control_queue.send(ctrl)

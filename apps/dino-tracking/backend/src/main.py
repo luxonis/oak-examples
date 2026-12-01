@@ -64,10 +64,10 @@ def main(args):
 
     device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
     platform = device.getPlatformAsString()
-    print(f"Platform: {platform}")
+    logger.info(f"Platform: {platform}")
 
     with dai.Pipeline(device) as pipeline:
-        print("Creating pipeline...")
+        logger.info("Creating pipeline...")
 
         camera = pipeline.create(dai.node.Camera).build()
 
@@ -186,9 +186,9 @@ def main(args):
             state_synchronization_service.NAME, state_synchronization_service
         )
 
-        print("Pipeline created.")
+        logger.info("Pipeline created.")
         pipeline.start()
-        print("Pipeline started.")
+        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
 
         while pipeline.isRunning():
@@ -197,7 +197,7 @@ def main(args):
                 break
             key = visualizer.waitKey(1)
             if key == ord("q"):
-                print("Received q. Exiting...")
+                logger.info("Received q. Exiting...")
                 break
 
 

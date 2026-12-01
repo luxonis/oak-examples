@@ -37,7 +37,8 @@ Found 2 DepthAI devices to configure.
 === Connected to device: 14442C1011D6C5D600
     >>> Cameras: ['CAM_A', 'CAM_B', 'CAM_C']
     >>> USB speed: SUPER
-Pipeline started with 2 device(s).
+Pipeline started.
+Using 2 devices.
 ```
 
 ## Usage
