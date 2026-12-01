@@ -112,6 +112,12 @@ with dai.Pipeline(device) as pipeline:
         crop_node.out, rec_nn_archive
     )
 
+    if platform == "RVC2" and args.identify == "face":
+        # SCRFD and ArcFace crash when sharing one NCE per inference on RVC2.
+        for nn in (det_nn, rec_nn):
+            nn.setNumInferenceThreads(1)
+            nn.setNumNCEPerInferenceThread(2)
+
     # detections and recognitions sync
     gather_data_node = pipeline.create(GatherData).build(
         cameraFps=args.fps_limit,

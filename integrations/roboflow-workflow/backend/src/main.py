@@ -28,7 +28,7 @@ def main(args):
     # available; a no-op on non-RVC4 hosts or with EP=cpu.
     qnn_patch.install()
 
-    config = load_config()
+    config = load_config(Path(args.config).resolve()) if args.config else load_config()
     if args.device:
         config.pipeline.device = args.device
 

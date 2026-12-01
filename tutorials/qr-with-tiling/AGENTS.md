@@ -14,7 +14,6 @@ This is the repository reference for tiling-based QR detection with host-side de
 
 - You need a simple single-pass detector.
 - You need pure OCR rather than QR detection plus decode.
-- You need an RVC2-compatible tutorial.
 
 ## Quick Facts
 
@@ -24,7 +23,7 @@ This is the repository reference for tiling-based QR detection with host-side de
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` effectively RVC4/OAK4 only in current repo usage
+- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone
 - `Requires:` QRDet model assets, `pyzbar`/`zbar` for decoding labels, and host or packaged runtime support for `HostNode` processing
 - `Input:` live camera by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video`, `Visualizations`, and `Tiling grid`
@@ -49,7 +48,7 @@ This is the repository reference for tiling-based QR detection with host-side de
 
 ## Constraints
 
-- The README explicitly treats this as OAK4-only due to missing RVC2 bindings, even though RVC2 YAMLs are present.
+- Both platforms support the tiling/cropping pipeline with the pinned dependencies; RVC2 runs host-side processing on the connected computer.
 - If `pyzbar` is unavailable, detections still exist but decoded labels remain empty in [utils/host_qr_scanner.py](utils/host_qr_scanner.py).
 - Tiling lowers throughput by design; this is the accuracy-for-speed tradeoff the tutorial is demonstrating.
 
@@ -64,4 +63,4 @@ This is the repository reference for tiling-based QR detection with host-side de
 - `Run:` `python3 main.py`
 - `Larger grid:` `python3 main.py -r 3 -c 3`
 - `Success looks like:` the Visualizer shows `Video`, `Visualizations`, and `Tiling grid`, and decoded QR labels appear when `pyzbar` is available
-- `Common failure meaning:` the run is on unsupported hardware, `zbar`/`pyzbar` is missing, or the user expects high FPS despite tiled multi-pass inference
+- `Common failure meaning:` `zbar`/`pyzbar` is missing, or the user expects high FPS despite tiled multi-pass inference
