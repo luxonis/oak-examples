@@ -1,6 +1,6 @@
 # Animal Detection and Pose Estimation
 
-This example demonstrates how to build a 2-stage DepthAI pipeline for detecting animals and estimating their poses. The pipeline consists of Wildlife MegaDetector (`luxonis/wildlife-megadetector:mdv6-yolov10-c`) object detector and [SuperAnimal](https://models.luxonis.com/luxonis/superanimal-landmarker/894cf1a2-23fb-4c96-8944-a0d1be38a7c7) pose estimation model.
+This example demonstrates how to build a 2-stage DepthAI pipeline for detecting animals and estimating their poses. The pipeline consists of [Wildlife MegaDetector](https://models.luxonis.com/luxonis/wildlife-megadetector/aim_B8336RRGaThgXagxXsrj44)  object detector and [SuperAnimal](https://models.luxonis.com/luxonis/superanimal-landmarker/894cf1a2-23fb-4c96-8944-a0d1be38a7c7) pose estimation model.
 
 ## Demo
 
