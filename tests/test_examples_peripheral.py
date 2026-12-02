@@ -20,6 +20,7 @@ from peripheral_frontend import (
     check_frontend_ports,
     stop_process_tree,
     temporary_directory,
+    wait_for_free_ports,
 )
 from constants import KNOWN_FAILING, IGNORED_WARNINGS
 
@@ -241,6 +242,7 @@ def run_example(
         env.pop("OAKAPP_STATIC_FRONTEND_PATH", None)
 
     for attempt in range(1, max_retries + 1):
+        wait_for_free_ports()
         if frontend_dist:
             check_frontend_ports()
         process = subprocess.Popen(
