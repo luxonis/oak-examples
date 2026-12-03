@@ -35,7 +35,47 @@ def skip_if_not_rvc4(test_args):
         pytest.skip("Skipping test_standalone.py: requires RVC4 platform")
 
 
-def test_example_runs_in_standalone(example_dir, example_test_args):
+@pytest.fixture(scope="module")
+def device(test_args) -> str:
+    """The device every oakctl call targets: --device, or else the only one found.
+
+    Without an explicit device, oakctl asks which one to use whenever it
+    discovers more than one, which fails in a non-interactive session.
+    """
+    if test_args["device"]:
+        return test_args["device"]
+    devices = list_devices()
+    if len(devices) != 1 or not devices[0].get("serial_number"):
+        pytest.fail(
+            "Expected exactly one device; pass --device to pick one. "
+            f"Found: {json.dumps(devices)}"
+        )
+    serial = devices[0]["serial_number"]
+    logger.info(f"Using device {serial}")
+    return serial
+
+
+def list_devices() -> list:
+    result = subprocess.run(
+        ["oakctl", "device", "list", "--format", "json"],
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=60,
+    )
+    return json.loads(result.stdout).get("items", [])
+
+
+def log_device_list():
+    """Log the devices oakctl currently sees, to diagnose a failed oakctl call."""
+    try:
+        logger.warning(f"Devices found by oakctl: {json.dumps(list_devices())}")
+    except Exception as e:
+        logger.warning(f"Failed to list devices: {e}")
+
+
+def test_example_runs_in_standalone(example_dir, example_test_args, device):
     """Tests if the example runs in standalone mode for at least N seconds without errors."""
     example_dir = example_dir.resolve()
 
@@ -71,8 +111,10 @@ def test_example_runs_in_standalone(example_dir, example_test_args):
 
     with change_and_restore_dir(example_dir):
         time.sleep(10)  # to stabilize device
-        success = run_example(example_dir=example_dir, args=example_test_args)
-        teardown()
+        success = run_example(
+            example_dir=example_dir, args=example_test_args, device=device
+        )
+        teardown(device)
 
     assert success, f"Test failed for {example_dir}"
 
@@ -119,13 +161,11 @@ def enqueue_output(out, q):
             pass  # Ignore if already closed
 
 
-def run_example(example_dir: Path, args: Dict) -> bool:
+def run_example(example_dir: Path, args: Dict, device: str) -> bool:
     oakctl_path = shutil.which("oakctl")
     assert oakctl_path is not None, "'oakctl' command is not available in PATH"
 
-    if not connect_to_device(
-        device=args["device"], device_password=args["device_password"]
-    ):
+    if not connect_to_device(device=device, device_password=args["device_password"]):
         return False
 
     run_duration = args.get("timeout")
@@ -148,7 +188,16 @@ def run_example(example_dir: Path, args: Dict) -> bool:
 
         # Set the variable inside the device's app container.
         process = subprocess.Popen(
-            ["oakctl", "app", "run", ".", "--env", "DEPTHAI_TELEMETRY=0"],
+            [
+                "oakctl",
+                "app",
+                "run",
+                "--device",
+                device,
+                ".",
+                "--env",
+                "DEPTHAI_TELEMETRY=0",
+            ],
             **popen_kwargs,
         )
         app_started = False
@@ -197,7 +246,7 @@ def run_example(example_dir: Path, args: Dict) -> bool:
             except queue.Empty:
                 pass
 
-            status = get_app_status(APP_ID, args)
+            status = get_app_status(APP_ID, args, device)
             # When app has started, check if it exited early
             if status != "running":
                 logger.error(
@@ -216,7 +265,9 @@ def run_example(example_dir: Path, args: Dict) -> bool:
         for log_line in recent_lines:
             logger.info(f"  {log_line}")
         # Clean up process
-        process = subprocess.Popen(["oakctl", "app", "stop", APP_ID], **popen_kwargs)
+        process = subprocess.Popen(
+            ["oakctl", "app", "stop", "--device", device, APP_ID], **popen_kwargs
+        )
         try:
             process.wait(timeout=60)
         except subprocess.TimeoutExpired:
@@ -241,7 +292,15 @@ def connect_to_device(device: str, device_password: str):
     # First try to connect to device using password
     try:
         result = subprocess.run(
-            ["oakctl", "--password", device_password, "device", "info"],
+            [
+                "oakctl",
+                "--password",
+                device_password,
+                "device",
+                "info",
+                "--device",
+                device,
+            ],
             check=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -281,10 +340,11 @@ def connect_to_device(device: str, device_password: str):
         logger.debug(log)
 
     logger.error(f"Connection to device failed, logs: {failed_logs}")
+    log_device_list()
     return False
 
 
-def get_app_status(app_id: str, args: Dict):
+def get_app_status(app_id: str, args: Dict, device: str):
     try:
         result = subprocess.run(
             [
@@ -293,6 +353,8 @@ def get_app_status(app_id: str, args: Dict):
                 args["device_password"],
                 "app",
                 "list",
+                "--device",
+                device,
                 "--format=json",
             ],
             check=True,
@@ -312,13 +374,14 @@ def get_app_status(app_id: str, args: Dict):
             e.stdout or "<empty>",
             e.stderr or "<empty>",
         )
+        log_device_list()
         return None
     except Exception as e:
         logger.warning(f"Failed to query app status: {e}")
         return None
 
 
-def teardown():
+def teardown(device: str):
     """Cleans up everything after the test"""
     # Clean up requirements.txt
     if os.path.exists("requirements.txt"):
@@ -331,7 +394,7 @@ def teardown():
     # Delete app on device
     try:
         result = subprocess.run(
-            ["oakctl", "app", "delete", APP_ID],
+            ["oakctl", "app", "delete", "--device", device, APP_ID],
             check=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
