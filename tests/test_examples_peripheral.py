@@ -1,17 +1,27 @@
 import os
-import signal
 import subprocess
 import shutil
 import sys
 import pytest
 import time
 from collections import deque
+from contextlib import ExitStack
+import threading
 from pathlib import Path
 from venv import EnvBuilder
 import logging
 from typing import Optional, Dict, List
 
-from utils import is_valid, change_and_restore_dir
+from utils import is_valid
+from example_layout import resolve_example
+from peripheral_frontend import (
+    build_frontend,
+    check_frontend,
+    check_frontend_ports,
+    stop_process_tree,
+    temporary_directory,
+    wait_for_free_ports,
+)
 from constants import KNOWN_FAILING, IGNORED_WARNINGS
 
 
@@ -19,8 +29,9 @@ logger = logging.getLogger()
 logging.basicConfig(level=logging.INFO)
 
 
-def test_example_runs_in_peripheral(example_dir, test_args):
-    """Tests if the example runs in peripheral mode for at least N seconds without errors."""
+def test_example_runs_in_peripheral(example_dir, example_test_args):
+    """Tests pipeline runnability and custom frontend build/HTTP serving."""
+    test_args = example_test_args
     example_dir = example_dir.resolve()
 
     success, reason = is_valid(
@@ -40,38 +51,40 @@ def test_example_runs_in_peripheral(example_dir, test_args):
     if test_args["virtual_display"]:
         setup_virtual_display()
 
-    main_script = example_dir / "main.py"
-    requirements_path = example_dir / "requirements.txt"
-    if not main_script.exists():
-        pytest.skip(f"Skipping {example_dir}, no main.py found.")
-    if not requirements_path.exists():
-        pytest.skip(f"Skipping {example_dir}, no requirements.txt found.")
+    layout = resolve_example(example_dir)
+    assert layout is not None, f"No compatible example layout: {example_dir}"
 
-    venv_dir = example_dir / ".test-venv"
-    if os.name == "nt":
-        # Windows
-        env_exe = venv_dir / "Scripts" / "python.exe"
-    else:
-        # POSIX (Linux/macOS)
-        env_exe = venv_dir / "bin" / "python3"
-
-    setup_virtual_env(
-        venv_dir=venv_dir,
-        requirements_path=requirements_path,
-        depthai_version=test_args["depthai_version"],
-        depthai_nodes_version=test_args["depthai_nodes_version"],
-    )
-
-    with change_and_restore_dir(target_dir=example_dir):
+    with ExitStack() as stack:
+        dist = None
+        if layout.frontend:
+            check_frontend_ports()
+            dist = stack.enter_context(
+                build_frontend(
+                    layout.frontend,
+                    test_args["frontend_build_timeout"],
+                )
+            )
+        venv_dir = Path(
+            stack.enter_context(temporary_directory(prefix="oak-test-venv-"))
+        )
+        env_exe = venv_dir / (
+            "Scripts/python.exe" if os.name == "nt" else "bin/python3"
+        )
+        setup_virtual_env(
+            venv_dir=venv_dir,
+            requirements_path=layout.requirements,
+            depthai_version=test_args["depthai_version"],
+            depthai_nodes_version=test_args["depthai_nodes_version"],
+        )
         time.sleep(10)  # to stabilize device
         success = run_example(
             env_exe=env_exe,
             example_dir=example_dir,
             args=test_args,
+            main_script=layout.main,
+            frontend_dist=dist,
         )
-        shutil.rmtree(venv_dir, ignore_errors=True)
-
-    assert success, f"Test failed for {example_dir}"
+        assert success, f"Test failed for {example_dir}"
 
 
 def setup_virtual_display():
@@ -103,7 +116,10 @@ def setup_virtual_env(
     depthai_nodes_version: Optional[str],
 ):
     """Creates and sets up a virtual environment with the required dependencies."""
-    logger.debug(f"Setting up virtual environment for {venv_dir.parent}...")
+    logger.info(
+        "Installing Python requirements from %s into a fresh environment.",
+        requirements_path,
+    )
     EnvBuilder(clear=True, with_pip=True).create(venv_dir)
 
     if os.name == "nt":
@@ -195,139 +211,129 @@ def setup_virtual_env(
         )
 
 
-def run_example(env_exe: Path, example_dir: Path, args: Dict, max_retries: int = 3):
-    """Runs the main.py script for the given timeout duration."""
-    timeout = args["timeout"]
-    env_vars = args["environment_variables"]
-    virtual_env = args["virtual_display"]
-    device = args["device"]
-    logger.debug(f"Running {example_dir} with timeout {timeout}s...")
-
-    main_script = "main.py"
-
+def run_example(
+    env_exe: Path,
+    example_dir: Path,
+    args: Dict,
+    max_retries: int = 3,
+    main_script: Optional[Path] = None,
+    frontend_dist: Optional[Path] = None,
+):
+    """Run an example, waiting for pipeline and HTTP readiness for custom frontends."""
     env = os.environ.copy()
-    if env_vars:
-        env_dict = dict(item.split("=") for item in env_vars.split())
-        env.update(env_dict)
-
+    if args["environment_variables"]:
+        env.update(
+            dict(item.split("=", 1) for item in args["environment_variables"].split())
+        )
     env["PATH"] = str(env_exe.parent) + os.pathsep + env.get("PATH", "")
-
-    # Disable telemetry for every tested pipeline, including retries.
     env["DEPTHAI_TELEMETRY"] = "0"
-
-    if virtual_env:
+    if args["virtual_display"]:
         env["DISPLAY"] = ":99"
-
-    if device:
-        env["DEPTHAI_DEVICE_NAME_LIST"] = device
+    if args["device"] and not frontend_dist:
+        env["DEPTHAI_DEVICE_NAME_LIST"] = args["device"]
+    command = [str(env_exe), "-u", str(main_script or example_dir / "main.py")]
+    if frontend_dist:
+        command.extend(["--frontend-dir", str(frontend_dist)])
+        if args["device"]:
+            command.extend(["--device", args["device"]])
+            env.pop("DEPTHAI_DEVICE_NAME_LIST", None)
+        # The peripheral process owns static serving; do not inherit container routing.
+        env.pop("OAKAPP_STATIC_FRONTEND_PORT", None)
+        env.pop("OAKAPP_STATIC_FRONTEND_PATH", None)
 
     for attempt in range(1, max_retries + 1):
+        wait_for_free_ports()
+        if frontend_dist:
+            check_frontend_ports()
+        process = subprocess.Popen(
+            command,
+            cwd=example_dir,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+            env=env,
+            start_new_session=os.name != "nt",
+        )
+        output = deque(maxlen=200)
+        warnings = []
+        started = threading.Event()
+
+        def read_output():
+            for line in process.stdout:
+                output.append(line)
+                logger.info("%s: %s", example_dir.name, line.rstrip())
+                warnings.extend(filter_warnings([line], IGNORED_WARNINGS))
+                if "Pipeline started." in line:
+                    started.set()
+
+        reader = threading.Thread(target=read_output, daemon=True)
+        reader.start()
         try:
-            # Start subprocess using Popen (in its own process group, so that
-            # helpers it spawns, e.g. a viewer, can be killed together with it)
-            process = subprocess.Popen(
-                [env_exe, str(main_script)],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                env=env,
-                start_new_session=os.name != "nt",
-            )
-
-            # Use timer to wait for timeout
-            try:
-                stdout, stderr = process.communicate(timeout=timeout)
-            except subprocess.TimeoutExpired:
-                # communicate() also waits for descendants that inherited the
-                # pipes. The example may already have exited before the timeout.
-                early_exit_code = process.poll()
-                stop_process_tree(process)
-                try:
-                    stdout, stderr = process.communicate(timeout=30)
-                except subprocess.TimeoutExpired:
-                    logger.warning(
-                        f"{example_dir}: output pipes still open after kill, output discarded."
-                    )
-                    stdout, stderr = "", ""
-
-                if early_exit_code is not None:
-                    logger.error(
-                        f"{example_dir} exited before {timeout} seconds "
-                        f"(exit code {early_exit_code}); a child kept its output pipes open."
-                    )
-                    for line in deque(
-                        stdout.splitlines() + stderr.splitlines(), maxlen=10
-                    ):
-                        logger.error(f"  {line}")
-                    return False
-
-                logger.info(f"{example_dir} ran for {timeout} seconds before timeout.")
-
-                if args["strict_mode"]:
-                    all_output = stdout.splitlines() + stderr.splitlines()
-                    dai_warnings = filter_warnings(all_output, IGNORED_WARNINGS)
-                    if len(dai_warnings) > 0:
-                        logger.error(f"Unexpected DepthAI warnings: {dai_warnings}")
-                        return False
-
-                return True  # Success case — ran full duration
-
-            # If it finishes early (not ideal), check exit code and logs
-            if process.returncode == 0:
-                last_stdout_lines = deque(stdout.splitlines(), maxlen=10)
-                last_stderr_lines = deque(stderr.splitlines(), maxlen=10)
-
-                logger.error(
-                    f"{example_dir} ran for less than {timeout} seconds before terminating (exit code 0)."
-                )
-
-                if last_stdout_lines:
-                    logger.error("Last stdout lines:")
-                    for line in last_stdout_lines:
-                        logger.error(f"  {line}")
-
-                if last_stderr_lines:
-                    logger.error("Last stderr lines:")
-                    for line in last_stderr_lines:
-                        logger.error(f"  {line}")
-
-                logger.error(
-                    f"{example_dir} ran for less than {timeout} seconds before terminating (exit code 0)."
-                )
+            success = monitor_example(process, started, args, frontend_dist)
+        finally:
+            stop_process_tree(process)
+            reader.join(timeout=5)
+            if not reader.is_alive():
+                process.stdout.close()
+        if success:
+            if args["strict_mode"] and warnings:
+                logger.error("Unexpected DepthAI warnings: %s", warnings)
                 return False
-
-            if (
-                "No internet connection available." in stderr
-                or "There was an error while sending a request to the Hub" in stderr
-            ):
-                logger.warning(f"Retryable error in {example_dir}: {stderr.strip()}")
-                if attempt < max_retries:
-                    time.sleep(5)
-                    continue
-                else:
-                    logger.error("Max retries reached.")
-                    return False
-
-            # Handle other early errors
-            logger.error(f"Error in {example_dir}:\n{stderr}")
-            return False
-
-        except Exception as e:
-            logger.error(f"Unexpected exception in {example_dir}: {e}")
-            return False
-
+            return True
+        if attempt < max_retries and any(
+            "No internet connection available." in line
+            or "There was an error while sending a request to the Hub" in line
+            for line in output
+        ):
+            logger.warning("Retrying after a Hub network error (attempt %d).", attempt)
+            time.sleep(5)
+            continue
+        return False
     return False
 
 
-def stop_process_tree(process: subprocess.Popen):
-    """Kills the example and everything it spawned (they share its process group on POSIX)."""
-    if os.name == "nt":
-        process.kill()
-        return
-    try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
+def monitor_example(process, started, args, frontend_dist):
+    """Require readiness before measuring the requested run duration."""
+    startup_deadline = time.monotonic() + args.get("startup_timeout", 300)
+    run_deadline = None if frontend_dist else time.monotonic() + args["timeout"]
+    last_http_error = "Pipeline started. has not been logged."
+    while True:
+        if process.poll() is not None:
+            logger.error("Example exited early (exit code %s).", process.returncode)
+            return False
+        now = time.monotonic()
+        if run_deadline is None:
+            if now >= startup_deadline:
+                logger.error("Startup timed out: %s", last_http_error)
+                return False
+            if started.is_set():
+                try:
+                    check_frontend(
+                        frontend_dist, timeout=min(10, startup_deadline - now)
+                    )
+                except (OSError, RuntimeError) as error:
+                    logger.info("Waiting for frontend HTTP readiness: %s", error)
+                    last_http_error = str(error)
+                else:
+                    logger.info(
+                        "Pipeline and frontend ready; monitoring for %ss.",
+                        args["timeout"],
+                    )
+                    run_deadline = time.monotonic() + args["timeout"]
+        elif now >= run_deadline:
+            if frontend_dist:
+                try:
+                    check_frontend(frontend_dist)
+                except (OSError, RuntimeError) as error:
+                    logger.error("Frontend failed during the run: %s", error)
+                    return False
+            if process.poll() is not None:
+                logger.error("Example exited during final readiness check.")
+                return False
+            logger.info("Example ran successfully for %ss.", args["timeout"])
+            return True
+        time.sleep(0.2)
 
 
 def filter_warnings(output: List[str], ignored_warnings: List[str]):

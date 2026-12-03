@@ -42,7 +42,7 @@ This is the repository reference for publishing detection telemetry to MQTT dire
 ## Architecture
 
 - [main.py](main.py) runs YOLOv6 on camera or replay input and publishes normal visualizer topics for `Video` and `Detections`.
-- A `Script` node on `LEON_CSS` receives parsed detections and embeds the vendored MQTT client from [utils/paho-mqtt.py](utils/paho-mqtt.py).
+- A `Script` node receives parsed detections and embeds the vendored MQTT client from [utils/paho-mqtt.py](utils/paho-mqtt.py). `LEON_CSS` is selected only on RVC2; RVC4 uses the default processor.
 - The script keeps a rolling total and frame count, then publishes the average number of detections every `10` seconds.
 - Broker host, port, topic, username, and password are interpolated into the generated script text at startup.
 

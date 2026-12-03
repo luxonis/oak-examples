@@ -12,6 +12,8 @@ source .venv/bin/activate  # Windows: .venv\Scripts\activate
 python -m pip install -r tests/requirements.txt
 ```
 
+Custom frontend tests require Node.js 22+ and npm. The peripheral Docker image includes them; the native peripheral launch scripts install Node into their test virtual environment.
+
 ## CI Python versions
 
 Both workflows default to **Python 3.12**. Set `python_version` to `3.10`, `3.12`, `3.14`, or `all` for Linux peripheral tests. PR tests, Windows/macOS jobs, and standalone runners use 3.12; standalone app runtimes are defined in `oakapp.toml`.
@@ -24,7 +26,7 @@ If you want to run the tests locally we recommend you navigate to the root direc
 pytest -v -r a --log-cli-level=INFO --log-file=out.log --color=yes --root-dir . -- tests/
 ```
 
-This will run all the examples (i.e. folders that have `main.py` and `requirements.txt` present). The outputs will be seen in the CLI and will also be logged into the `out.log` file.
+Test output appears in the CLI and in `out.log`. See the example requirements below for discovery rules.
 
 All example tests disable DepthAI telemetry with `DEPTHAI_TELEMETRY=0`. The peripheral runner sets it in each example subprocess after applying `--environment-variables`, so a conflicting value cannot enable telemetry. The standalone runner passes `--env DEPTHAI_TELEMETRY=0` to `oakctl app run` to set it inside the app container on the device. These settings apply to direct pytest runs, Docker/HIL jobs, and the Linux/macOS and Windows test scripts.
 
@@ -35,6 +37,10 @@ You can also pass other custom options to the pytest command. Here is a list of 
 ```
   --root-dir=ROOT_DIR   One or more paths to directories containing examples (space-separated)..
   --timeout=TIMEOUT     Timeout for script execution (default: 30s).
+  --startup-timeout=SECONDS
+                        Deadline for custom frontend pipeline and HTTP startup (default: 300s).
+  --frontend-build-timeout=SECONDS
+                        Deadline for each npm install/build step (default: 600s).
   --depthai-version=DEPTHAI_VERSION
                         Specify a depthai version to override requirements.txt.
   --depthai-nodes-version=DEPTHAI_NODES_VERSION
@@ -48,7 +54,7 @@ You can also pass other custom options to the pytest command. Here is a list of 
                         Specify a python version this is tested with (3.10, 3.12 or 3.14; default: 3.12). Only used for filtering test examples.
   --strict-mode={yes,no}
                         If set to 'yes', tests will fail on DepthAI warnings.
-  --device=DEVICE       Device to perform standalone tests on. If testing just peripheral then not required.
+  --device=DEVICE       Device name, or ID/IP for custom frontend and standalone apps.
   --device_password=DEVICE_PASSWORD
                         Specify device password. If testing just peripheral then not required.
 ```
@@ -68,6 +74,21 @@ If you for example want to run the test on a single example you can do it like t
 ```bash
 pytest -v -r a --log-cli-level=INFO --log-file=out.log --color=yes --root-dir neural-networks/generic-example -- tests/
 ```
+
+## Example requirements
+
+Both runners discover examples recursively under `--root-dir` using the same layouts. Paths below are relative to the example root:
+
+| Layout        | Required files                                                   |
+| ------------- | ---------------------------------------------------------------- |
+| Simple script | `main.py`, `requirements.txt`                                    |
+| Backend app   | `oakapp.toml`, `backend/src/main.py`, `backend/requirements.txt` |
+
+Backend apps also accept `backend/src/requirements.txt` as a fallback. Hidden directories, `node_modules`, `dist`, and `__pycache__` are excluded; a backend app is collected once at its root. Entrypoint paths are fixed by these conventions, not read from `oakapp.toml`. Known-failure rules may skip discovered examples.
+
+- **Peripheral:** the Python entrypoint must run from the example root and stay alive for `--timeout`.
+- **Standalone:** either layout additionally needs a working `oakapp.toml` that builds and launches the app with `oakctl app run .` on RVC4. The app must log `Pipeline started.` after pipeline startup and remain running for `--timeout`. Frontend builds and serving are handled by the app's container configuration; this runner checks device app status, not frontend HTTP content.
+- **Custom frontend in peripheral mode:** either layout is detected by `frontend/package.json`. It needs a lockfile compatible with `npm ci` and an `npm run build` script producing `dist/index.html`. The backend must accept `--frontend-dir` (and `--device` when supplied), serve that directory at `http://127.0.0.1:8082`, and log `Pipeline started.` after pipeline startup.
 
 ## Known Failing Examples (Rule System)
 
