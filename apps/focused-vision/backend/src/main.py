@@ -97,10 +97,10 @@ with serve_frontend(
             out_size=(320, 320),
             padding=0.02,
         )
-        black_image_generator_naive = host_nodes.BlackFrame().build(
+        black_image_generator_naive = pipeline.create(host_nodes.BlackFrame).build(
             switch_naive.no_detections
         )
-        face_crops_naive = host_nodes.Passthrough().build(
+        face_crops_naive = pipeline.create(host_nodes.Passthrough).build(
             face_cropper_naive, black_image_generator_naive.out
         )
 
@@ -114,7 +114,8 @@ with serve_frontend(
         largest_people_detection = pipeline.create(host_nodes.PickLargestBbox).build(
             people_detection.out
         )
-        largest_people_detection_cropped = host_nodes.CropPersonDetectionWaistDown(
+        largest_people_detection_cropped = pipeline.create(
+            host_nodes.CropPersonDetectionWaistDown,
             ymin_transformer=pipeline_builders.transform_ymin,
             ymax_transformer=pipeline_builders.transform_ymax,
         ).build(largest_people_detection.out)
@@ -148,7 +149,7 @@ with serve_frontend(
         face_detection_2_stage = pipeline.create(
             host_nodes.FaceDetectionFromCollection
         ).build(node_out=face_det_collector.out)
-        switch_2_stage = host_nodes.Switch().build(
+        switch_2_stage = pipeline.create(host_nodes.Switch).build(
             face_detection_2_stage.out, rgb_high_res_out
         )
         face_cropper_2_stage = pipeline_builders.build_roi_cropper(
@@ -158,10 +159,10 @@ with serve_frontend(
             out_size=(320, 320),
             padding=0.02,
         )
-        black_image_generator_2_stage = host_nodes.BlackFrame().build(
+        black_image_generator_2_stage = pipeline.create(host_nodes.BlackFrame).build(
             switch_2_stage.no_detections
         )
-        face_crops_2_stage = host_nodes.Passthrough().build(
+        face_crops_2_stage = pipeline.create(host_nodes.Passthrough).build(
             face_cropper_2_stage, black_image_generator_2_stage.out
         )
 
@@ -221,10 +222,10 @@ with serve_frontend(
                 input=face_detections_tiling_merged.out,
             )
         )
-        largest_face_detection_tiling = host_nodes.PickLargestBbox().build(
-            face_detection_tiling_filter.out
-        )
-        switch_tiling = host_nodes.Switch().build(
+        largest_face_detection_tiling = pipeline.create(
+            host_nodes.PickLargestBbox
+        ).build(face_detection_tiling_filter.out)
+        switch_tiling = pipeline.create(host_nodes.Switch).build(
             largest_face_detection_tiling.out, rgb_high_res_out
         )
         head_cropper_tiling = pipeline_builders.build_roi_cropper(
@@ -234,10 +235,10 @@ with serve_frontend(
             out_size=(320, 320),
             padding=0.02,
         )
-        black_image_generator_tiling = host_nodes.BlackFrame().build(
+        black_image_generator_tiling = pipeline.create(host_nodes.BlackFrame).build(
             switch_tiling.no_detections
         )
-        face_crops_tiling = host_nodes.Passthrough().build(
+        face_crops_tiling = pipeline.create(host_nodes.Passthrough).build(
             head_cropper_tiling, black_image_generator_tiling.out
         )
         visualizer.addTopic("640x640 RGB", rgb_low_res_encoder, "low_res_image")
