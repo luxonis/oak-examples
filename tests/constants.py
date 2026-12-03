@@ -24,8 +24,13 @@ KNOWN_FAILING = {
         "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/qr-tiling": {
-        "reason": "RVC4 model required.",
-        "rules": {"and": [{"platform": ["rvc2"]}]},
+        "reason": "RVC4 model required. Peripheral test environments on Windows and macOS cannot load the zbar shared library",
+        "rules": {
+            "or": [
+                {"platform": ["rvc2"]},
+                {"and": [{"mode": ["peripheral"]}, {"os": ["win", "mac"]}]},
+            ],
+        },
     },
     "apps/llamacpp-vlm": {
         "reason": "Not supported for peripheral; RVC4 only app",
