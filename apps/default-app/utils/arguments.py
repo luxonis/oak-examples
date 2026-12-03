@@ -1,4 +1,15 @@
 import argparse
+import math
+
+
+def positive_fps(value):
+    try:
+        fps = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("FPS must be a positive number") from exc
+    if not math.isfinite(fps) or fps <= 0:
+        raise argparse.ArgumentTypeError("FPS must be a positive number")
+    return fps
 
 
 def initialize_argparser():
@@ -6,7 +17,10 @@ def initialize_argparser():
     parser = argparse.ArgumentParser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
-    parser.description = "Real-time object detection using a YOLOv6-nano model and unified depth estimation (if the device has stereo cameras). It streams raw video, H.264/MJPEG encoded video, object detection results, and a colorized depth map to a remote visualizer for monitoring and analysis."
+    parser.description = (
+        "Check all connected camera sensors and IMU data in the DepthAI Visualizer, "
+        "with YOLOv6 Nano detections, H.264 video, and depth on calibrated stereo devices."
+    )
 
     parser.add_argument(
         "-d",
@@ -15,6 +29,12 @@ def initialize_argparser():
         required=False,
         default=None,
         type=str,
+    )
+    parser.add_argument(
+        "--fps",
+        type=positive_fps,
+        default=30.0,
+        help="Target frame rate for cameras, H.264 encoders, and stereo depth.",
     )
 
     args = parser.parse_args()
