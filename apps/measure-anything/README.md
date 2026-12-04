@@ -20,7 +20,7 @@ flowchart LR
         Stereo["Stereo cameras<br/>1280 × 800 · 2/10 FPS"]
         IMU["Accelerometer"]
         Depth["Depth<br/>SDK default algorithm and configuration"]
-        Align["ImageAlign<br/>Target-camera axial depth"]
+        Align["ImageAlign<br/>Aligned depth"]
         Cloud["Organized point cloud<br/>RGB camera coordinates · millimeters"]
         Encoder["H.264 encoder"]
         RGB --> Target
@@ -64,7 +64,7 @@ flowchart LR
 
 Object segmentation and dimensioning use the selected support plane and the scene's point cloud. They do not use a neural-network object detector. Stereo depth uses the unified `Depth` node's defaults, which can include neural depth inference.
 
-ImageAlign supplies target-camera axial depth directly to PointCloud. This requires the alignment fix in [DepthAI 3.13.0](https://github.com/luxonis/depthai-core/releases/tag/v3.13.0), which accounts for camera rotation and translation along Z.
+ImageAlign supplies aligned depth directly to PointCloud. This requires the alignment fix in [DepthAI 3.13.0](https://github.com/luxonis/depthai-core/releases/tag/v3.13.0), which accounts for camera rotation and translation along Z.
 
 The **Processing** section reports capture and measurement rates separately. Capture defaults to 10 FPS in standalone mode and 2 FPS in peripheral mode; measurement throughput depends on the scene and the backend CPU.
 
