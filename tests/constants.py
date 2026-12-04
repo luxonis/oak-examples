@@ -204,4 +204,6 @@ IGNORED_WARNINGS = [
 
 STARTUP_TIMEOUT_SECONDS = {
     "neural-networks/speech-recognition/whisper-tiny-en": 900,
+    # A cold build downloads the GGUF models and the frontend toolchain.
+    "apps/llamacpp-vlm": 900,
 }
