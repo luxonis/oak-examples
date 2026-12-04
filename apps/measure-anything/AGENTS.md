@@ -33,10 +33,10 @@ Automatically segment point-cloud objects and measure length, width, and height 
 - `Mode:` RVC4 peripheral and standalone
 - `Requires:` OAK4 RGB, stereo, processed accelerometer reports, Python 3.12, and Node.js 24 for the frontend build
 - `Capture:` defaults to 2 FPS peripheral and 10 FPS standalone, with unrectified RGB 2000 × 1500 NV12 and left and right 1280 × 800 GRAY8
-- `Depth:` unified `Depth.build(fps=10)` with SDK defaults, ImageAlign to an undistorted 768 × 480 RGB branch, public ImageAlignDepthCorrection, then native organized PointCloud
+- `Depth:` unified `Depth.build(fps=10)` with SDK defaults, ImageAlign to an undistorted 768 × 480 RGB branch, then native organized PointCloud
 - `Topics:` `Color stream` as H.264 and `Object annotations` as native `ImgAnnotations`, in the `preview` group
 - `Replay calibration:` [backend/src/util/replay.py](backend/src/util/replay.py), recorded device reference and PointCloud calibration
-- `Dependencies:` [backend/requirements.txt](backend/requirements.txt), released depthai-nodes 0.9.0 with `measure-anything` and `box-measurement` extras
+- `Dependencies:` [backend/requirements.txt](backend/requirements.txt), DepthAI 3.13.0 and released depthai-nodes with `measure-anything` and `box-measurement` extras
 
 ## Read First
 
@@ -49,9 +49,9 @@ Automatically segment point-cloud objects and measure length, width, and height 
 
 ## Architecture
 
-One device-backed pipeline creates every node before startup. Detector images retain the unrectified grids and native metadata. A separate RGB output is undistorted and stretched to 768 × 480 for ImageAlign's target geometry. The unified `Depth` node is built with only the FPS argument and supplies native depth to ImageAlign. Keep algorithm, model, and source resolution at SDK defaults; log the resolved algorithm/configuration in the capture profile. The public `ImageAlignDepthCorrection` consumes `outputAligned` and the same node's exact `passthroughInput` with policy `source_axial_requires_correction`. Its corrected target-axial RAW16 output feeds PointCloud. Host Sync retains the matching structured correction result alongside corrected depth, native organized cloud, and raw images.
+One device-backed pipeline creates every node before startup. Detector images retain the unrectified grids and native metadata. A separate RGB output is undistorted and stretched to 768 × 480 for ImageAlign's target geometry. The unified `Depth` node is built with only the FPS argument and supplies native depth to ImageAlign. Keep algorithm, model, and source resolution at SDK defaults; log the resolved algorithm/configuration in the capture profile. ImageAlign's `outputAligned` supplies RGB-aligned RAW16 depth directly to PointCloud and Host Sync. Host Sync groups aligned depth, native organized cloud, and raw images.
 
-`read_scene` validates the depth, cloud, and correction frame identity. It zeros rows for invalid RAW16 depth or nonfinite XYZ, preserving organized layout. The controller's `calibration_cloud` output supplies that sanitized organized cloud to SupportPlaneCalibrator. The detector receives its finite nonzero rows. Correction provenance travels with SceneFrame, state, startup logs, and saved measurement details.
+`read_scene` validates the depth and cloud frame identity. It zeros rows for invalid RAW16 depth or nonfinite XYZ, preserving organized layout. The controller's `calibration_cloud` output supplies that sanitized organized cloud to SupportPlaneCalibrator. The detector receives its finite nonzero rows.
 
 `MeasurementController` is a `ThreadedHostNode`. Its blocking `MessageQueue.getAny` dispatches scene, IMU, calibration, detection, measurement, and command inputs. Service callbacks enqueue commands or read locked state snapshots. `backend/src/main.py` manages pipeline tasks, remote key input, and shutdown. In peripheral mode it serves the built frontend at `http://localhost:8082`; in standalone mode the base image serves it. It does not poll application data queues.
 
@@ -77,7 +77,7 @@ The React frontend uses the same Luxonis viewer, service hooks, static build pat
 - Support RVC4 peripheral and standalone mode. Keep Python 3.12, the Quay base image, `/entrypoint.sh`, `static_frontend`, `libgfortran5`, and `libegl1`.
 - Keep the peripheral default at a rate supported by the host link; higher rates can delay synchronized scenes and trigger the controller watchdog. The scene sync threshold is half the configured frame period.
 - Preserve CAM_A coordinates, millimeter units, calibrated transforms, and frame metadata. Keep calibration clouds organized and detector XYZ finite and nonzero. Use `measured.plane.normal` for cuboid axes.
-- Keep detector images raw and unrectified. Align depth to a separate undistorted RGB branch; correct it once using the exact ImageAlign source passthrough before PointCloud.
+- Keep detector images raw and unrectified. Align depth to a separate undistorted RGB branch and feed `outputAligned` directly to PointCloud.
 - Replay must use recorded camera IDs and calibration. Preserve metadata when extracting NV12 stereo luma. Validate within the first recording loop to avoid timestamp drift.
 - Keep the camera fixed after calibration and recalibrate after movement. Allow one calibration attempt at a time and reject stale generations.
 - Candidate IDs are frame-local. Require 10 consecutive observations before showing or saving a tracking ID; distinguish current visibility from a retained track.

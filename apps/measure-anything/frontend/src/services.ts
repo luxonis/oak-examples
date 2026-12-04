@@ -124,7 +124,6 @@ const detailSchema = summarySchema.extend({
 	bbox_rgb: z.array(z.number()).length(4),
 	video_sequence: z.number().int(),
 	calibration_generation: z.number().int(),
-	depth_correction: z.record(z.unknown()).nullable().optional(),
 });
 
 const trackRequestSchema = z

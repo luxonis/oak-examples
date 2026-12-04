@@ -5,7 +5,6 @@ import cv2
 import depthai as dai
 from depthai_nodes.node import (
     ApplyDepthColormap,
-    ImageAlignDepthCorrection,
     MeasureAnythingDetector,
     MeasureAnythingDimensioner,
     PlaneCalibrationConfig,
@@ -72,11 +71,6 @@ def init_pipeline(pipeline, fps, evidence, store):
     profile["depth_algorithm"] = str(depth.getResolvedAlgorithm())
     profile["depth_config"] = str(depth.getResolvedConfig())
     depth_target.link(align.inputAlignTo)
-    correction = pipeline.create(ImageAlignDepthCorrection).build(
-        alignedDepth=align.outputAligned,
-        sourceDepth=align.passthroughInput,
-        policy="source_axial_requires_correction",
-    )
     cloud = pipeline.create(dai.node.PointCloud)
     cloud.initialConfig.setOrganized(True)
     cloud.initialConfig.setLengthUnit(dai.LengthUnit.MILLIMETER)
@@ -86,9 +80,8 @@ def init_pipeline(pipeline, fps, evidence, store):
         cloud.setDeviceCalibration(
             replay_calibration.device_id, replay_calibration.calibration
         )
-    correction.out.link(cloud.inputDepth)
-    streams["depth"] = correction.out
-    streams["axialCorrection"] = correction.result
+    align.outputAligned.link(cloud.inputDepth)
+    streams["depth"] = align.outputAligned
     streams["pointCloud"] = cloud.outputPointCloud
     scene = pipeline.create(dai.node.Sync)
     scene.setRunOnHost(True)

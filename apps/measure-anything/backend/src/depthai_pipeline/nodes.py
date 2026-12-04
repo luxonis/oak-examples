@@ -99,7 +99,6 @@ class MeasurementController(dai.node.ThreadedHostNode):
         self.last_result_sequence = -1
         self.latest_scene = None
         self.last_frame = None
-        self.axial_correction = None
         self.error = None
         self.config_dirty = False
         self.verification = None
@@ -132,7 +131,6 @@ class MeasurementController(dai.node.ThreadedHostNode):
             "rates": self.rates,
             "frame": self.last_frame,
             "overlays": dict(self.overlays),
-            "depth_correction": self.axial_correction,
         }
         visible = self._current_visible()
         active = self._current_active()
@@ -333,9 +331,6 @@ class MeasurementController(dai.node.ThreadedHostNode):
         frame = read_scene(group, self.session.generation)
         first = self.latest_scene is None
         self.latest_scene = frame
-        self.axial_correction = frame.axial_correction
-        if first:
-            logger.info("%s", json.dumps({"depth_correction": self.axial_correction}))
         self.calibration_cloud.send(frame.cloud)
         self.frames[frame.sequence] = frame
         while len(self.frames) > 24:

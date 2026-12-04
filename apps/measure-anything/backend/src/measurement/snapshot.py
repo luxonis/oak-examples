@@ -42,7 +42,6 @@ def measurement_snapshot(
             for source in measured.sources
         ],
         "capture_profile": profile,
-        "depth_correction": frame.axial_correction,
         "bbox_rgb": detected_object["bbox"],
         "calibration_generation": frame.generation,
         "support_plane": measured.plane.toJson(),
