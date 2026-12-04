@@ -87,6 +87,8 @@ jobs:
       dai_nodes_version: ${{ steps.set-matrix.outputs.dai_nodes_version }}
       os: ${{ steps.set-matrix.outputs.os }}
       subtests: ${{ steps.set-matrix.outputs.subtests_kind }}
+      hil_options: ${{ steps.hil-options.outputs.hil_options }}
+      oakctl_option: ${{ steps.hil-options.outputs.oakctl_option }}
     steps:
       - id: set-matrix
         env:
@@ -153,6 +155,29 @@ jobs:
           echo "os=$OS_VAL" >> "$GITHUB_OUTPUT"
           echo "subtests_kind=$SUBTESTS_KIND" >> "$GITHUB_OUTPUT"
 
+      # HIL options shared by all test jobs. Each job passes its own reservation name.
+      - id: hil-options
+        env:
+          INPUT_ADDITIONAL_OPTIONS: ${{ github.event.inputs.additional_options }}
+        run: |
+          OPTIONS=""
+          OAKCTL_OPTION="--oakctl"
+          if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ||
+            "$EXTERNAL_RESERVATION_NAME" == https://github.com/luxonis/* ]]; then
+            # The caller owns the reservation and releases it.
+            OPTIONS="--hold-reservation"
+          fi
+          if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then
+            # The caller already checked the testbed and installed oakctl and oak-agent.
+            # Full sanity checks self-update oakctl, and BOM updates replace the device
+            # software, so either would overwrite those binaries. HIL already skips both
+            # when the reservation is held, so this only matters if that reservation is lost.
+            OPTIONS="$OPTIONS --no-update --skip-sanity-check"
+            OAKCTL_OPTION=""
+          fi
+          echo "hil_options=$OPTIONS $INPUT_ADDITIONAL_OPTIONS" >> "$GITHUB_OUTPUT"
+          echo "oakctl_option=$OAKCTL_OPTION" >> "$GITHUB_OUTPUT"
+
   test_peripheral:
     needs: [setup]
     runs-on: ["self-hosted", "testbed-runner"]
@@ -188,6 +213,8 @@ jobs:
           fi
 
       - name: Run Test
+        env:
+          HIL_OPTIONS: ${{ needs.setup.outputs.hil_options }}
         run: |
           export RESERVATION_NAME="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#${{ matrix.python-version}}-${{ matrix.platform }}"
           export INFLUXDB_TOKEN=${{ secrets.INFLUXDB_TOKEN }}
@@ -201,24 +228,7 @@ jobs:
             --env ROOT_DIR='${{ github.event.inputs.root_dir }}' \
             --env STRICT_MODE='${{ github.event.inputs.strict_mode }}' "
 
-          if [[ -n "$EXTERNAL_RESERVATION_NAME" ]]; then
-                RESERVATION_OPTION="--reservation-name $EXTERNAL_RESERVATION_NAME"
-                if [[ "$EXTERNAL_RESERVATION_NAME" == https://github.com/luxonis/* ]]; then
-                  HOLD_RESERVATION="--hold-reservation"
-                fi
-            else
-                RESERVATION_OPTION="--reservation-name $RESERVATION_NAME"
-          fi
-
-          if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then
-            ADDITIONAL_OPTIONS="--no-update --skip-sanity-check"
-            HOLD_RESERVATION="--hold-reservation"
-          fi
-          if [[ -n "${{ github.event.inputs.additional_options }}" ]]; then
-            ADDITIONAL_OPTIONS="$ADDITIONAL_OPTIONS ${{ github.event.inputs.additional_options }}"
-          fi
-
-          exec hil_runner --models "$MODEL" $RESERVATION_OPTION $HOLD_RESERVATION --wait $ADDITIONAL_OPTIONS --sync-workspace \
+          exec hil_runner --models "$MODEL" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS --sync-workspace \
               --dockerfile ./tests/Dockerfile_peripheral \
               --docker-build-args "--build-arg PYTHON_VERSION=${{ matrix.python-version }}" \
               --docker-run-args "$ENV_VARS"
@@ -258,28 +268,13 @@ jobs:
           fi
 
       - name: Run Test
+        env:
+          HIL_OPTIONS: ${{ needs.setup.outputs.hil_options }}
         run: |
           export RESERVATION_NAME="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#${{ matrix.python-version}}-${{ matrix.platform }}-windows"
           export INFLUXDB_TOKEN=${{ secrets.INFLUXDB_TOKEN }}
 
-          if [[ -n "$EXTERNAL_RESERVATION_NAME" ]]; then
-                RESERVATION_OPTION="--reservation-name $EXTERNAL_RESERVATION_NAME"
-                if [[ "$EXTERNAL_RESERVATION_NAME" == https://github.com/luxonis/* ]]; then
-                  HOLD_RESERVATION="--hold-reservation"
-                fi
-            else
-                RESERVATION_OPTION="--reservation-name $RESERVATION_NAME"
-          fi
-
-          if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then
-            ADDITIONAL_OPTIONS="--no-update --skip-sanity-check"
-            HOLD_RESERVATION="--hold-reservation"
-          fi
-          if [[ -n "${{ github.event.inputs.additional_options }}" ]]; then
-            ADDITIONAL_OPTIONS="$ADDITIONAL_OPTIONS ${{ github.event.inputs.additional_options }}"
-          fi
-
-          exec hil_runner --models "$MODEL" $RESERVATION_OPTION $HOLD_RESERVATION --wait $ADDITIONAL_OPTIONS --sync-workspace  -os windows --basic-sanity \
+          exec hil_runner --models "$MODEL" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS --sync-workspace  -os windows --basic-sanity \
               --commands "cd %TEMP%\oak-examples && tests\run_tests_peripheral.cmd ${{ matrix.python-version }} ${{ matrix.platform }} ${{ github.event.inputs.strict_mode }} ${{ github.event.inputs.root_dir }} ${{ github.event.inputs.log_level }} ${{ needs.setup.outputs.dai_version }} ${{ needs.setup.outputs.dai_nodes_version }}"
 
   test_peripheral_mac:
@@ -317,28 +312,13 @@ jobs:
           fi
 
       - name: Run Test
+        env:
+          HIL_OPTIONS: ${{ needs.setup.outputs.hil_options }}
         run: |
           export RESERVATION_NAME="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#${{ matrix.python-version}}-${{ matrix.platform }}-mac"
           export INFLUXDB_TOKEN=${{ secrets.INFLUXDB_TOKEN }}
 
-          if [[ -n "$EXTERNAL_RESERVATION_NAME" ]]; then
-                RESERVATION_OPTION="--reservation-name $EXTERNAL_RESERVATION_NAME"
-                if [[ "$EXTERNAL_RESERVATION_NAME" == https://github.com/luxonis/* ]]; then
-                  HOLD_RESERVATION="--hold-reservation"
-                fi
-            else
-                RESERVATION_OPTION="--reservation-name $RESERVATION_NAME"
-          fi
-
-          if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then
-            ADDITIONAL_OPTIONS="--no-update --skip-sanity-check"
-            HOLD_RESERVATION="--hold-reservation"
-          fi
-          if [[ -n "${{ github.event.inputs.additional_options }}" ]]; then
-            ADDITIONAL_OPTIONS="$ADDITIONAL_OPTIONS ${{ github.event.inputs.additional_options }}"
-          fi
-
-          exec hil_runner --models "$MODEL" $RESERVATION_OPTION $HOLD_RESERVATION --wait $ADDITIONAL_OPTIONS --sync-workspace  -os mac --basic-sanity \
+          exec hil_runner --models "$MODEL" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS --sync-workspace  -os mac --basic-sanity \
               --commands "cd /tmp/oak-examples && tests/run_tests_peripheral.sh ${{ matrix.python-version }} ${{ matrix.platform }} ${{ github.event.inputs.strict_mode }} ${{ github.event.inputs.root_dir }} ${{ github.event.inputs.log_level }} ${{ needs.setup.outputs.dai_version }} ${{ needs.setup.outputs.dai_nodes_version }}"
 
   test_standalone:
@@ -363,6 +343,8 @@ jobs:
       - name: Run Test
         id: run_tests
         env:
+          HIL_OPTIONS: ${{ needs.setup.outputs.hil_options }}
+          OAKCTL_OPTION: ${{ needs.setup.outputs.oakctl_option }}
           OAKCTL_VERSION: ${{ inputs.oakctl_version }}
         run: |
           export RESERVATION_NAME="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#standalone"
@@ -379,35 +361,17 @@ jobs:
             --env DEVICE_PASSWORD=${{ secrets.DEVICE_PASSWORD }}\
             --env LOCAL_STATIC_REGISTRY=${{ secrets.LOCAL_STATIC_REGISTRY }}"
 
-          OAKCTL_OPTION="--oakctl"
           if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then
-            OAKCTL_OPTION=""
             ENV_VARS="$ENV_VARS \
               -v \$HOME/.local/bin/oakctl:/root/.local/bin/oakctl:ro \
               -v \$HOME/.local/share/oakctl/data:/opt/oakctl/data:ro"
-          fi
-
-          if [[ -n "$EXTERNAL_RESERVATION_NAME" ]]; then
-                RESERVATION_OPTION="--reservation-name $EXTERNAL_RESERVATION_NAME"
-                if [[ "$EXTERNAL_RESERVATION_NAME" == https://github.com/luxonis/* ]]; then
-                  HOLD_RESERVATION="--hold-reservation"
-                fi
-            else
-                RESERVATION_OPTION="--reservation-name $RESERVATION_NAME"
-          fi
-          if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then
-            ADDITIONAL_OPTIONS="--no-update --skip-sanity-check"
-            HOLD_RESERVATION="--hold-reservation"
-          fi
-          if [[ -n "${{ github.event.inputs.additional_options }}" ]]; then
-            ADDITIONAL_OPTIONS="$ADDITIONAL_OPTIONS ${{ github.event.inputs.additional_options }}"
           fi
 
           agent_logs_dir=$(mktemp -d "$RUNNER_TEMP/oak-agent-logs.XXXXXX")
           echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
           export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
 
-          exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" $RESERVATION_OPTION $HOLD_RESERVATION --wait $ADDITIONAL_OPTIONS $OAKCTL_OPTION --sync-workspace \
+          exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS $OAKCTL_OPTION --sync-workspace \
               --dockerfile ./tests/Dockerfile_standalone \
               --docker-build-args "--build-arg PYTHON_VERSION=3.12 --build-arg OAKCTL_VERSION=$OAKCTL_VERSION --build-arg EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS" \
               --docker-run-args "$ENV_VARS"
@@ -442,34 +406,18 @@ jobs:
 
       - name: Run Test
         id: run_tests
+        env:
+          HIL_OPTIONS: ${{ needs.setup.outputs.hil_options }}
+          OAKCTL_OPTION: ${{ needs.setup.outputs.oakctl_option }}
         run: |
           export RESERVATION_NAME="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#standalone-windows"
           export INFLUXDB_TOKEN=${{ secrets.INFLUXDB_TOKEN }}
-
-          if [[ -n "$EXTERNAL_RESERVATION_NAME" ]]; then
-                RESERVATION_OPTION="--reservation-name $EXTERNAL_RESERVATION_NAME"
-                if [[ "$EXTERNAL_RESERVATION_NAME" == https://github.com/luxonis/* ]]; then
-                  HOLD_RESERVATION="--hold-reservation"
-                fi
-            else
-                RESERVATION_OPTION="--reservation-name $RESERVATION_NAME"
-          fi
-          if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then
-            ADDITIONAL_OPTIONS="--no-update --skip-sanity-check"
-            HOLD_RESERVATION="--hold-reservation"
-          fi
-          if [[ -n "${{ github.event.inputs.additional_options }}" ]]; then
-            ADDITIONAL_OPTIONS="$ADDITIONAL_OPTIONS ${{ github.event.inputs.additional_options }}"
-          fi
-
-          OAKCTL_OPTION="--oakctl"
-          if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then OAKCTL_OPTION=""; fi
 
           agent_logs_dir=$(mktemp -d "$RUNNER_TEMP/oak-agent-logs.XXXXXX")
           echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
           export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
 
-          exec python3 tests/hil_runner_with_agent_logs.py --no-shell --models "oak4_pro or oak4_d" $RESERVATION_OPTION $HOLD_RESERVATION --wait $ADDITIONAL_OPTIONS --sync-workspace  -os windows --basic-sanity $OAKCTL_OPTION \
+          exec python3 tests/hil_runner_with_agent_logs.py --no-shell --models "oak4_pro or oak4_d" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS --sync-workspace  -os windows --basic-sanity $OAKCTL_OPTION \
               --commands "set EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS&& cd %TEMP%\oak-examples && tests\run_tests_standalone.cmd 3.12 rvc4 ${{ secrets.DEVICE_PASSWORD }} ${{ secrets.LOCAL_STATIC_REGISTRY }} ${{ github.event.inputs.root_dir }} ${{ github.event.inputs.log_level }} ${{ needs.setup.outputs.dai_version }} ${{ needs.setup.outputs.dai_nodes_version }}"
 
       - name: Upload agent logs
@@ -502,34 +450,18 @@ jobs:
 
       - name: Run Test
         id: run_tests
+        env:
+          HIL_OPTIONS: ${{ needs.setup.outputs.hil_options }}
+          OAKCTL_OPTION: ${{ needs.setup.outputs.oakctl_option }}
         run: |
           export RESERVATION_NAME="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#standalone-mac"
           export INFLUXDB_TOKEN=${{ secrets.INFLUXDB_TOKEN }}
-
-          if [[ -n "$EXTERNAL_RESERVATION_NAME" ]]; then
-                RESERVATION_OPTION="--reservation-name $EXTERNAL_RESERVATION_NAME"
-                if [[ "$EXTERNAL_RESERVATION_NAME" == https://github.com/luxonis/* ]]; then
-                  HOLD_RESERVATION="--hold-reservation"
-                fi
-            else
-                RESERVATION_OPTION="--reservation-name $RESERVATION_NAME"
-          fi
-          if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then
-            ADDITIONAL_OPTIONS="--no-update --skip-sanity-check"
-            HOLD_RESERVATION="--hold-reservation"
-          fi
-          if [[ -n "${{ github.event.inputs.additional_options }}" ]]; then
-            ADDITIONAL_OPTIONS="$ADDITIONAL_OPTIONS ${{ github.event.inputs.additional_options }}"
-          fi
-
-          OAKCTL_OPTION="--oakctl"
-          if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then OAKCTL_OPTION=""; fi
 
           agent_logs_dir=$(mktemp -d "$RUNNER_TEMP/oak-agent-logs.XXXXXX")
           echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
           export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
 
-          exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" $RESERVATION_OPTION $HOLD_RESERVATION --wait $ADDITIONAL_OPTIONS --sync-workspace  -os mac --basic-sanity $OAKCTL_OPTION \
+          exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS --sync-workspace  -os mac --basic-sanity $OAKCTL_OPTION \
               --commands "export EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS; cd /tmp/oak-examples && tests/run_tests_standalone.sh 3.12 rvc4 ${{ secrets.DEVICE_PASSWORD }} ${{ secrets.LOCAL_STATIC_REGISTRY }} ${{ github.event.inputs.root_dir }} ${{ github.event.inputs.log_level }} ${{ needs.setup.outputs.dai_version }} ${{ needs.setup.outputs.dai_nodes_version }}"
 
       - name: Upload agent logs
