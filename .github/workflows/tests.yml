@@ -147,7 +147,7 @@ jobs:
               echo "Select one host OS and test mode for externally managed OAK artifacts"; exit 1;
             }
             if [[ "$OS_VAL" == linux && "$SUBTESTS_KIND" == peripheral ]]; then
-              [[ "$INPUT_PYTHON" =~ ^(3\.8|3\.10|3\.12)$ ]] || {
+              [[ "$INPUT_PYTHON" =~ ^(3\.10|3\.12|3\.14)$ ]] || {
                 echo "Select one Python version for Linux peripheral tests"; exit 1;
               }
             fi
