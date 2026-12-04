@@ -228,6 +228,11 @@ jobs:
             --env ROOT_DIR='${{ github.event.inputs.root_dir }}' \
             --env STRICT_MODE='${{ github.event.inputs.strict_mode }}' "
 
+          # Fail instead of letting hil_runner replace a reservation that no longer exists.
+          if [[ -n "$EXTERNAL_RESERVATION_NAME" ]]; then
+            python3 tests/check_reservation.py $HIL_OPTIONS --models "$MODEL" --reservation-name "$EXTERNAL_RESERVATION_NAME"
+          fi
+
           exec hil_runner --models "$MODEL" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS --sync-workspace \
               --dockerfile ./tests/Dockerfile_peripheral \
               --docker-build-args "--build-arg PYTHON_VERSION=${{ matrix.python-version }}" \
@@ -274,6 +279,11 @@ jobs:
           export RESERVATION_NAME="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#${{ matrix.python-version}}-${{ matrix.platform }}-windows"
           export INFLUXDB_TOKEN=${{ secrets.INFLUXDB_TOKEN }}
 
+          # Fail instead of letting hil_runner replace a reservation that no longer exists.
+          if [[ -n "$EXTERNAL_RESERVATION_NAME" ]]; then
+            python3 tests/check_reservation.py $HIL_OPTIONS --models "$MODEL" --reservation-name "$EXTERNAL_RESERVATION_NAME" -os windows
+          fi
+
           exec hil_runner --models "$MODEL" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS --sync-workspace  -os windows --basic-sanity \
               --commands "cd %TEMP%\oak-examples && tests\run_tests_peripheral.cmd ${{ matrix.python-version }} ${{ matrix.platform }} ${{ github.event.inputs.strict_mode }} ${{ github.event.inputs.root_dir }} ${{ github.event.inputs.log_level }} ${{ needs.setup.outputs.dai_version }} ${{ needs.setup.outputs.dai_nodes_version }}"
 
@@ -317,6 +327,11 @@ jobs:
         run: |
           export RESERVATION_NAME="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#${{ matrix.python-version}}-${{ matrix.platform }}-mac"
           export INFLUXDB_TOKEN=${{ secrets.INFLUXDB_TOKEN }}
+
+          # Fail instead of letting hil_runner replace a reservation that no longer exists.
+          if [[ -n "$EXTERNAL_RESERVATION_NAME" ]]; then
+            python3 tests/check_reservation.py $HIL_OPTIONS --models "$MODEL" --reservation-name "$EXTERNAL_RESERVATION_NAME" -os mac
+          fi
 
           exec hil_runner --models "$MODEL" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS --sync-workspace  -os mac --basic-sanity \
               --commands "cd /tmp/oak-examples && tests/run_tests_peripheral.sh ${{ matrix.python-version }} ${{ matrix.platform }} ${{ github.event.inputs.strict_mode }} ${{ github.event.inputs.root_dir }} ${{ github.event.inputs.log_level }} ${{ needs.setup.outputs.dai_version }} ${{ needs.setup.outputs.dai_nodes_version }}"
@@ -371,6 +386,11 @@ jobs:
           echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
           export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
 
+          # Fail instead of letting hil_runner replace a reservation that no longer exists.
+          if [[ -n "$EXTERNAL_RESERVATION_NAME" ]]; then
+            python3 tests/check_reservation.py $HIL_OPTIONS --models "oak4_pro or oak4_d" --reservation-name "$EXTERNAL_RESERVATION_NAME"
+          fi
+
           exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS $OAKCTL_OPTION --sync-workspace \
               --dockerfile ./tests/Dockerfile_standalone \
               --docker-build-args "--build-arg PYTHON_VERSION=3.12 --build-arg OAKCTL_VERSION=$OAKCTL_VERSION --build-arg EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS" \
@@ -417,6 +437,11 @@ jobs:
           echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
           export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
 
+          # Fail instead of letting hil_runner replace a reservation that no longer exists.
+          if [[ -n "$EXTERNAL_RESERVATION_NAME" ]]; then
+            python3 tests/check_reservation.py $HIL_OPTIONS --models "oak4_pro or oak4_d" --reservation-name "$EXTERNAL_RESERVATION_NAME" -os windows
+          fi
+
           exec python3 tests/hil_runner_with_agent_logs.py --no-shell --models "oak4_pro or oak4_d" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS --sync-workspace  -os windows --basic-sanity $OAKCTL_OPTION \
               --commands "set EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS&& cd %TEMP%\oak-examples && tests\run_tests_standalone.cmd 3.12 rvc4 ${{ secrets.DEVICE_PASSWORD }} ${{ secrets.LOCAL_STATIC_REGISTRY }} ${{ github.event.inputs.root_dir }} ${{ github.event.inputs.log_level }} ${{ needs.setup.outputs.dai_version }} ${{ needs.setup.outputs.dai_nodes_version }}"
 
@@ -460,6 +485,11 @@ jobs:
           agent_logs_dir=$(mktemp -d "$RUNNER_TEMP/oak-agent-logs.XXXXXX")
           echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
           export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
+
+          # Fail instead of letting hil_runner replace a reservation that no longer exists.
+          if [[ -n "$EXTERNAL_RESERVATION_NAME" ]]; then
+            python3 tests/check_reservation.py $HIL_OPTIONS --models "oak4_pro or oak4_d" --reservation-name "$EXTERNAL_RESERVATION_NAME" -os mac
+          fi
 
           exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS --sync-workspace  -os mac --basic-sanity $OAKCTL_OPTION \
               --commands "export EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS; cd /tmp/oak-examples && tests/run_tests_standalone.sh 3.12 rvc4 ${{ secrets.DEVICE_PASSWORD }} ${{ secrets.LOCAL_STATIC_REGISTRY }} ${{ github.event.inputs.root_dir }} ${{ github.event.inputs.log_level }} ${{ needs.setup.outputs.dai_version }} ${{ needs.setup.outputs.dai_nodes_version }}"
