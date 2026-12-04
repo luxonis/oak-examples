@@ -1,0 +1,35 @@
+# Illustrative reference, not a declaration for an existing example.
+# A real example would keep this content in its own compatibility.toml.
+schema_version = "1.0.0"
+summary = "Capture live stereo depth and IMU data, optionally with other cameras."
+
+# Profiles are alternative supported setups. This one uses at least two devices.
+[[profiles]]
+mode = "peripheral"
+platform_mixing = true
+
+[profiles.runtime]
+python_version = ">=3.11"
+host_os = ["linux", "macos", "windows"]
+
+[[profiles.devices]]
+role = "main"
+count = 1
+platforms = ["rvc2", "rvc4"]
+requires = ["stereo", "imu"]
+camera_sockets = ["CAM_B", "CAM_C"]
+
+[[profiles.devices]]
+role = "other"
+count = { min = 1, max = 3 }
+platforms = ["rvc2", "rvc4"]
+requires = ["camera"]
+
+# This alternative runs on one RVC4 device as an OAK App.
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["stereo", "imu"]
+camera_sockets = ["CAM_B", "CAM_C"]
