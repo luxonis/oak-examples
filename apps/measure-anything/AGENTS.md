@@ -77,7 +77,7 @@ The React frontend uses the same Luxonis viewer, service hooks, static build pat
 - Support RVC4 peripheral and standalone mode. Keep Python 3.12, the Quay base image, `/entrypoint.sh`, `static_frontend`, `libgfortran5`, and `libegl1`.
 - Keep the peripheral default at a rate supported by the host link; higher rates can delay synchronized scenes and trigger the controller watchdog. The scene sync threshold is half the configured frame period.
 - Preserve CAM_A coordinates, millimeter units, calibrated transforms, and frame metadata. Keep calibration clouds organized and detector XYZ finite and nonzero. Use `measured.plane.normal` for cuboid axes.
-- Keep detector images raw and unrectified. Align depth to a separate undistorted RGB branch and feed `outputAligned` directly to PointCloud. Do not apply a second axial depth correction.
+- Keep detector images raw and unrectified. Align depth to a separate undistorted RGB branch and feed `outputAligned` directly to PointCloud.
 - Replay must use recorded camera IDs and calibration. Preserve metadata when extracting NV12 stereo luma. Validate within the first recording loop to avoid timestamp drift.
 - Keep the camera fixed after calibration and recalibrate after movement. Allow one calibration attempt at a time and reject stale generations.
 - Candidate IDs are frame-local. Require 10 consecutive observations before showing or saving a tracking ID; distinguish current visibility from a retained track.
