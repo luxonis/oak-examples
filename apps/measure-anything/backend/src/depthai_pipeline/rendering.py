@@ -21,7 +21,6 @@ class SceneFrame:
     projection: CameraProjection
     generation: int
     captured_at: str = ""
-    axial_correction: dict | None = None
 
     @cached_property
     def image(self):
@@ -86,16 +85,12 @@ def read_scene(group, generation):
             "The cloud and images do not share a calibrated reference frame."
         )
     depth = group["depth"]
-    correction = group["axialCorrection"]
-    if any(
-        message.getSequenceNum() != depth.getSequenceNum()
-        or message.getTimestamp() != depth.getTimestamp()
-        or message.getTimestampDevice() != depth.getTimestampDevice()
-        for message in (cloud, correction.frame)
+    if (
+        cloud.getSequenceNum() != depth.getSequenceNum()
+        or cloud.getTimestamp() != depth.getTimestamp()
+        or cloud.getTimestampDevice() != depth.getTimestampDevice()
     ):
-        raise RuntimeError(
-            "Corrected depth, point cloud, and provenance must identify one frame."
-        )
+        raise RuntimeError("Aligned depth and point cloud must identify one frame.")
     if (depth.getWidth(), depth.getHeight()) != DEPTH_SIZE:
         raise RuntimeError(
             f"RGB-aligned depth returned {(depth.getWidth(), depth.getHeight())}, expected {DEPTH_SIZE}."
@@ -121,7 +116,6 @@ def read_scene(group, generation):
         projection=CameraProjection.from_frame(color),
         generation=generation,
         captured_at=datetime.now(timezone.utc).isoformat(),
-        axial_correction=correction.provenance.to_dict(),
     )
 
 
