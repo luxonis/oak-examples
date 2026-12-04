@@ -49,7 +49,7 @@ Automatically segment point-cloud objects and measure length, width, and height 
 
 ## Architecture
 
-One device-backed pipeline creates every node before startup. Detector images retain the unrectified grids and native metadata. A separate RGB output is undistorted and stretched to 768 × 480 for ImageAlign's target geometry. The unified `Depth` node is built with only the FPS argument and supplies native depth to ImageAlign. Keep algorithm, model, and source resolution at SDK defaults; log the resolved algorithm/configuration in the capture profile. ImageAlign's `outputAligned` supplies aligned RAW16 depth directly to PointCloud and Host Sync. Host Sync groups aligned depth, native organized cloud, and raw images.
+One device-backed pipeline creates every node before startup. Detector images retain the unrectified grids and native metadata. A separate RGB output is undistorted and stretched to 768 × 480 for ImageAlign's target geometry. The unified `Depth` node is built with only the FPS argument and supplies native depth to ImageAlign. Keep algorithm, model, and source resolution at SDK defaults; log the resolved algorithm/configuration in the capture profile. ImageAlign's `outputAligned` supplies RGB-aligned RAW16 depth directly to PointCloud and Host Sync. Host Sync groups aligned depth, native organized cloud, and raw images.
 
 `read_scene` validates the depth and cloud frame identity. It zeros rows for invalid RAW16 depth or nonfinite XYZ, preserving organized layout. The controller's `calibration_cloud` output supplies that sanitized organized cloud to SupportPlaneCalibrator. The detector receives its finite nonzero rows.
 
