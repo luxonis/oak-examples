@@ -50,6 +50,10 @@ KNOWN_FAILING = {
             ],
         },
     },
+    "apps/visloc-rs-vio": {
+        "reason": "RVC4 only; peripheral runs need the native estimator built with native/build.sh first",
+        "rules": {"or": [{"platform": ["rvc2"]}, {"mode": ["peripheral"]}]},
+    },
     "apps/onnxruntime-track-anything": {
         "reason": "Not supported for peripheral; RVC4 only app",
         "rules": {"or": [{"platform": ["rvc2"]}, {"mode": ["peripheral"]}]},
@@ -207,4 +211,6 @@ STARTUP_TIMEOUT_SECONDS = {
     # A cold build downloads the GGUF models and the frontend toolchain.
     "apps/llamacpp-vlm": 900,
     "apps/visual-decision-model": 900,
+    # A cold build compiles the visloc-rs estimator on the device.
+    "apps/visloc-rs-vio": 1800,
 }

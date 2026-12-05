@@ -1,0 +1,27 @@
+identifier = "com.example.apps.visloc-rs-vio"
+entrypoint = ["/entrypoint.sh", "python3", "-u", "/app/main.py"]
+app_version = "0.1.0"
+assign_frontend_port = true
+
+prepare_container = [
+    { type = "COPY", source = "./requirements.txt", target = "./requirements.txt" },
+    { type = "RUN", command = "python3.12 -m pip install -r /app/requirements.txt --break-system-packages" },
+]
+
+# Rust toolchain for compiling the pinned visloc-rs estimator during the app build.
+# native/build.sh skips compiling when a prebuilt aarch64 native/bin/visloc_vio is present.
+prepare_build_container = [
+    { type = "RUN", command = "apt-get update && apt-get install -y --no-install-recommends curl ca-certificates build-essential && rm -rf /var/lib/apt/lists/*" },
+    { type = "RUN", command = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup.sh && sh /tmp/rustup.sh -y --profile minimal --default-toolchain 1.94.0" },
+]
+
+build_steps = ["CARGO_BUILD_JOBS=4 PATH=/root/.cargo/bin:$PATH bash /app/native/build.sh"]
+
+[base_image]
+api_url = "https://quay.io"
+service = "quay.io"
+oauth_url = "https://quay.io/v2/auth"
+auth_type = "repository"
+auth_name = "luxonis/oakapp-base"
+image_name = "luxonis/oakapp-base"
+image_tag = "1.5.2"
