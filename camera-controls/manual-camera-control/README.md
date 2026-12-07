@@ -37,6 +37,8 @@ Here is a list of all available parameters:
 
 Turning autoexposure off uses the latest camera exposure time and ISO as manual settings when available.
 
+The last saved capture's full path appears at the bottom of `Camera Configuration`.
+
 The following controls can be selected and modified with `+` and `-` keys:
 
 | Key | Description                |
