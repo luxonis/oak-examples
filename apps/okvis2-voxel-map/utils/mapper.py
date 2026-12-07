@@ -112,6 +112,15 @@ class Mapper:
         self._stop.set()
         self.wake.set()
 
+    def clear(self):
+        """Forget the map, the poses, the trajectory and the clouds waiting for a pose (a new SLAM world frame)."""
+        with self.working:
+            with self.lock:
+                self.poses.clear()
+                self.track = []
+                self.clouds.clear()
+            self.map.reset()
+
     def on_pose(self, t_ns, p, R, quality=0):
         with self.lock:
             if self.poses and t_ns <= self.poses[-1][0]:

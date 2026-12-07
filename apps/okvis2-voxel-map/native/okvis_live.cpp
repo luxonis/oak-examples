@@ -11,7 +11,8 @@
 // stdout records:
 //   'S' uint64 frames_received, uint64 frames_accepted                    (about 2 per second)
 //   'P' uint64 id, int64 t_ns, 3 x double p_WS, 9 x double R_WS (row major),
-//       uint8 tracking quality (0 good, 1 marginal, 2 lost)
+//       uint8 tracking quality (0 good, 1 marginal, 2 lost),
+//       uint8 flags (1: keyframe, 2: recognised place / loop closure)
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -62,12 +63,15 @@ int main(int argc, char** argv) {
         const Eigen::Vector3d p = state.T_WS.r();
         const Eigen::Matrix<double, 3, 3, Eigen::RowMajor> R = state.T_WS.C();
         const uint8_t quality = uint8_t(trackingState.trackingQuality);
+        const uint8_t flags =
+            uint8_t((trackingState.isKeyframe ? 1 : 0) | (trackingState.recognisedPlace ? 2 : 0));
         fputc('P', stdout);
         fwrite(&id, 8, 1, stdout);
         fwrite(&t, 8, 1, stdout);
         fwrite(p.data(), 8, 3, stdout);
         fwrite(R.data(), 8, 9, stdout);
         fwrite(&quality, 1, 1, stdout);
+        fwrite(&flags, 1, 1, stdout);
         fflush(stdout);
       });
 

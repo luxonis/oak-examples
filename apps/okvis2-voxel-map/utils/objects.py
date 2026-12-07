@@ -83,6 +83,12 @@ class ObjectMap:
         else:
             best.add(p_W, t_ns)
 
+    def clear(self):
+        """Forget the placed objects and the detections waiting for a pose (a new SLAM world frame)."""
+        with self.lock:
+            self.objects = []
+            self.pending.clear()
+
     def confirmed(self):
         """[(label, position [m], sightings)] of the objects seen at least MIN_SIGHTINGS times."""
         with self.lock:

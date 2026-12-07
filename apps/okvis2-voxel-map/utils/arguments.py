@@ -1,4 +1,7 @@
 import argparse
+import os
+import shlex
+import sys
 
 
 def initialize_argparser():
@@ -84,10 +87,34 @@ def initialize_argparser():
         type=float,
     )
     parser.add_argument(
+        "--slam-detection-threshold",
+        help=(
+            "OKVIS2-X keypoint detection threshold (uniformity radius in pixels). Default: 50 scaled to the SLAM "
+            "image width (50 at 720 px, 44.4 at 640 px, as in the drone code), at least 18."
+        ),
+        default=None,
+        type=float,
+    )
+    parser.add_argument(
+        "--reset-after-lost",
+        help=(
+            "Restart the SLAM once tracking has been lost for this many seconds, or at once when its estimate "
+            "diverges (implausible speed or position). The voxel map and the placed objects start over with it. "
+            "0 disables the reset."
+        ),
+        default=3.0,
+        type=float,
+    )
+    parser.add_argument(
         "--save-ply",
-        help="Write the occupied voxel centres to this PLY file when the app stops.",
+        help=(
+            "Write the occupied voxel centres to this PLY file when the app stops, and the map of each SLAM run "
+            "before a reset to NAME.1.ply, NAME.2.ply, ..."
+        ),
         default=None,
         type=str,
     )
-    args = parser.parse_args()
+    # Under oakctl the app gets no command line; APP_ARGS (oakctl app run --env APP_ARGS="...") stands in for it.
+    argv = sys.argv[1:] or shlex.split(os.environ.get("APP_ARGS", ""))
+    args = parser.parse_args(argv)
     return parser, args

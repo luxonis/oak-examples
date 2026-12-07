@@ -48,6 +48,7 @@ class MapNode(dai.node.ThreadedHostNode):
         depth: dai.Node.Output,
         detections: dai.Node.Output,
         slam: OkvisRunner,
+        resetter,
         mapper: Mapper,
         objects: ObjectMap,
         labels: dict,
@@ -64,6 +65,7 @@ class MapNode(dai.node.ThreadedHostNode):
         depth.link(self.depth)
         detections.link(self.detections)
         self.slam = slam
+        self.resetter = resetter
         self.mapper = mapper
         self.objects = objects
         self.labels = labels  # label id -> name of the classes that are placed
@@ -182,8 +184,10 @@ class MapNode(dai.node.ThreadedHostNode):
     def status_lines(self):
         st = self.mapper.state()
         quality = QUALITY.get(self.slam.quality, "starting")
-        return [
+        lines = [
             f"SLAM: {quality} ({self.slam.poses} poses)",
             f"Voxels: {st['occupied']} occupied ({st['size'] * 100:.0f} cm)",
             f"Objects placed: {self.objects.state()['objects']}",
         ]
+        reset = self.resetter.status()
+        return lines + [reset] if reset else lines

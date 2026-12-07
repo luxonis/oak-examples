@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import logging
+import re
 import signal
 import time
 from pathlib import Path
@@ -12,7 +13,8 @@ from utils.map_node import MapNode
 from utils.mapper import Mapper
 from utils.objects import ObjectMap
 from utils.okvis_cfg import imu_pose, make_config
-from utils.slam import OkvisRunner
+from utils.reset import SlamResetter
+from utils.slam import OkvisRunner, rss_mib
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
@@ -36,6 +38,10 @@ STEREO_DISPARITY_ERROR_PX = (
 )
 
 shutdown_requested = False
+
+
+def _mib(value):
+    return None if value is None else round(value)
 
 
 def _handle_shutdown_signal(_signum, _frame):
@@ -64,9 +70,24 @@ calibration = device.readCalibration()
 T_SC0, imu_source = imu_pose(calibration, LEFT, args.imu)
 template = (NATIVE_BIN / "okvis2_template.yaml").read_text()
 OKVIS_CONFIG.write_text(
-    make_config(template, calibration, [LEFT, RIGHT], slam_w, slam_h, T_SC0)
+    make_config(
+        template,
+        calibration,
+        [LEFT, RIGHT],
+        slam_w,
+        slam_h,
+        T_SC0,
+        overrides=(
+            {"detection_threshold": args.slam_detection_threshold}
+            if args.slam_detection_threshold
+            else None
+        ),
+    )
 )
-logger.info(f"SLAM: OKVIS2-X on CAM_B + CAM_C at {slam_w}x{slam_h}, IMU {imu_source}")
+logger.info(
+    f"SLAM: OKVIS2-X on CAM_B + CAM_C at {slam_w}x{slam_h}, IMU {imu_source}, detection threshold "
+    + re.search(r"detection_threshold: (\S+)", OKVIS_CONFIG.read_text()).group(1)
+)
 
 # The OKVIS sensor frame S is the IMU when it is used, else the left camera (CAM_B).
 T_S_B = np.eye(4) if T_SC0 is None else np.asarray(T_SC0, float)
@@ -89,9 +110,11 @@ mapper = Mapper(
     depth_noise=STEREO_DISPARITY_ERROR_PX / (focal_px * baseline_m),
 )
 objects = ObjectMap(T_S_B @ T_B_A, max_range=2 * args.max_range)
-slam = OkvisRunner(
-    NATIVE_BIN / "okvis_live", OKVIS_CONFIG, mapper.on_pose, T_SC0 is not None
+slam = OkvisRunner(NATIVE_BIN / "okvis_live", OKVIS_CONFIG, None, T_SC0 is not None)
+resetter = SlamResetter(
+    slam, mapper, objects, args.reset_after_lost, save_ply=args.save_ply
 )
+slam.on_pose = resetter.on_pose
 
 with dai.Pipeline(device) as pipeline:
     logger.info("Creating pipeline...")
@@ -160,6 +183,7 @@ with dai.Pipeline(device) as pipeline:
         depth=stereo.depth,
         detections=detector.out,
         slam=slam,
+        resetter=resetter,
         mapper=mapper,
         objects=objects,
         labels=labels,
@@ -176,7 +200,7 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Status", map_node.status_out, "camera")
     visualizer.addTopic("Voxel map", map_node.map_out, "map")
 
-    slam.start()
+    resetter.start()
     mapper.start()
     logger.info("Pipeline created.")
     pipeline.start()
@@ -188,8 +212,7 @@ with dai.Pipeline(device) as pipeline:
         while pipeline.isRunning():
             if shutdown_requested:
                 break
-            if not slam.alive():
-                raise RuntimeError(f"The SLAM process stopped: {slam.error}")
+            resetter.check()
             key = visualizer.waitKey(1)
             if key == ord("q"):
                 logger.info("Got q key from the remote connection!")
@@ -197,6 +220,8 @@ with dai.Pipeline(device) as pipeline:
             if key == ord("c"):
                 mapper.map.reset()
                 logger.info("Voxel map cleared.")
+            if key == ord("r"):
+                resetter.reset("requested with the r key")
             now = time.monotonic()
             if now - last_log >= 10:
                 last_log = now
@@ -204,6 +229,8 @@ with dai.Pipeline(device) as pipeline:
                 logger.info(
                     f"Rates [1/s]: stereo pairs {rates['frame_sets']} depth {rates['depth']} "
                     f"detector {rates['detection_msgs']} | SLAM frames {slam.received} accepted {slam.accepted} poses {slam.poses} "
+                    f"keyframes {slam.keyframes} resets {resetter.resets} reinit_s {resetter.reinit_s[-5:]} "
+                    f"rss_mib okvis {_mib(rss_mib(slam.pid()))} python {_mib(rss_mib())} "
                     f"quality {slam.quality} position {np.round(mapper.position(), 3).tolist()} | clouds in map {st['n']['clouds']} "
                     f"({st['cloud_fps']}/s, no pose {st['n']['no_pose']}, lost {st['n']['lost']}) "
                     f"| voxels {st['voxels']} occupied {st['occupied']} "
