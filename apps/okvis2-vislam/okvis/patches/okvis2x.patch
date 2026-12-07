@@ -1,0 +1,32 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 052c640..9e248a1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -290,6 +290,11 @@ if(BUILD_APPS)
+   )
+   install(TARGETS okvis_app_synchronous EXPORT okvisTargets RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+ 
++  # Live runner fed over stdin by the example (../okvis_live.cpp)
++  add_executable(okvis_live ${CMAKE_CURRENT_SOURCE_DIR}/../okvis_live.cpp)
++  target_link_libraries(okvis_live ${OpenCV_LIBS} Boost::filesystem okvis::MultisensorProcessing)
++  target_compile_features(okvis_live PUBLIC cxx_std_${OKVIS_CXX_STANDARD})
++
+   add_executable(okvis2x_app_synchronous
+           okvis_apps/src/okvis2x_app_synchronous.cpp
+           )
+diff --git a/okvis_multisensor_processing/CMakeLists.txt b/okvis_multisensor_processing/CMakeLists.txt
+index 2540dec..7486a44 100644
+--- a/okvis_multisensor_processing/CMakeLists.txt
++++ b/okvis_multisensor_processing/CMakeLists.txt
+@@ -4,7 +4,9 @@ find_package(Boost REQUIRED COMPONENTS filesystem)
+ find_package(Eigen3 REQUIRED)
+ find_package(Glog REQUIRED)
+ find_package(OpenCV REQUIRED core imgcodecs imgproc highgui calib3d)
+-find_package(PCL REQUIRED)
++if(NOT PCL_LIBRARIES)
++  find_package(PCL REQUIRED COMPONENTS common io)
++endif()
+ 
+ # Generate the configured header file
+ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/okvisConfig.hpp.in "${CMAKE_CURRENT_BINARY_DIR}/include/okvis/okvisConfig.hpp" @ONLY)
+

@@ -41,6 +41,15 @@ KNOWN_FAILING = {
             ],
         },
     },
+    "apps/okvis2-vislam": {
+        "reason": "RVC4 standalone only; needs okvis/bundle built by okvis/build.sh",
+        "rules": {
+            "or": [
+                {"mode": ["peripheral"]},
+                {"platform": ["rvc2"]},
+            ],
+        },
+    },
     "apps/visual-decision-model": {
         "reason": "RVC4 standalone only; peripheral mode and RVC2 are unsupported",
         "rules": {

@@ -1,0 +1,17 @@
+identifier = "com.example.apps.okvis2-vislam"
+entrypoint = ["/entrypoint.sh", "bash", "-c", "python3 -u /app/main.py $OKVIS_ARGS"]
+app_version = "1.0.0"
+
+prepare_container = [
+    { type = "COPY", source = "./requirements.txt", target = "./requirements.txt" },
+    { type = "RUN", command = "python3.12 -m pip install -r /app/requirements.txt --break-system-packages" },
+]
+
+[base_image]
+api_url = "https://quay.io"
+service = "quay.io"
+oauth_url = "https://quay.io/v2/auth"
+auth_type = "repository"
+auth_name = "luxonis/oakapp-base"
+image_name = "luxonis/oakapp-base"
+image_tag = "1.5.2"
