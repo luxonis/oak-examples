@@ -14,7 +14,7 @@ fi
 if [ ! -f OKVIS2-X/.okvis_live_patched ]; then
   git -C OKVIS2-X checkout -q "$COMMIT"
   git -C OKVIS2-X -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init --recursive
-  git -C OKVIS2-X apply ../patches/okvis2x.patch                   # PCL without its CMake config, okvis_live target
+  git -C OKVIS2-X apply ../patches/okvis2x.patch                   # PCL without its CMake config, okvis_live target, keyframe image release
   git -C OKVIS2-X/external/brisk apply ../../../patches/brisk.patch  # NEON detection when cross-compiling
   touch OKVIS2-X/.okvis_live_patched
 fi

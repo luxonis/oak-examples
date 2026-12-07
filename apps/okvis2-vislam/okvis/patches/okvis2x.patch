@@ -29,4 +29,31 @@ index 2540dec..7486a44 100644
  
  # Generate the configured header file
  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/okvisConfig.hpp.in "${CMAKE_CURRENT_BINARY_DIR}/include/okvis/okvisConfig.hpp" @ONLY)
-
+diff --git a/okvis_multisensor_processing/src/ThreadedSlam.cpp b/okvis_multisensor_processing/src/ThreadedSlam.cpp
+--- a/okvis_multisensor_processing/src/ThreadedSlam.cpp
++++ b/okvis_multisensor_processing/src/ThreadedSlam.cpp
+@@ -838,6 +838,24 @@ bool ThreadedSlam::processFrame() {
+   estimator_.setKeyframe(StateId(multiFrame->id()), asKeyframe);
+   matchTimer.stop();
+ 
++  // okvis2-vislam: the estimator keeps every keyframe's MultiFrame for the pose graph, and with it
++  // both raw images. Only their size is read after detection (overlap / tracking-quality grids),
++  // so swap the pixels for a header of the same size on one shared buffer. Saves w*h bytes per
++  // camera per kept frame. Not with the CNN or match/overhead displays, which read the pixels.
++#ifndef OKVIS_USE_NN
++  if(!parameters_.output.display_matches && !parameters_.output.display_overhead) {
++    static std::vector<uchar> sharedPixels;
++    for(size_t im = 0; im < multiFrame->numFrames(); ++im) {
++      const cv::Mat & image = multiFrame->image(im);
++      const size_t bytes = image.total() * image.elemSize();
++      if(image.empty()) continue;
++      if(sharedPixels.empty()) sharedPixels.resize(bytes);
++      if(bytes > sharedPixels.size()) continue;
++      multiFrame->setImage(im, cv::Mat(image.rows, image.cols, image.type(), sharedPixels.data()));
++    }
++  }
++#endif
++
+   // Add GPS Measurements
+   estimator_.addGpsMeasurementsOnAllGraphs(gpsMeasurementDeque_, imuMeasurementDeque_);
+ 
