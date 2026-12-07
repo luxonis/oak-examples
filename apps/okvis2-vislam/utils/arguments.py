@@ -50,6 +50,14 @@ def initialize_argparser():
         action="store_true",
     )
     parser.add_argument(
+        "--reset-after-lost",
+        help="Restart OKVIS2-X with a new map once tracking has been lost or the estimate has diverged for this "
+        "many seconds. 0 disables.",
+        default=3.0,
+        type=float,
+        metavar="SECONDS",
+    )
+    parser.add_argument(
         "--okvis",
         help="Override a single-line OKVIS2-X setting of okvis/okvis2_template.yaml, e.g. --okvis max_num_keypoints=400. "
         "Repeat for more.",

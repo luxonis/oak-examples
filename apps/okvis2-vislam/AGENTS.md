@@ -51,6 +51,7 @@ This is the reference for running a third-party C++ SLAM system on the OAK 4 CPU
 - `okvis_live` runs OKVIS2-X `ThreadedSlam` (non-blocking, frames are dropped rather than queued). It writes poses, updated past states and landmarks on stdout.
 - A reader thread in `OkvisProcess` parses the output. The host node keeps the trajectory and up to 100 000 landmarks.
 - The host node publishes the `CAM_B` frame and status annotations per frame, and the point clouds twice per second.
+- When tracking is LOST or the estimate diverges (over 20 m/s, or over 10 km from the origin) for `--reset-after-lost` seconds, the host node kills `okvis_live`, clears the map and starts a new one.
 
 ## Data Flow
 
@@ -76,6 +77,7 @@ This is the reference for running a third-party C++ SLAM system on the OAK 4 CPU
 - RVC4 standalone only.
 - `okvis/bundle/` is not committed; run `okvis/build.sh` before `oakctl app run .`.
 - The camera-to-IMU transform comes from the device calibration; without it the app runs vision-only.
+- `okvis_live` memory grows for as long as it runs. OKVIS2-X keeps every keyframe, and with the patch in `okvis/patches/okvis2x.patch`, which drops their image pixels, each costs about 0.1 MiB. While lost it makes about one per frame; the reset-when-lost restart bounds that. While tracking, per-frame bookkeeping still adds about 2.7 KiB per frame (about 145 MiB per hour at 15 fps), which nothing caps.
 - Loop closure is off by default: with it on, a static OAK 4 Pro diverged to kilometres within minutes in two of three runs.
 - OKVIS needs motion to initialise and texture to track; a static, textureless view stays at *marginal* or *initialising*.
 
@@ -90,4 +92,4 @@ This is the reference for running a third-party C++ SLAM system on the OAK 4 CPU
 - `Hardware check:` run on an OAK 4 Pro/D/S, wait for *tracking good/marginal*, move the device around a textured room and back to the start, and check the trajectory returns near its origin.
 - `Run:` `./okvis/build.sh`, then `oakctl app run .`
 - `Success looks like:` the log shows `Pipeline started.` and status lines with the SLAM rate close to the camera rate; the Visualizer shows four topics and a growing map.
-- `Common failure meaning:` `okvis_live is missing` means the build step was skipped; `okvis_live exited` means a config or library mismatch (see the glog lines above it); a fast-growing position while static means wrong IMU extrinsics or too few features.
+- `Common failure meaning:` `okvis_live is missing` means the build step was skipped; `okvis_live exited` means a config or library mismatch (see the glog lines above it); repeated `reset N, restarting okvis_live` warnings mean OKVIS keeps losing tracking (texture, motion, IMU extrinsics); a fast-growing position while static means wrong IMU extrinsics or too few features.

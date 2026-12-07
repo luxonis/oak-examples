@@ -18,6 +18,10 @@ QUALITY = ("good", "marginal", "LOST")
 WORLD_TO_VIEW = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]]) * 1000.0
 MAX_LANDMARKS = 100_000
 CLOUD_PERIOD_S = 0.5
+# An estimate counts as diverged (treated like LOST) when it moves faster than this between two poses or ends
+# up this far from where tracking started. OKVIS that lost tracking can drift to 10^6 m within minutes.
+DIVERGED_SPEED_M_S = 20.0
+DIVERGED_DISTANCE_M = 10_000.0
 
 
 def gray(frame: dai.ImgFrame) -> np.ndarray:
@@ -45,7 +49,8 @@ def cloud(
 
 class OkvisSlam(dai.node.ThreadedHostNode):
     """Inputs: frames (MessageGroup with the configured camera names), imu (IMUData).
-    Outputs: image (first camera), annotations (status text), trajectory and landmarks (PointCloudData)."""
+    Outputs: image (first camera), annotations (status text), trajectory and landmarks (PointCloudData).
+    """
 
     def __init__(self):
         super().__init__()
@@ -62,6 +67,17 @@ class OkvisSlam(dai.node.ThreadedHostNode):
         self._counters = (0, 0)  # frames received / accepted by okvis_live
         self._ready = threading.Event()
         self.okvis = None
+        self._generation = (
+            0  # okvis_live process number; records of an older one are ignored
+        )
+        self._last_pose = None  # (t_ns, position) of the newest estimate
+        self._lost_since = (
+            None  # monotonic time since when tracking is LOST or diverged
+        )
+        self._resets = 0
+        self._reset_at = (
+            None  # monotonic time of the last reset, until the first estimate after it
+        )
 
     def build(
         self,
@@ -71,6 +87,7 @@ class OkvisSlam(dai.node.ThreadedHostNode):
         bundle_dir: Path,
         config_path: Path,
         imu_enabled: bool,
+        reset_after_lost: float = 3.0,
     ):
         frames.link(self.frames)
         if imu is not None:
@@ -79,14 +96,51 @@ class OkvisSlam(dai.node.ThreadedHostNode):
         self.bundle_dir = bundle_dir
         self.config_path = config_path
         self.imu_enabled = imu_enabled
+        self.reset_after_lost = reset_after_lost
         return self
 
-    def _on_record(self, kind, data):
+    def _start_okvis(self):
+        self._generation += 1
+        generation = self._generation
+        self.okvis = OkvisProcess(
+            self.bundle_dir,
+            self.config_path,
+            lambda kind, data: self._on_record(kind, data, generation),
+        )
+        logger.info("okvis_live started (pid %d)", self.okvis.pid)
+
+    def _diverged(self, data):
+        if self._last_pose is None:
+            return False
+        t0, p0 = self._last_pose
+        dt = (data["t_ns"] - t0) * 1e-9
+        speed = np.linalg.norm(data["p"] - p0) / dt if dt > 0 else 0.0
+        return (
+            speed > DIVERGED_SPEED_M_S
+            or np.linalg.norm(data["p"]) > DIVERGED_DISTANCE_M
+        )
+
+    def _on_record(self, kind, data, generation):
         with self._lock:
+            if generation != self._generation:
+                return
             if kind == "S":
                 self._counters = data
                 self._ready.set()
             elif kind == "P":
+                lost = data["quality"] >= 2 or self._diverged(data)
+                self._last_pose = (data["t_ns"], data["p"])
+                if lost and self._lost_since is None:
+                    self._lost_since = time.monotonic()
+                elif not lost:
+                    self._lost_since = None
+                if self._reset_at is not None:
+                    logger.info(
+                        "okvis_live re-initialised %.1f s after reset %d",
+                        time.monotonic() - self._reset_at,
+                        self._resets,
+                    )
+                    self._reset_at = None
                 self._poses[data["id"]] = data["p"]
                 self._quality = data["quality"]
             elif kind == "U":
@@ -109,7 +163,9 @@ class OkvisSlam(dai.node.ThreadedHostNode):
                 len(self._landmarks),
             )
             position = self._poses[max(self._poses)] if self._poses else None
-        if not self._ready.is_set():
+        if self._reset_at is not None:
+            state = f"OKVIS2-X: reset {self._resets} after tracking was lost, reinitialising"
+        elif not self._ready.is_set():
             state = "OKVIS2-X: loading"
         elif quality is None:
             state = "OKVIS2-X: initialising (waiting for the first estimate)"
@@ -118,7 +174,8 @@ class OkvisSlam(dai.node.ThreadedHostNode):
         lines = [
             state,
             f"camera {rates[0]:.1f} sets/s, SLAM {rates[1]:.1f} frames/s, IMU {'on' if self.imu_enabled else 'off'}",
-            f"{n_poses} states, {n_landmarks} landmarks",
+            f"{n_poses} states, {n_landmarks} landmarks"
+            + (f", {self._resets} resets" if self._resets else ""),
         ]
         if position is not None:
             lines.append("position [m]: x %.2f  y %.2f  z %.2f" % tuple(position))
@@ -176,9 +233,42 @@ class OkvisSlam(dai.node.ThreadedHostNode):
             landmarks, l_colors, reference
         )
 
+    def _okvis_rss_mib(self):
+        try:
+            with open(f"/proc/{self.okvis.pid}/status") as f:
+                for line in f:
+                    if line.startswith("VmRSS:"):
+                        return int(line.split()[1]) / 1024
+        except OSError:
+            pass
+        return float("nan")
+
+    def _reset_okvis(self, lost_for):
+        """Restart okvis_live with fresh state. OKVIS2-X keeps every keyframe for good, and once tracking is
+        lost it makes one almost every frame, so this also returns all of its memory."""
+        rss = self._okvis_rss_mib()
+        self.okvis.close()
+        with self._lock:
+            self._resets += 1
+            logger.warning(
+                "Tracking lost or diverged for %.1f s: reset %d, restarting okvis_live (its RSS was %.0f MiB)",
+                lost_for,
+                self._resets,
+                rss,
+            )
+            # The new OKVIS world starts again at the origin, unrelated to the old one: start a new map.
+            self._poses.clear()
+            self._landmarks.clear()
+            self._quality = None
+            self._counters = (0, 0)
+            self._last_pose = None
+            self._lost_since = None
+            self._reset_at = time.monotonic()
+            self._ready.clear()
+        self._start_okvis()
+
     def run(self):
-        self.okvis = OkvisProcess(self.bundle_dir, self.config_path, self._on_record)
-        logger.info("okvis_live started (pid %d)", self.okvis.pid)
+        self._start_okvis()
         sent = 0
         last_stats_t, last_stats = time.monotonic(), (0, 0, 0)
         last_cloud = 0.0
@@ -239,6 +329,14 @@ class OkvisSlam(dai.node.ThreadedHostNode):
                         trajectory, landmarks = self._clouds(first)
                         self.trajectory.send(trajectory)
                         self.landmarks.send(landmarks)
+                lost_since = self._lost_since
+                if (
+                    self.reset_after_lost > 0
+                    and lost_since is not None
+                    and time.monotonic() - lost_since >= self.reset_after_lost
+                ):
+                    self._reset_okvis(time.monotonic() - lost_since)
+                    sent, last_stats = 0, (0, 0, 0)
                 if not busy:
                     time.sleep(0.002)
             if not self.okvis.running():

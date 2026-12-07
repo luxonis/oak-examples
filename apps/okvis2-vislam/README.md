@@ -31,6 +31,10 @@ Here is a list of all available parameters:
 --no-imu              Run vision-only, without the IMU. (default: False)
 --loop-closure        Enable OKVIS2-X loop closure (experimental: diverged on a
                       static OAK 4 Pro in testing). (default: False)
+--reset-after-lost SECONDS
+                      Restart OKVIS2-X with a new map once tracking has been
+                      lost or the estimate has diverged for this many seconds.
+                      0 disables. (default: 3.0)
 --okvis KEY=VALUE     Override a single-line OKVIS2-X setting of okvis/okvis2_template.yaml, e.g. --okvis
                       max_num_keypoints=400. Repeat for more. (default: [])
 ```
@@ -76,6 +80,8 @@ Once the app is built and running, open the DepthAI Visualizer at `http://<DEVIC
 ### Tips
 
 - The app runs visual-inertial odometry by default. `--loop-closure` enables OKVIS2-X place recognition and loop closure, but in testing on a static OAK 4 Pro the estimate diverged after one to three minutes in two of three runs, so it is off by default.
+
+- When tracking is lost, or the estimate runs away (faster than 20 m/s or farther than 10 km from the start), for `--reset-after-lost` seconds (3 by default), the app restarts `okvis_live`. The status shows *reset N after tracking was lost, reinitialising*, the map starts over at the origin, and OKVIS re-initialises in about a second. Without a reset, OKVIS2-X makes a keyframe almost every frame while lost and keeps every keyframe, so its memory grows by about 100 MiB per minute until the device runs out.
 
 - OKVIS2-X needs a few seconds of camera motion to initialise. The status shows *initialising* until the first estimate.
 

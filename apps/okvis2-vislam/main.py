@@ -93,7 +93,13 @@ with dai.Pipeline(device) as pipeline:
         imu_out = imu.out
 
     slam = pipeline.create(OkvisSlam).build(
-        sync.out, imu_out, names, BUNDLE_DIR, CONFIG_PATH, imu_enabled
+        sync.out,
+        imu_out,
+        names,
+        BUNDLE_DIR,
+        CONFIG_PATH,
+        imu_enabled,
+        reset_after_lost=args.reset_after_lost,
     )
 
     visualizer.addTopic("Camera (CAM_B)", slam.image, "slam")
