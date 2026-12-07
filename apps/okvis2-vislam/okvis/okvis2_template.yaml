@@ -56,7 +56,7 @@ estimator_parameters:
   num_keyframes: 5 # number of keyframes in optimisation window
   num_loop_closure_frames: 5 # number of loop closure frames in optimisation window
   num_imu_frames: 3 # number of frames linked by most recent nonlinear IMU error terms
-  do_loop_closures: true # whether to do VI-SLAM or VIO
+  do_loop_closures: false # whether to do VI-SLAM or VIO (main.py sets it from --loop-closure)
   do_final_ba: false # Whether to run a full final BA
   enforce_realtime: true # whether to limit the time budget for optimisation
   realtime_min_iterations: 3 # minimum number of iterations always performed

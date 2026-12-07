@@ -45,8 +45,8 @@ def initialize_argparser():
         "--no-imu", help="Run vision-only, without the IMU.", action="store_true"
     )
     parser.add_argument(
-        "--no-loop-closure",
-        help="Run visual-inertial odometry only.",
+        "--loop-closure",
+        help="Enable OKVIS2-X loop closure (experimental: diverged on a static OAK 4 Pro in testing).",
         action="store_true",
     )
     parser.add_argument(

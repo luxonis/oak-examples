@@ -66,7 +66,7 @@ This is the reference for running a third-party C++ SLAM system on the OAK 4 CPU
 
 ## Common Adaptations
 
-- `To run odometry only:` pass `--no-loop-closure`
+- `To try loop closure:` pass `--loop-closure` (experimental, see Constraints)
 - `To use other cameras:` change `SOCKETS` in [main.py](main.py); the config builder handles any number of calibrated cameras
 - `To send poses elsewhere:` handle the `'P'` records in `OkvisSlam._on_record`
 - `To change the OKVIS version:` update the commit in [okvis/build.sh](okvis/build.sh) and refresh [okvis/patches/okvis2x.patch](okvis/patches/okvis2x.patch)
@@ -76,6 +76,7 @@ This is the reference for running a third-party C++ SLAM system on the OAK 4 CPU
 - RVC4 standalone only.
 - `okvis/bundle/` is not committed; run `okvis/build.sh` before `oakctl app run .`.
 - The camera-to-IMU transform comes from the device calibration; without it the app runs vision-only.
+- Loop closure is off by default: with it on, a static OAK 4 Pro diverged to kilometres within minutes in two of three runs.
 - OKVIS needs motion to initialise and texture to track; a static, textureless view stays at *marginal* or *initialising*.
 
 ## Related Examples
@@ -86,7 +87,7 @@ This is the reference for running a third-party C++ SLAM system on the OAK 4 CPU
 
 ## Validation
 
-- `Hardware check:` run on an OAK 4 Pro/D/S, wait for *tracking good/marginal*, move the device in a loop around a textured room and check the trajectory closes.
+- `Hardware check:` run on an OAK 4 Pro/D/S, wait for *tracking good/marginal*, move the device around a textured room and back to the start, and check the trajectory returns near its origin.
 - `Run:` `./okvis/build.sh`, then `oakctl app run .`
 - `Success looks like:` the log shows `Pipeline started.` and status lines with the SLAM rate close to the camera rate; the Visualizer shows four topics and a growing map.
 - `Common failure meaning:` `okvis_live is missing` means the build step was skipped; `okvis_live exited` means a config or library mismatch (see the glog lines above it); a fast-growing position while static means wrong IMU extrinsics or too few features.

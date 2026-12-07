@@ -49,7 +49,7 @@ config_text, _, imu_enabled = make_config(
     width,
     height,
     use_imu=not args.no_imu,
-    loop_closure=not args.no_loop_closure,
+    loop_closure=args.loop_closure,
     overrides=dict(args.okvis),
 )
 CONFIG_PATH.write_text(config_text)

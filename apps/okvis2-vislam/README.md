@@ -29,7 +29,8 @@ Here is a list of all available parameters:
 -r RESOLUTION, --resolution RESOLUTION
                       Image size fed to OKVIS2-X, WIDTHxHEIGHT. (default: 640x400)
 --no-imu              Run vision-only, without the IMU. (default: False)
---no-loop-closure     Run visual-inertial odometry only. (default: False)
+--loop-closure        Enable OKVIS2-X loop closure (experimental: diverged on a
+                      static OAK 4 Pro in testing). (default: False)
 --okvis KEY=VALUE     Override a single-line OKVIS2-X setting of okvis/okvis2_template.yaml, e.g. --okvis
                       max_num_keypoints=400. Repeat for more. (default: [])
 ```
@@ -67,15 +68,19 @@ oakctl app run .
 To pass arguments to the app, set `OKVIS_ARGS`:
 
 ```bash
-oakctl app run . --env "OKVIS_ARGS=--no-loop-closure --okvis max_num_keypoints=400"
+oakctl app run . --env "OKVIS_ARGS=--resolution 480x300 --okvis max_num_keypoints=400"
 ```
 
 Once the app is built and running, open the DepthAI Visualizer at `http://<DEVICE_IP>:8082`.
 
 ### Tips
 
+- The app runs visual-inertial odometry by default. `--loop-closure` enables OKVIS2-X place recognition and loop closure, but in testing on a static OAK 4 Pro the estimate diverged after one to three minutes in two of three runs, so it is off by default.
+
 - OKVIS2-X needs a few seconds of camera motion to initialise. The status shows *initialising* until the first estimate.
+
 - Point the cameras at a textured scene. The status reads *marginal* when tracks cover less than 30 % of the image, and *LOST* when only one or no keypoint is matched.
+
 - Lower `--resolution` (for example `480x300`) or `--fps` if the SLAM rate in the status falls well below the camera rate.
 
 ## How it works
