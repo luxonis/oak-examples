@@ -1,6 +1,7 @@
 import logging
 from datetime import timedelta
 from enum import Enum
+from pathlib import Path
 from typing import Tuple
 import cv2
 import depthai as dai
@@ -71,6 +72,7 @@ class ManualCameraControl(dai.node.HostNode):
         )
         self._selected_control: OtherControls | None = None
         self._capture = False
+        self._last_capture_path: Path | None = None
 
         self.output = self.createOutput(
             possibleDatatypes=[
@@ -98,10 +100,10 @@ class ManualCameraControl(dai.node.HostNode):
             if exp_time > 0 and sens_iso > 0:
                 self._auto_exp_time = exp_time
                 self._auto_sens_iso = sens_iso
-        annot = self._get_annotations(frame.getTimestamp())
         if self._capture:
             self._capture_frame(frame)
             self._capture = False
+        annot = self._get_annotations(frame.getTimestamp())
         self.output.send(annot)
 
     def handle_key_press(self, key: int) -> None:
@@ -335,6 +337,14 @@ class ManualCameraControl(dai.node.HostNode):
         img_annotation.texts.append(
             self._get_text_annotation("Capture image (c)", (0.8, 0.05))
         )
+        capture_status = (
+            f"Last capture saved to: {self._last_capture_path}"
+            if self._last_capture_path is not None
+            else "No captures yet (press c to capture)"
+        )
+        img_annotation.texts.append(
+            self._get_text_annotation(capture_status, (0.05, 0.95))
+        )
         img_annotations.annotations.append(img_annotation)
         img_annotations.setTimestamp(timestamp)
         return img_annotations
@@ -356,5 +366,14 @@ class ManualCameraControl(dai.node.HostNode):
     def _capture_frame(self, frame: dai.ImgFrame) -> None:
         img_frame = frame.getCvFrame()
         h, w, _ = img_frame.shape
-        capture_file_name = f"capture_{w}x{h}_{frame.getSequenceNum()}.jpg"
-        cv2.imwrite(capture_file_name, img_frame)
+        capture_path = Path(f"capture_{w}x{h}_{frame.getSequenceNum()}.jpg").resolve()
+        try:
+            saved = cv2.imwrite(str(capture_path), img_frame)
+        except cv2.error:
+            logger.exception("Failed to save capture to %s", capture_path)
+            return
+        if saved:
+            self._last_capture_path = capture_path
+            logger.info("Capture saved to %s", capture_path)
+        else:
+            logger.error("Failed to save capture to %s", capture_path)
