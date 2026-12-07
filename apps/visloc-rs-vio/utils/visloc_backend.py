@@ -23,8 +23,10 @@ logger = logging.getLogger(__name__)
 WIDTH, HEIGHT = 640, 400
 # Camera timestamps of one stereo pair must agree within this tolerance.
 PAIR_TOLERANCE_NS = 1_000_000
-# IMU history collected before the first frame is sent to the estimator.
+# IMU history collected before the first frame is sent to the estimator. The
+# device should be still during it so the IMU biases can be estimated.
 IMU_WARMUP_NS = 1_000_000_000
+GRAVITY = 9.81
 
 
 def quaternion_to_matrix(q):
@@ -89,6 +91,44 @@ def to_ns(delta):
     ) * 1_000_000_000 + delta.microseconds * 1000
 
 
+# Nominal LSM6DSV position on the OAK 4 D board family relative to CAM_A, in cm,
+# from luxonis/depthai-boards boards/OAK-4-D.json. Used only when a unit has no
+# camera-to-IMU calibration stored; the device EEPROM is never written.
+NOMINAL_OAK4_D_IMU = {
+    "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+    "translation_cm": [-4.4032, -0.2697, -0.2],
+}
+
+
+def ensure_imu_extrinsics(calibration: dai.CalibrationHandler) -> bool:
+    """Fill in nominal IMU extrinsics on OAK 4 D units that lack them.
+
+    Returns True when the nominal board-design values were used. Only this
+    in-memory calibration copy changes.
+    """
+    eeprom = calibration.eepromToJson()
+    if eeprom.get("imuExtrinsics", {}).get("toCameraSocket", -1) != -1:
+        return False
+    product = eeprom.get("productName", "").upper().replace("-", "")
+    if not product.startswith("OAK4D"):
+        raise ValueError(
+            f"{eeprom.get('productName') or 'This device'} has no camera-to-IMU "
+            "calibration and no nominal IMU position is known for it."
+        )
+    nominal = NOMINAL_OAK4_D_IMU
+    calibration.setImuExtrinsics(
+        dai.CameraBoardSocket.CAM_A,
+        nominal["rotation"],
+        nominal["translation_cm"],
+        nominal["translation_cm"],
+    )
+    logger.warning(
+        "No camera-to-IMU calibration on this device; using the nominal "
+        "OAK 4 D board position of the IMU. Motion accuracy may be lower."
+    )
+    return True
+
+
 class StereoCalibration:
     """Device calibration converted to the estimator's Basalt-style JSON.
 
@@ -97,6 +137,7 @@ class StereoCalibration:
     """
 
     def __init__(self, calibration: dai.CalibrationHandler, sockets):
+        self.nominal_imu = ensure_imu_extrinsics(calibration)
         self.maps, self.extrinsics, intrinsics = [], [], []
         for socket in sockets:
             k = np.asarray(
@@ -198,6 +239,7 @@ class StereoImuSynchronizer:
         self.previous = None
         self.first_imu = None
         self.skipped = 0
+        self.gyro_bias = self.accel_bias = None
 
     def image(self, camera, stamp, image):
         self.cameras[camera].append((stamp, image))
@@ -233,6 +275,8 @@ class StereoImuSynchronizer:
                 or min(max(self.acc), max(self.gyro)) < stamp
             ):
                 return None
+            if self.gyro_bias is None:
+                self._estimate_biases(stamp)
             if self.previous is not None and (
                 stamp <= self.previous or stamp - self.previous > 2_000_000_000
             ):
@@ -261,7 +305,11 @@ class StereoImuSynchronizer:
                     float(np.interp(t - acc_times[0], offsets, acc_values[:, i]))
                     for i in range(3)
                 ]
-                return [t, *self.gyro[t], *a]
+                return [
+                    t,
+                    *(np.asarray(self.gyro[t]) - self.gyro_bias),
+                    *(np.asarray(a) - self.accel_bias),
+                ]
 
             header = dict(
                 width=WIDTH,
@@ -274,6 +322,40 @@ class StereoImuSynchronizer:
             self.previous = stamp
             return header, [queue.popleft()[1] for queue in self.cameras]
         return None
+
+    def _estimate_biases(self, stamp):
+        """Estimate gyro and accelerometer biases from the warmup interval.
+
+        Factory calibration does not include IMU biases. If the device was still
+        during warmup, the mean gyro rate is its bias and the accelerometer
+        magnitude should equal gravity. Otherwise no correction is applied.
+        """
+        start = stamp - IMU_WARMUP_NS
+        gyro = np.array([v for t, v in self.gyro.items() if start <= t <= stamp])
+        acc = np.array([v for t, v in self.acc.items() if start <= t <= stamp])
+        self.gyro_bias = self.accel_bias = np.zeros(3)
+        if len(gyro) < 50 or len(acc) < 50:
+            logger.warning("Too few IMU samples to estimate biases; using none.")
+            return
+        mean_acc = acc.mean(axis=0)
+        still = (
+            np.linalg.norm(gyro.std(axis=0)) < 0.02
+            and np.linalg.norm(acc.std(axis=0)) < 0.2
+            and abs(np.linalg.norm(mean_acc) - GRAVITY) < 0.8
+        )
+        if not still:
+            logger.warning(
+                "The device moved during the first second; IMU biases are not "
+                "estimated. Start the example with the device still for better tracking."
+            )
+            return
+        self.gyro_bias = gyro.mean(axis=0)
+        self.accel_bias = mean_acc - GRAVITY * mean_acc / np.linalg.norm(mean_acc)
+        logger.info(
+            "IMU biases from the still start: gyro %s rad/s, accelerometer %s m/s^2.",
+            np.round(self.gyro_bias, 4).tolist(),
+            np.round(self.accel_bias, 3).tolist(),
+        )
 
 
 class NativeEstimator:

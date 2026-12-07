@@ -8,8 +8,10 @@ Intrinsics, distortion, camera-to-IMU extrinsics and the stereo baseline are rea
 
 ## Hardware
 
-- OAK 4 D, OAK 4 Pro or OAK 4 S (RVC4) with `CAM_B`/`CAM_C` mono cameras and an IMU, calibrated at the factory.
-- The estimator needs motion to initialize scale and gravity well. Move the camera by hand after start; a static camera reports a pose near the origin.
+- OAK 4 D or OAK 4 D Pro (RVC4): the `CAM_B`/`CAM_C` global-shutter stereo pair and the IMU. Tested on an OAK 4 D Pro AF (Luxonis OS 1.49.1).
+- Keep the device still for the first two seconds after `Pipeline started.`. The example estimates the gyroscope and accelerometer biases from that interval; without it the pose drifts quickly.
+- Point the cameras at a textured, well-lit scene and move the device by hand. The estimator needs motion to initialize scale and gravity well. On a dark or featureless view the pose drifts even when the device is still.
+- Units without a stored camera-to-IMU calibration (the tested OAK 4 D Pro had none) use the nominal IMU position of the OAK 4 D board from [luxonis/depthai-boards](https://github.com/luxonis/depthai-boards) and log a warning. Nothing is written to the device.
 
 ## Usage
 
@@ -55,7 +57,7 @@ Runs entirely on the device. Install [oakctl](https://docs.luxonis.com/software-
 oakctl app run .
 ```
 
-The app build compiles visloc-rs on the device, which takes several minutes the first time. To skip that, cross-build a static aarch64 binary on an x86_64 Linux machine with [Zig 0.14.1](https://ziglang.org/download/) on `PATH` before running the app:
+The app build compiles visloc-rs on the device, which took about 1.5 minutes on an OAK 4 D Pro plus the source download. To skip that, cross-build a static aarch64 binary on an x86_64 Linux machine with [Zig 0.14.1](https://ziglang.org/download/) on `PATH` before running the app:
 
 ```bash
 bash native/build.sh --target aarch64
@@ -71,7 +73,7 @@ The estimator's calibration, log (`visloc-native.log`) and sparse map (`visloc-m
 3. The native estimator receives one JSON header plus both images per frame over a pipe and answers with the IMU pose, tracked features and mapper statistics. The mapper refines keyframes in a background thread and stores them in SQLite.
 4. The node converts the pose to the `CAM_B` frame and publishes the image, annotations and point cloud.
 
-A pose counts as tracked once the estimator is initialized and sees at least 20 features. This is a display heuristic, not an accuracy estimate. IMU noise densities and bias random walks are generic values, not per-device calibration.
+A pose counts as tracked once the estimator is initialized and sees at least 20 features. This is a display heuristic, not an accuracy estimate. IMU noise densities and bias random walks are generic values, not per-device calibration. Gyroscope and accelerometer biases are estimated once from the still first second and subtracted from every sample.
 
 ## Source and licence
 

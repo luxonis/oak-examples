@@ -1,5 +1,7 @@
 import logging
 import os
+import shutil
+import tempfile
 from pathlib import Path
 
 import depthai as dai
@@ -24,6 +26,12 @@ if not binary.is_file():
         f"visloc-rs estimator not found at {binary}. Build it with `bash native/build.sh` "
         "or pass --binary."
     )
+if not os.access(binary, os.X_OK):
+    # The OAK 4 app package does not keep the executable bit of files under /app.
+    runnable = Path(tempfile.mkdtemp(prefix="visloc-rs-vio-")) / binary.name
+    shutil.copy2(binary, runnable)
+    runnable.chmod(0o755)
+    binary = runnable
 work_dir = (
     Path(args.work_dir or os.environ.get("OAKAGENT_STORAGE_APP", "/tmp"))
     / "visloc-rs-vio"

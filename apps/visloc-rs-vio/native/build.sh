@@ -32,7 +32,8 @@ case "${target:-$(uname -m)}" in
     x86_64) wanted=62 ;;
     *) wanted="" ;;
 esac
-if [[ -x "$here/bin/visloc_vio" && -z "${VISLOC_REBUILD:-}" && "$(elf_machine "$here/bin/visloc_vio")" == "$wanted" ]]; then
+# Check -f, not -x: the OAK 4 app package drops the executable bit (main.py restores it).
+if [[ -f "$here/bin/visloc_vio" && -z "${VISLOC_REBUILD:-}" && "$(elf_machine "$here/bin/visloc_vio")" == "$wanted" ]]; then
     echo "Using existing $here/bin/visloc_vio (set VISLOC_REBUILD=1 to rebuild)."
     exit 0
 fi
