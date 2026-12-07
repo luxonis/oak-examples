@@ -1,6 +1,6 @@
 # OKVIS2-X Voxel Map with Placed Objects
 
-This app builds a 3D voxel map of the surroundings while you move an OAK 4 around and places the people it detects in that map. [OKVIS2-X](https://github.com/ethz-mrl/OKVIS2-X) SLAM tracks the camera's pose on the global-shutter mono pair (`CAM_B` + `CAM_C`, plus the IMU when the device calibration describes it). Stereo depth from the same pair is fused into a voxel occupancy map with that pose. A [YOLOv6 Nano](https://models.luxonis.com/luxonis/yolov6-nano/face58c4-45ab-42a0-bafc-19f9fee8a034) detector on the colour camera (`CAM_A`) finds people. Each one is placed in the map using the depth measured inside its box. The DepthAI Visualizer shows the camera view with detections and SLAM status, plus a 3D point cloud of the occupied voxels, the trajectory, and the placed objects.
+This app builds a 3D voxel map of the surroundings while you move an OAK 4 around and places the people it detects in that map. [OKVIS2-X](https://github.com/ethz-mrl/OKVIS2-X) SLAM tracks the camera's pose on the global-shutter mono pair (`CAM_B` + `CAM_C`, plus the IMU when the device calibration describes it). Depth from the same pair (DepthAI `NeuralDepth`, or the hardware `StereoDepth` with `--depth stereo`) is fused into a voxel occupancy map with that pose. A [YOLOv6 Nano](https://models.luxonis.com/luxonis/yolov6-nano/face58c4-45ab-42a0-bafc-19f9fee8a034) detector on the colour camera (`CAM_A`) finds people. Each one is placed in the map using the depth measured inside its box. The DepthAI Visualizer shows the camera view with detections and SLAM status, plus a 3D point cloud of the occupied voxels, the trajectory, and the placed objects.
 
 It was extracted from a drone hackathon project and stripped down to the mapping part. It runs on a regular OAK 4 Pro, D or S.
 
@@ -15,13 +15,20 @@ Here is a list of all available parameters:
 ```
 -d DEVICE, --device DEVICE
                       Optional name, DeviceID or IP of the camera to connect to. (default: None)
---fps FPS             Frame rate of the stereo pair, fed to the SLAM and the stereo depth. (default: 15)
+--fps FPS             Frame rate of the stereo pair, fed to the SLAM and the depth. (default: 10)
 --slam-size SLAM_SIZE
                       Resolution of the frames the SLAM tracks, as WIDTHxHEIGHT. (default: 640x400)
 --imu {auto,assume-aligned,off}
                       auto: use the IMU when the device calibration has the camera-to-IMU transform, else run the
                       SLAM vision-only. assume-aligned: without that transform, take the IMU axes as the left
                       camera's. off: vision-only. (default: auto)
+--depth {neural-large,neural-medium,neural-small,stereo}
+                      Depth source for the map and the detector: DepthAI NeuralDepth (small, medium or large
+                      model, each at its own input size) or the hardware StereoDepth at 640x400. (default:
+                      neural-large)
+--depth-confidence DEPTH_CONFIDENCE
+                      NeuralDepth confidence threshold (0-255); depth below it is dropped. DepthAI's default is
+                      125. (default: 156)
 --voxel-size VOXEL_SIZE
                       Voxel edge length in metres. (default: 0.1)
 --max-range MAX_RANGE
@@ -41,8 +48,8 @@ The Visualizer shows two groups: `camera` (colour stream, detections, status tex
 
 - **Pose.** OKVIS2-X runs as a separate native process (`native/bin/okvis_live`). The script writes the stereo frame pairs, and the IMU samples, to its standard input. It reads back one pose per frame with a tracking quality: good, marginal or lost. The OKVIS configuration comes from the device calibration at start-up. The rational lens model of the mono cameras is refitted as an equidistant model when it fits within 0.2 px.
 - **IMU.** OKVIS needs the transform between the IMU and the cameras. Many OAK 4 units have none in their calibration: `getImuToCameraExtrinsics` raises "IMU calibration data is not available on device yet". In that case, with `--imu auto`, the SLAM runs **vision-only** on the stereo pair and logs it. `--imu assume-aligned` uses the IMU anyway. It assumes the IMU axes equal the left camera's axes (DepthAI reports the calibrated IMU outputs in the camera's right-down-forward convention) and that there is no lever arm. Check this on your unit before you rely on it.
-- **Map.** The `StereoDepth` node computes depth at 640×400. Five depth frames per second are turned into point clouds, thinned to one point per viewing direction, placed with the pose interpolated to the depth frame's timestamp, and added to a sparse log-odds voxel map. A voxel needs two hits to count as occupied. Rays through known voxels lower their odds, so things that move away disappear again. Depth further than `--max-range` is not used, and far hits count less (stereo depth error grows with the square of the distance). Clouds taken while tracking is lost are skipped.
-- **Objects.** `SpatialDetectionNetwork` reports a 3D position for each detection: the median of the stereo depth inside the central 30% of the box, in the colour camera frame. The app moves it into the SLAM world frame with the camera-to-camera calibration and the pose at the detection's timestamp. It merges it with an earlier object of the same class within 0.6 m. An object is shown after three sightings.
+- **Map.** `NeuralDepth` computes depth from the mono pair with its own rectification, at the input size of the chosen model (`--depth neural-large`: 768×480, `neural-medium`: 576×360, `neural-small`: 480×300). `--depth-confidence` (default 156, as in the drone code; DepthAI's default is 125) drops low-confidence depth. `--depth stereo` uses the hardware `StereoDepth` at 640×400 instead. Five depth frames per second are turned into point clouds, thinned to one point per viewing direction, placed with the pose interpolated to the depth frame's timestamp, and added to a sparse log-odds voxel map. A voxel needs two hits to count as occupied. Rays through known voxels lower their odds, so things that move away disappear again. Depth further than `--max-range` is not used, and far hits count less (stereo depth error grows with the square of the distance). Clouds taken while tracking is lost are skipped.
+- **Objects.** `SpatialDetectionNetwork` reports a 3D position for each detection: the median of the depth inside the central 30% of the box, in the colour camera frame. The app moves it into the SLAM world frame with the camera-to-camera calibration and the pose at the detection's timestamp. It merges it with an earlier object of the same class within 0.6 m. An object is shown after three sightings.
   - The drone code intersected the box's ray with the voxel map instead. That needs the map to already cover the object, and it gives nothing in front of empty space. Depth at the box uses the same depth frame, works the first time an object is seen, and keeps the map and the objects independent.
 
 ### Coordinate frames

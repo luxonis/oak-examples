@@ -25,7 +25,12 @@ LEFT, RIGHT, COLOR = (
     dai.CameraBoardSocket.CAM_C,
     dai.CameraBoardSocket.CAM_A,
 )
-DEPTH_SIZE = (640, 400)
+STEREO_SIZE = (640, 400)  # input of the hardware StereoDepth
+NEURAL_MODELS = {
+    "neural-small": dai.DeviceModelZoo.NEURAL_DEPTH_SMALL,
+    "neural-medium": dai.DeviceModelZoo.NEURAL_DEPTH_MEDIUM,
+    "neural-large": dai.DeviceModelZoo.NEURAL_DEPTH_LARGE,
+}
 STEREO_DISPARITY_ERROR_PX = (
     0.5  # used to stop free-space carving short of noisy far points
 )
@@ -72,6 +77,11 @@ T_B_A[:3, 3] *= 0.01
 up = np.array([0.0, 0.0, 1.0]) if T_SC0 is not None else np.array([0.0, -1.0, 0.0])
 
 baseline_m = abs(np.array(calibration.getCameraExtrinsics(LEFT, RIGHT))[0, 3] * 0.01)
+DEPTH_SIZE = (
+    tuple(dai.node.NeuralDepth.getInputSize(NEURAL_MODELS[args.depth]))
+    if args.depth in NEURAL_MODELS
+    else STEREO_SIZE
+)
 focal_px = np.array(calibration.getCameraIntrinsics(LEFT, *DEPTH_SIZE))[0, 0]
 mapper = Mapper(
     size=args.voxel_size,
@@ -93,11 +103,25 @@ with dai.Pipeline(device) as pipeline:
     for cam in (left_cam, right_cam):
         cam.initialControl.setAutoExposureLimit(int(args.max_exposure_ms * 1000))
 
-    stereo = pipeline.create(dai.node.StereoDepth).build(
-        left_cam.requestOutput(DEPTH_SIZE, dai.ImgFrame.Type.GRAY8, fps=args.fps),
-        right_cam.requestOutput(DEPTH_SIZE, dai.ImgFrame.Type.GRAY8, fps=args.fps),
-        presetMode=dai.node.StereoDepth.PresetMode.DEFAULT,
+    depth_left = left_cam.requestOutput(
+        DEPTH_SIZE, dai.ImgFrame.Type.GRAY8, fps=args.fps
     )
+    depth_right = right_cam.requestOutput(
+        DEPTH_SIZE, dai.ImgFrame.Type.GRAY8, fps=args.fps
+    )
+    if args.depth in NEURAL_MODELS:
+        # NeuralDepth rectifies the pair itself, from the device calibration.
+        stereo = pipeline.create(dai.node.NeuralDepth).build(
+            depth_left, depth_right, NEURAL_MODELS[args.depth]
+        )
+        stereo.initialConfig.setConfidenceThreshold(args.depth_confidence)
+    else:
+        stereo = pipeline.create(dai.node.StereoDepth).build(
+            depth_left,
+            depth_right,
+            presetMode=dai.node.StereoDepth.PresetMode.DEFAULT,
+        )
+    logger.info(f"Depth: {args.depth} at {DEPTH_SIZE[0]}x{DEPTH_SIZE[1]}")
 
     model_description = dai.NNModelDescription.fromYamlFile(
         f"yolov6_nano_r2_coco.{platform.name}.yaml"

@@ -2,7 +2,7 @@
 
 ## Summary
 
-RVC4 standalone app that builds a 3D voxel map from stereo depth point clouds while an OAK 4 is moved around, and places detected people in that map as 3D markers. OKVIS2-X SLAM runs as a native child process on the mono stereo pair (`CAM_B` + `CAM_C`, plus the IMU when the calibration has its extrinsics) and gives the pose. The depth clouds are fused into a numpy log-odds voxel map with that pose. A YOLOv6 Nano `SpatialDetectionNetwork` on `CAM_A` gives the detections a 3D position from the same depth. Everything is shown in the DepthAI Visualizer.
+RVC4 standalone app that builds a 3D voxel map from NeuralDepth (or StereoDepth) point clouds while an OAK 4 is moved around, and places detected people in that map as 3D markers. OKVIS2-X SLAM runs as a native child process on the mono stereo pair (`CAM_B` + `CAM_C`, plus the IMU when the calibration has its extrinsics) and gives the pose. The depth clouds are fused into a numpy log-odds voxel map with that pose. A YOLOv6 Nano `SpatialDetectionNetwork` on `CAM_A` gives the detections a 3D position from the same depth. Everything is shown in the DepthAI Visualizer.
 
 ## Use This Example When
 
@@ -47,7 +47,7 @@ RVC4 standalone app that builds a 3D voxel map from stereo depth point clouds wh
 ## Architecture
 
 - `main.py` reads the calibration, writes the OKVIS2-X YAML to `/tmp`, and decides whether the IMU is used (`--imu`).
-- The DepthAI pipeline has two mono `Camera` nodes, `StereoDepth` at 640×400, a colour `Camera` feeding `SpatialDetectionNetwork` with the stereo depth, an `IMU` node, and the `MapNode` host node.
+- The DepthAI pipeline has two mono `Camera` nodes, `NeuralDepth` (`--depth`, default LARGE at 768×480; `stereo` selects `StereoDepth` at 640×400), a colour `Camera` feeding `SpatialDetectionNetwork` with the same depth, an `IMU` node, and the `MapNode` host node.
 - `MapNode` pairs left/right SLAM frames by device timestamp and writes them, with the IMU batches, to `okvis_live`. Poses come back on a reader thread into `Mapper.on_pose`.
 - `MapNode` back-projects depth frames (at `--cloud-fps`) into clouds and queues them in `Mapper`. A worker thread integrates each cloud once the SLAM pose at its timestamp is known.
 - Detections of the selected classes go to `ObjectMap`, which waits for the pose and merges sightings into objects.
@@ -57,13 +57,14 @@ RVC4 standalone app that builds a 3D voxel map from stereo depth point clouds wh
 
 - `CAM_B + CAM_C (GRAY8, --slam-size) -> MapNode -> okvis_live stdin -> poses -> Mapper`
 - `IMU (200 Hz, calibrated) -> MapNode -> okvis_live stdin` (only when the IMU is used)
-- `CAM_B + CAM_C (640x400) -> StereoDepth -> MapNode -> clouds -> Mapper -> VoxelMap`
-- `CAM_A -> SpatialDetectionNetwork (+ StereoDepth) -> MapNode -> ObjectMap`
+- `CAM_B + CAM_C -> NeuralDepth (or StereoDepth) -> MapNode -> clouds -> Mapper -> VoxelMap`
+- `CAM_A -> SpatialDetectionNetwork (+ the same depth) -> MapNode -> ObjectMap`
 - `MapNode -> Voxel map (PointCloudData, mm) and Status (ImgAnnotations) -> Visualizer`
 
 ## Modification Guide
 
 - `Safe to change:` voxel size, max range, cloud rate, classes to place, colours, map publish rate, merge radius and sightings in `utils/objects.py`
+- `Depth options:` `--depth neural-large|neural-medium|neural-small|stereo`, `--depth-confidence` (NeuralDepth only)
 - `Requires care:` frame transforms in `main.py` and `MapNode` (depth is in the rectified left frame, detections in the `CAM_A` frame, the SLAM sensor frame is the IMU or `CAM_B`), timestamp clocks (all host-synchronised `getTimestamp()`), `--slam-size` (OKVIS detection threshold scales with width)
 - `Likely to break if changed blindly:` the stdin/stdout record layout shared by `utils/slam.py` and `native/okvis_live.cpp`, the OKVIS commit and patches in `native/`, the apt package lists in `oakapp.toml`
 
@@ -78,7 +79,7 @@ RVC4 standalone app that builds a 3D voxel map from stereo depth point clouds wh
 
 - RVC4 standalone only. The first build compiles OKVIS2-X on the device (about 15 minutes with package installs) and needs internet access.
 - Without IMU extrinsics in the calibration the SLAM runs vision-only; the map is then in the first left camera frame (y down), not gravity aligned.
-- Stereo depth of the 7.5 cm baseline is only reliable to a few metres; `--max-range` defaults to 4 m.
+- Depth from the 7.5 cm baseline is only reliable to a few metres; `--max-range` defaults to 4 m. In dark or textureless scenes NeuralDepth at confidence 156 keeps very little depth; lower `--depth-confidence` or try `--depth stereo`.
 - Clouds and detections are dropped while tracking is lost or when no pose is available within 3 s.
 
 ## Non-Obvious Repo Conventions

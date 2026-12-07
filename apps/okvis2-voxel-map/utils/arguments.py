@@ -21,8 +21,8 @@ def initialize_argparser():
     )
     parser.add_argument(
         "--fps",
-        help="Frame rate of the stereo pair, fed to the SLAM and the stereo depth.",
-        default=15,
+        help="Frame rate of the stereo pair, fed to the SLAM and the depth.",
+        default=10,
         type=float,
     )
     parser.add_argument(
@@ -40,6 +40,21 @@ def initialize_argparser():
         ),
         choices=["auto", "assume-aligned", "off"],
         default="auto",
+    )
+    parser.add_argument(
+        "--depth",
+        help=(
+            "Depth source for the map and the detector: DepthAI NeuralDepth (small, medium or large model, "
+            "each at its own input size) or the hardware StereoDepth at 640x400."
+        ),
+        choices=["neural-large", "neural-medium", "neural-small", "stereo"],
+        default="neural-large",
+    )
+    parser.add_argument(
+        "--depth-confidence",
+        help="NeuralDepth confidence threshold (0-255); depth below it is dropped. DepthAI's default is 125.",
+        default=156,
+        type=int,
     )
     parser.add_argument(
         "--voxel-size", help="Voxel edge length in metres.", default=0.1, type=float
