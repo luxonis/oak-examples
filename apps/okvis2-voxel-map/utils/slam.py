@@ -286,21 +286,19 @@ class OkvisRunner:
             self.generation += 1  # poses still in the old pipe are dropped
         if proc is None:
             return
+        # End the process before touching its input: a frame write may be blocked on a full pipe while holding
+        # the write lock, and it only returns (with a broken pipe) once the process is gone.
         try:
-            proc.terminate()  # first, so a write blocked on a full pipe returns
-        except OSError:
-            pass
-        with self._write_lock:
-            try:
-                proc.stdin.close()
-            except OSError:
-                pass
-        try:
+            proc.terminate()
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=5)
-        try:
-            proc.stdout.close()  # the reader thread then ends
         except OSError:
             pass
+        with self._write_lock:
+            for pipe in (proc.stdin, proc.stdout):
+                try:
+                    pipe.close()
+                except OSError:
+                    pass

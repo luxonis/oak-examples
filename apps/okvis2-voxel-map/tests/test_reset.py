@@ -213,7 +213,36 @@ for i in range(1, 1000):
 """
 
 
+STUCK_OKVIS = """
+import signal, time
+signal.signal(signal.SIGTERM, signal.SIG_IGN)  # as okvis_live, which takes its time to stop
+time.sleep(60)  # never reads its input
+"""
+
+
 class RunnerTests(unittest.TestCase):
+    def test_stop_returns_while_a_frame_write_is_blocked_on_a_full_pipe(self):
+        import threading
+
+        with tempfile.TemporaryDirectory() as d:
+            script = Path(d) / "stuck_okvis.py"
+            script.write_text(STUCK_OKVIS)
+            runner = OkvisRunner(Path(sys.executable), script, None, False)
+            runner.start()
+            writer = threading.Thread(
+                target=lambda: [runner._write(b"F" * 65536) for _ in range(64)],
+                daemon=True,
+            )
+            writer.start()
+            time.sleep(
+                0.5
+            )  # the pipe is full and the writer waits, holding the write lock
+            t0 = time.monotonic()
+            runner.stop()
+            self.assertLess(time.monotonic() - t0, 12)
+            writer.join(timeout=5)
+            self.assertFalse(writer.is_alive())
+
     def test_pose_records_round_trip(self):
         data = (
             pose_record(7, 123, [1.0, 2.0, 3.0], MARGINAL, KEYFRAME)
