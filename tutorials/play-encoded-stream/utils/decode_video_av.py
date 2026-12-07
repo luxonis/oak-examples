@@ -1,4 +1,5 @@
 import av
+from av.error import FFmpegError
 import depthai as dai
 
 # PyAV's default slice threading returns frames within a few packets. Raise
@@ -38,7 +39,7 @@ class DecodeVideoAv(dai.node.HostNode):
         self._pending[packet.pts] = enc_vid
         try:
             frames = self.codec.decode(packet)
-        except av.error.FFmpegError:
+        except FFmpegError:
             del self._pending[packet.pts]
             return
         for frame in frames:

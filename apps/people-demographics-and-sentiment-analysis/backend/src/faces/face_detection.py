@@ -42,8 +42,8 @@ class FaceDetectionNode(dai.node.ThreadedHostNode):
         image_source.link(self.inputImage)
 
         self._nn.build(self._img_manip.out, archive)
-        self._nn.getParser().setConfidenceThreshold(0.85)
-        self._nn.getParser().setIouThreshold(0.75)
+        self._nn.getParser(dai.beta.node.YuNetParser).setConfidenceThreshold(0.85)
+        self._nn.getParser(dai.beta.node.YuNetParser).setIouThreshold(0.75)
 
         self._filtered_face_det.build(
             face_detections=self._nn.out,

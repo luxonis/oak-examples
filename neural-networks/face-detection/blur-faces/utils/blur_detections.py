@@ -14,7 +14,7 @@ class BlurBboxes(dai.node.HostNode):
         self.link_args(frame, detections)
         return self
 
-    def process(self, frame: dai.Buffer, detections: dai.Buffer) -> None:
+    def process(self, frame: dai.Buffer, detections: dai.ImgDetections) -> None:
         assert isinstance(frame, dai.ImgFrame)
         frame_copy = frame.getCvFrame()
 

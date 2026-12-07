@@ -10,19 +10,7 @@ from deep_sort_realtime.deep_sort.detection import Detection
 from deep_sort_realtime.deep_sort.tracker import Tracker
 from deep_sort_realtime.utils.nms import non_max_suppression
 
-# from deep_sort_realtime.embedder.embedder_pytorch import MobileNetv2_Embedder
-
 logger = logging.getLogger(__name__)
-
-EMBEDDER_CHOICES = [
-    # "mobilenet",
-    # "clip_RN50",
-    # "clip_RN101",
-    # "clip_RN50x4",
-    # "clip_RN50x16",
-    # "clip_ViT-B/32",
-    # "clip_ViT-B/16",
-]
 
 
 class DeepSort(object):
@@ -33,7 +21,7 @@ class DeepSort(object):
         max_cosine_distance=0.2,
         nn_budget=None,
         override_track_class=None,
-        embedder="mobilenet",
+        embedder=None,
         half=True,
         bgr=True,
         embedder_gpu=True,
@@ -55,17 +43,16 @@ class DeepSort(object):
             Maximum size of the appearance descriptors, if None, no budget is enforced
         override_track_class : Optional[object] = None
             Giving this will override default Track class, this must inherit Track
-        embedder : Optional[str] = 'mobilenet'
-            Whether to use in-built embedder or not. If None, then embeddings must be given during update.
-            Choice of ['mobilenet', 'clip_RN50', 'clip_RN101', 'clip_RN50x4', 'clip_RN50x16', 'clip_ViT-B/32', 'clip_ViT-B/16']
+        embedder : None
+            Embeddings come from the OAK ReID network; host embedders are not supported.
         half : Optional[bool] = True
-            Whether to use half precision for deep embedder (applicable for mobilenet only)
+            Unused; precision is configured on the OAK ReID network.
         bgr : Optional[bool] = True
-            Whether frame given to embedder is expected to be BGR or not (RGB)
+            Unused; input format is configured on the OAK ReID network.
         embedder_gpu: Optional[bool] = True
-            Whether embedder uses gpu or not
+            Unused; embeddings are computed by the OAK ReID network.
         embedder_wts: Optional[str] = None
-            Optional specification of path to embedder's model weights. Will default to looking for weights in `deep_sort_realtime/embedder/weights`. If deep_sort_realtime is installed as a package and CLIP models is used as embedder, best to provide path.
+            Unused; model weights are configured on the OAK ReID network.
         polygon: Optional[bool] = False
             Whether detections are polygons (e.g. oriented bounding boxes)
         today: Optional[datetime.date]
@@ -83,12 +70,9 @@ class DeepSort(object):
         )
 
         if embedder is not None:
-            if embedder not in EMBEDDER_CHOICES:
-                raise Exception(f"Embedder {embedder} is not a valid choice.")
-            # if embedder == "mobilenet":
-            #     self.embedder = MobileNetv2_Embedder(embedder_wts, gpu=embedder_gpu, half=half, bgr=bgr)
-        else:
-            self.embedder = None
+            raise ValueError(
+                "This OAK example requires embeddings from its ReID network"
+            )
         self.polygon = polygon
         logger.info("DeepSort Tracker initialised")
         logger.info(f"- max age: {max_age}")
@@ -101,7 +85,6 @@ class DeepSort(object):
             f"- overriding track class : {'No' if override_track_class is None else 'Yes'}"
         )
         logger.info(f"- today given : {'No' if today is None else 'Yes'}")
-        logger.info(f"- in-build embedder : {'No' if self.embedder is None else 'Yes'}")
         logger.info(f"- polygon detections : {'No' if polygon is False else 'Yes'}")
 
     def iter(
@@ -115,7 +98,10 @@ class DeepSort(object):
         object_bbs = self.decode_dets(detections, (width, height))
         # Calculate embeddings for each crop
         object_embeds = np.array(
-            [emb.getFirstTensor(dequantize=True).flatten() for emb in embeddings]
+            [
+                np.asarray(emb.getFirstTensor(dequantize=True)).flatten()
+                for emb in embeddings
+            ]
         )
         # Track iteration
         object_tracks = self.update_tracks(object_bbs, embeds=object_embeds)
@@ -154,7 +140,7 @@ class DeepSort(object):
         embeds : Optional[ List[] ] = None
             List of appearance features corresponding to detections
         frame : Optional [ np.ndarray ] = None
-            if embeds not given, Image frame must be given here, in [H,W,C].
+            Unused; appearance features must be supplied in embeds.
         today: Optional[datetime.date]
             Provide today's date, for naming of tracks
 
@@ -165,26 +151,15 @@ class DeepSort(object):
         """
 
         if embeds is None:
-            if self.embedder is None:
-                raise Exception(
-                    "Embedder not created during init so embeddings must be given now!"
-                )
-            if frame is None:
-                raise Exception("either embeddings or frame must be given!")
+            raise ValueError("Embeddings from the ReID network must be provided")
 
         if not self.polygon:
             # raw_detections = [d for d in raw_detections if d[0][2] > 0 and d[0][3] > 0]
-
-            if embeds is None:
-                embeds = self.generate_embeds(frame, raw_detections)
 
             # Proper deep sort detection objects that consist of bbox, confidence and embedding.
             detections = self.create_detections(raw_detections, embeds)
         else:
             polygons, bounding_rects = self.process_polygons(raw_detections[0])
-
-            if embeds is None:
-                embeds = self.generate_embeds_poly(frame, polygons, bounding_rects)
 
             # Proper deep sort detection objects that consist of bbox, confidence and embedding.
             detections = self.create_detections_poly(
@@ -209,14 +184,6 @@ class DeepSort(object):
 
     def refresh_track_ids(self):
         self.tracker._next_id
-
-    def generate_embeds(self, frame, raw_dets):
-        crops = self.crop_bb(frame, raw_dets)
-        return self.embedder.predict(crops)
-
-    def generate_embeds_poly(self, frame, polygons, bounding_rects):
-        crops = self.crop_poly_pad_black(frame, polygons, bounding_rects)
-        return self.embedder.predict(crops)
 
     def create_detections(self, raw_dets, embeds):
         detection_list = []

@@ -54,6 +54,10 @@ This is the repository reference for serving a live H265 RTSP stream from an OAK
 - The runtime depends on `gi`, `Gst`, and `GstRtspServer`, so this example is more environment-sensitive than the simpler HTTP or TCP ones.
 - In standalone mode the RTSP server runs on the device-side app container, so clients must connect to the device IP.
 
+## Non-Obvious Repo Conventions
+
+- [requirements-typing.txt](requirements-typing.txt) supplies upstream PyGObject declarations for static checks only. Runtime libraries and their versions remain in [requirements.txt](requirements.txt).
+
 ## Related Examples
 
 - [streaming/mjpeg-streaming](https://github.com/luxonis/oak-examples/tree/main/streaming/mjpeg-streaming): use this when a browser-friendly HTTP stream is enough

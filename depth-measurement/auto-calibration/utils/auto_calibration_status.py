@@ -1,3 +1,4 @@
+from typing import cast
 import logging
 
 import json
@@ -38,7 +39,7 @@ class AutoCalibrationStatus(dai.node.HostNode):
 
     def process(self, frame: dai.ImgFrame):
         while True:
-            result = self.in_results.tryGet()
+            result = cast(dai.AutoCalibrationResult | None, self.in_results.tryGet())
             if result is None:
                 break
             # The native node already applies accepted results. A pass can also

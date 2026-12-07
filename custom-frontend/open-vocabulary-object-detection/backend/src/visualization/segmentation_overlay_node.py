@@ -36,7 +36,7 @@ class SegmentationOverlayNode(dai.node.ThreadedHostNode):
         self._img_manip = self.createSubnode(dai.node.ImageManip)
         self._encoder = self.createSubnode(dai.node.VideoEncoder)
 
-        self.encoded: dai.Node.Output = None
+        self.encoded: dai.Node.Output = self._encoder.out
 
     def build(
         self,

@@ -524,7 +524,7 @@ class FilterGUI:
                 text=f"{self.phase_unwrap_threshold_var.get()}"
             )
 
-        self.phase_unwrap_threshold_var.trace("w", update_phase_threshold_label)
+        self.phase_unwrap_threshold_var.trace_add("write", update_phase_threshold_label)
 
         ttk.Label(tof_base_frame, text="Phase Unwrapping Level:").pack(anchor="w")
         phase_level_scale = ttk.Scale(
@@ -543,7 +543,7 @@ class FilterGUI:
         def update_phase_level_label(*args):
             phase_level_label.config(text=f"{self.phase_unwrap_level_var.get()}")
 
-        self.phase_unwrap_level_var.trace("w", update_phase_level_label)
+        self.phase_unwrap_level_var.trace_add("write", update_phase_level_label)
 
         ttk.Checkbutton(
             tof_base_frame,
@@ -624,7 +624,7 @@ class FilterGUI:
         def update_confidence_label(*args):
             confidence_label.config(text=f"{self.confidence_threshold_var.get()}")
 
-        self.confidence_threshold_var.trace("w", update_confidence_label)
+        self.confidence_threshold_var.trace_add("write", update_confidence_label)
 
         # Point Cloud Controls (at top)
         pointcloud_frame = ttk.LabelFrame(
@@ -657,7 +657,7 @@ class FilterGUI:
         def update_decimation_label(*args):
             decimation_label.config(text=f"{self.pointcloud_decimation_var.get()}")
 
-        self.pointcloud_decimation_var.trace("w", update_decimation_label)
+        self.pointcloud_decimation_var.trace_add("write", update_decimation_label)
 
         ttk.Label(pointcloud_frame, text="Max Distance (mm):").pack(anchor="w")
         max_distance_scale = ttk.Scale(
@@ -676,7 +676,7 @@ class FilterGUI:
         def update_max_distance_label(*args):
             max_distance_label.config(text=f"{self.pointcloud_max_distance_var.get()}")
 
-        self.pointcloud_max_distance_var.trace("w", update_max_distance_label)
+        self.pointcloud_max_distance_var.trace_add("write", update_max_distance_label)
 
         # Control buttons
         control_frame = ttk.LabelFrame(
@@ -763,7 +763,7 @@ class FilterGUI:
         def update_temporal_alpha_label(*args):
             temporal_alpha_label.config(text=f"{self.temporal_alpha_var.get():.2f}")
 
-        self.temporal_alpha_var.trace("w", update_temporal_alpha_label)
+        self.temporal_alpha_var.trace_add("write", update_temporal_alpha_label)
 
         ttk.Label(temporal_frame, text="Delta:").pack(anchor="w")
         temporal_delta_scale = ttk.Scale(
@@ -782,7 +782,7 @@ class FilterGUI:
         def update_temporal_delta_label(*args):
             temporal_delta_label.config(text=f"{self.temporal_delta_var.get()}")
 
-        self.temporal_delta_var.trace("w", update_temporal_delta_label)
+        self.temporal_delta_var.trace_add("write", update_temporal_delta_label)
 
         # Speckle Filter
         speckle_frame = ttk.LabelFrame(
@@ -815,7 +815,7 @@ class FilterGUI:
         def update_speckle_range_label(*args):
             speckle_range_label.config(text=f"{self.speckle_range_var.get()}")
 
-        self.speckle_range_var.trace("w", update_speckle_range_label)
+        self.speckle_range_var.trace_add("write", update_speckle_range_label)
 
         ttk.Label(speckle_frame, text="Difference Threshold:").pack(anchor="w")
         speckle_diff_scale = ttk.Scale(
@@ -834,7 +834,7 @@ class FilterGUI:
         def update_speckle_diff_label(*args):
             speckle_diff_label.config(text=f"{self.speckle_diff_threshold_var.get()}")
 
-        self.speckle_diff_threshold_var.trace("w", update_speckle_diff_label)
+        self.speckle_diff_threshold_var.trace_add("write", update_speckle_diff_label)
 
         # Spatial Filter
         spatial_frame = ttk.LabelFrame(
@@ -869,7 +869,9 @@ class FilterGUI:
                 text=f"{self.spatial_hole_filling_radius_var.get()}"
             )
 
-        self.spatial_hole_filling_radius_var.trace("w", update_spatial_hole_label)
+        self.spatial_hole_filling_radius_var.trace_add(
+            "write", update_spatial_hole_label
+        )
 
         ttk.Label(spatial_frame, text="Alpha:").pack(anchor="w")
         spatial_alpha_scale = ttk.Scale(
@@ -888,7 +890,7 @@ class FilterGUI:
         def update_spatial_alpha_label(*args):
             spatial_alpha_label.config(text=f"{self.spatial_alpha_var.get():.2f}")
 
-        self.spatial_alpha_var.trace("w", update_spatial_alpha_label)
+        self.spatial_alpha_var.trace_add("write", update_spatial_alpha_label)
 
         ttk.Label(spatial_frame, text="Delta:").pack(anchor="w")
         spatial_delta_scale = ttk.Scale(
@@ -907,7 +909,7 @@ class FilterGUI:
         def update_spatial_delta_label(*args):
             spatial_delta_label.config(text=f"{self.spatial_delta_var.get()}")
 
-        self.spatial_delta_var.trace("w", update_spatial_delta_label)
+        self.spatial_delta_var.trace_add("write", update_spatial_delta_label)
 
         ttk.Label(spatial_frame, text="Number of Iterations:").pack(anchor="w")
         spatial_iter_scale = ttk.Scale(
@@ -926,7 +928,7 @@ class FilterGUI:
         def update_spatial_iter_label(*args):
             spatial_iter_label.config(text=f"{self.spatial_num_iterations_var.get()}")
 
-        self.spatial_num_iterations_var.trace("w", update_spatial_iter_label)
+        self.spatial_num_iterations_var.trace_add("write", update_spatial_iter_label)
 
         # Pack canvas and scrollbar
         canvas.pack(side="left", fill="both", expand=True)
@@ -1191,6 +1193,12 @@ def camera_pipeline(gui):
     )
     tof = pipeline.create(dai.node.ToF).build(socket, preset_mode)
 
+    confidence_filter = pipeline.create(dai.node.ToFDepthConfidenceFilter).build(
+        tof.rawDepth, tof.amplitude, preset_mode
+    )
+    tof.rawDepth.unlink(tof.imageFiltersNode.input)
+    confidence_filter.filteredDepth.link(tof.imageFiltersNode.input)
+
     tofSocket = tof.tofBaseNode.getBoardSocket()
     calibration_handler = pipeline.getDefaultDevice().readCalibration()
     intrinsics = calibration_handler.getCameraIntrinsics(tofSocket)
@@ -1213,9 +1221,7 @@ def camera_pipeline(gui):
     # Set the config queues in GUI for filter updates
     gui.config_queue = tof.imageFiltersInputConfig.createInputQueue()
     gui.base_config_queue = tof.tofBaseInputConfig.createInputQueue()
-    gui.confidence_config_queue = (
-        tof.tofDepthConfidenceFilterInputConfig.createInputQueue()
-    )
+    gui.confidence_config_queue = confidence_filter.inputConfig.createInputQueue()
 
     # Start point cloud visualization if enabled
     if pointcloud_params["enabled"]:

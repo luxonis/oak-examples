@@ -1,3 +1,4 @@
+from typing import cast
 import depthai as dai
 
 
@@ -9,7 +10,7 @@ class YUV2BGR(dai.node.ThreadedHostNode):
 
     def run(self):
         while self.isRunning():
-            source = self.input.get()
+            source = cast(dai.ImgFrame, self.input.get())
             frame = dai.ImgFrame()
             frame.setCvFrame(source.getCvFrame(), dai.ImgFrame.Type.BGR888p)
             frame.setBufferMetadataFrom(source)

@@ -1,3 +1,4 @@
+from typing import cast
 import logging
 
 import depthai as dai
@@ -89,7 +90,7 @@ class AnnotationNode(dai.node.ThreadedHostNode):
         self._last_vol = None
 
         while True:
-            if not self.in_meas_result.tryGet():
+            if not cast(dai.Buffer | None, self.in_meas_result.tryGet()):
                 break
 
     def build(
@@ -191,7 +192,7 @@ class AnnotationNode(dai.node.ThreadedHostNode):
         )
 
     def _poll_measurement_result(self):
-        buf = self.in_meas_result.tryGet()
+        buf = cast(dai.Buffer | None, self.in_meas_result.tryGet())
         if not buf:
             return
         try:

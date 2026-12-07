@@ -31,7 +31,7 @@ class PointCloudMeasurement:
         self.cell = 0.5
         self.fill_iters = 1
         self.z_base = 0.5
-        self.plane_eq = None
+        self.plane_eq: np.ndarray | None = None
         self.center = None
         self.corners3d = None
         self.corners3d_table = None
@@ -449,7 +449,7 @@ class PointCloudMeasurement:
         return ok
 
     def clear_plane(self):
-        self.plane_eq = None
+        self.plane_eq: np.ndarray | None = None
         self.R_w2t = None
         self.t_w2t = None
 

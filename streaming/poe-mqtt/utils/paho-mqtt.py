@@ -886,6 +886,8 @@ class SubscribeOptions(object):
                                 - RETAIN_DO_NOT_SEND: never send retained messages
     """
 
+    names: list
+
     # retain handling options
     RETAIN_SEND_ON_SUBSCRIBE, RETAIN_SEND_IF_NEW_SUB, RETAIN_DO_NOT_SEND = range(0, 3)
 
@@ -1346,7 +1348,7 @@ class MQTTMessage(object):
     )
 
     def __init__(self, mid=0, topic=b""):
-        self.timestamp = 0
+        self.timestamp = 0.0
         self.state = mqtt_ms_invalid
         self.dup = False
         self.mid = mid
@@ -2039,36 +2041,15 @@ class Client(object):
         if self._ssl:
             # SSL is only supported when SSLContext is available (implies Python >= 2.7.9 or >= 3.2)
 
-            verify_host = not self._tls_insecure
-            try:
-                # Try with server_hostname, even it's not supported in certain scenarios
-                sock = self._ssl_context.wrap_socket(
-                    sock,
-                    server_hostname=self._host,
-                    do_handshake_on_connect=False,
-                )
-            except ssl.CertificateError:
-                # CertificateError is derived from ValueError
-                raise
-            except ValueError:
-                # Python version requires SNI in order to handle server_hostname, but SNI is not available
-                sock = self._ssl_context.wrap_socket(
-                    sock,
-                    do_handshake_on_connect=False,
-                )
-            else:
-                # If SSL context has already checked hostname, then don't need to do it again
-                if (
-                    hasattr(self._ssl_context, "check_hostname")
-                    and self._ssl_context.check_hostname
-                ):
-                    verify_host = False
+            self._ssl_context.check_hostname = not self._tls_insecure
+            sock = self._ssl_context.wrap_socket(
+                sock,
+                server_hostname=self._host,
+                do_handshake_on_connect=False,
+            )
 
             sock.settimeout(self._keepalive)
             sock.do_handshake()
-
-            if verify_host:
-                ssl.match_hostname(sock.getpeercert(), self._host)
 
         if self._transport == "websockets":
             sock.settimeout(self._keepalive)
@@ -2133,8 +2114,9 @@ class Client(object):
 
         # used to check if there are any bytes left in the (SSL) socket
         pending_bytes = 0
-        if hasattr(self._sock, "pending"):
-            pending_bytes = self._sock.pending()
+        pending = getattr(self._sock, "pending", None)
+        if callable(pending):
+            pending_bytes = pending()
 
         # if bytes are pending do not wait in select
         if pending_bytes > 0:
@@ -2262,7 +2244,7 @@ class Client(object):
         else:
             message = MQTTMessage(local_mid, topic)
             message.timestamp = time_func()
-            message.payload = local_payload
+            message.payload = bytes(local_payload)
             message.qos = qos
             message.retain = retain
             message.dup = False
@@ -4871,6 +4853,8 @@ class WebsocketWrapper(object):
             websocket_headers.update(extra_headers)
         elif callable(extra_headers):
             websocket_headers = extra_headers(websocket_headers)
+            if not isinstance(websocket_headers, dict):
+                raise TypeError("WebSocket header callback must return a dictionary")
 
         header = "\r\n".join(
             [

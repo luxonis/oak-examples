@@ -1,5 +1,6 @@
 from typing import List
 import depthai as dai
+from depthai_nodes import GatheredData
 
 from depthai_nodes import SECONDARY_COLOR
 from depthai_nodes.utils import AnnotationHelper
@@ -24,13 +25,15 @@ class AnnotationNode(dai.node.ThreadedHostNode):
 
     def run(self) -> None:
         while self.isRunning():
-            gather_data_msg: dai.Buffer = self.input.get()
+            gather_data_msg = self.input.get()
+            if not isinstance(gather_data_msg, GatheredData):
+                raise TypeError("Expected gathered barcode results")
 
             img_detections_extended_msg: dai.ImgDetections = (
                 gather_data_msg.reference_data
             )
 
-            msg_group_list: List[dai.MessageGroup] = gather_data_msg.gathered
+            msg_group_list: List[dai.MessageGroup] = gather_data_msg.items
 
             annotations = AnnotationHelper()
 
@@ -50,9 +53,12 @@ class AnnotationNode(dai.node.ThreadedHostNode):
                 annotations.draw_rectangle((xmin, ymin), (xmax, ymax))
 
                 barcode_text = ""
-                if "0" in msg_group:
-                    buf_msg: dai.Buffer = msg_group["0"]
-                    barcode_text = buf_msg.getData().decode("utf-8", errors="ignore")
+                message_names = sorted(msg_group.getMessageNames())
+                if message_names:
+                    buf_msg: dai.Buffer = msg_group[message_names[0]]
+                    barcode_text = (
+                        buf_msg.getData().tobytes().decode("utf-8", errors="ignore")
+                    )
 
                 if barcode_text:
                     annotations.draw_text(

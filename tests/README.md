@@ -18,6 +18,36 @@ Custom frontend tests require Node.js 22+ and npm. The peripheral Docker image i
 
 Both workflows default to **Python 3.12**. Set `python_version` to `3.10`, `3.12`, `3.14`, or `all` for Linux peripheral tests. PR tests, Windows/macOS jobs, and standalone runners use 3.12; standalone app runtimes are defined in `oakapp.toml`.
 
+## Per-example Pyright checks
+
+The **Example Pyright** workflow checks changed examples on PRs to `main`, without
+hardware or a `testable` label. Changes to the runner, test tooling or workflow check
+all examples; manual runs also check all examples. **Example Pyright checks** is the
+aggregate status for branch protection.
+
+Each requirements file gets its own fresh uv environment with no SDK overrides.
+Python comes from the nearest `.python-version`, defaulting to 3.12. Pyright runs
+outside that environment and checks all its Python files without executing them.
+[scripts/pyrightconfig.json](../scripts/pyrightconfig.json) enables missing attributes,
+imports, undefined names and invalid type expressions; argument and call checks are
+currently off. This complements the runtime tests below.
+
+On Linux, with uv and Python 3.12 installed, run from the repository root:
+
+```bash
+python -m pip install -r tests/requirements-pyright.txt
+python scripts/check_examples_pyright.py run --example apps/data-collection --output /tmp/pyright-data-collection
+```
+
+Use a fresh output directory for each run. `plan` lists every environment;
+`plan --base origin/main` selects committed changes through `HEAD`. Reports include
+Pyright diagnostics, setup logs and resolved package versions; CI also annotates errors.
+
+Device Script files receive scoped declarations for their injected `node` global.
+Optional `requirements-typing.txt` files supply type stubs without changing runtime
+dependencies. `pyright-environment.json` can name packages supplied by an OAK base
+image; Docker copies their sources from that image without executing ARM code.
+
 ## Usage
 
 If you want to run the tests locally we recommend you navigate to the root directory and then run the same command that is running in the Dockerfile:

@@ -54,7 +54,7 @@ class NNDetectionController:
         self._nn.inputs["texts"].setReusePreviousMessage(True)
         self._nn.inputs["image_prompts"].setReusePreviousMessage(True)
 
-        parser = self._nn.getParser(0)
+        parser = self._nn.getParser(dai.node.DetectionParser)
         self._parser_config_q = parser.inputConfig.createInputQueue()
         # Runtime configs replace both thresholds; preserve the model's NMS setting.
         self._iou_threshold = parser.initialConfig.iouThreshold
@@ -124,7 +124,7 @@ class NNDetectionController:
         """Get tensor data type based on model precision."""
         if self._precision == "fp16":
             return dai.TensorInfo.DataType.FP16
-        return dai.TensorInfo.DataType.U8
+        return dai.TensorInfo.DataType.U8F
 
     @staticmethod
     def _make_nn_data(

@@ -52,6 +52,10 @@ This is the repository reference for DeepSORT-style tracking using detector outp
 - `REQ_WIDTH = 1024` and `REQ_HEIGHT = 768` are chosen deliberately for the two-stage crop flow.
 - Tracking quality depends on both the detector and embedding model, not on one stage alone.
 
+## Non-Obvious Repo Conventions
+
+- This copy of DeepSORT accepts embeddings from the OAK ReID network only. Unused host TensorFlow, PyTorch and CLIP embedder modules are removed; `update_tracks` rejects missing embeddings.
+
 ## Related Examples
 
 - [neural-networks/object-tracking/people-tracker](https://github.com/luxonis/oak-examples/tree/main/neural-networks/object-tracking/people-tracker): use this when you want person tracking with the built-in tracker and counting logic

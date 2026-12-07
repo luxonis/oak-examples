@@ -1,3 +1,4 @@
+from typing import cast
 import logging
 
 import argparse as argparse
@@ -122,11 +123,11 @@ async def main():
                     offset_ns = current_offset_ns
                 for queue, channel in frame_queues:
                     if queue is not None and queue.has():
-                        msg = queue.get()
+                        msg = cast(dai.ImgFrame, queue.get())
                         sec, nsec = capture_stamp(msg, offset_ns)
                         await send_frame(server, msg.getCvFrame(), sec, nsec, channel)
                 if pcl_q is not None and pcl_q.has():
-                    pcl_data = pcl_q.get()
+                    pcl_data = cast(dai.PointCloudData, pcl_q.get())
                     sec, nsec = capture_stamp(pcl_data, offset_ns)
                     pcl_processed = process_pointcloud(
                         pcl_data.getPoints(), downsample_pcl

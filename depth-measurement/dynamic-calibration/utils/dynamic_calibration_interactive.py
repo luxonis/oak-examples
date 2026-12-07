@@ -1,3 +1,4 @@
+from typing import cast
 import logging
 from collections import deque
 import numpy as np
@@ -5,7 +6,7 @@ import cv2
 import time
 
 import depthai as dai
-from helper_functions import (
+from .helper_functions import (
     update_master_frame,
     overlay_coverage_on_gray,
     draw_recalibration_message,
@@ -119,6 +120,7 @@ collectFrames = False
 depthDiff = []
 rotationDiff = []
 displayTimer = time.time()
+start_time = displayTimer
 state = ""
 logger.info(
     "<<< -----------------------------|Introduction|------------------------------->>>"
@@ -158,8 +160,10 @@ with pipeline:
         M = np.array(
             running_calibration.getCameraIntrinsics(dai.CameraBoardSocket.CAM_B)
         )
-        coverage = coverage_output.tryGet()
-        calibration_result = calibration_output.tryGet()
+        coverage = cast(dai.CoverageData | None, coverage_output.tryGet())
+        calibration_result = cast(
+            dai.DynamicCalibrationResult | None, calibration_output.tryGet()
+        )
 
         fourthFrame = np.zeros((800, 1280, 3), dtype=np.uint8)
         if in_disp:
@@ -414,7 +418,7 @@ with pipeline:
                     dai.DynamicCalibrationControl.Commands.CalibrationQuality(True)
                 )
             )
-            quality = quality_output.get()
+            quality = cast(dai.CalibrationQuality, quality_output.get())
             state = "Calibration check"
             finalDisplay = True
             depthDiff = getattr(quality.qualityData, "depthErrorDifference", []).copy()
@@ -439,13 +443,13 @@ with pipeline:
                     dai.DynamicCalibrationControl.Commands.LoadImage()
                 )
             )
-            coverage = coverage_output.tryGet()
+            coverage = cast(dai.CoverageData | None, coverage_output.tryGet())
             command_input.send(
                 dai.DynamicCalibrationControl(
                     dai.DynamicCalibrationControl.Commands.CalibrationQuality(True)
                 )
             )
-            quality = quality_output.get()
+            quality = cast(dai.CalibrationQuality, quality_output.get())
             state = "Calibration check"
             depthDiff = getattr(quality.qualityData, "depthErrorDifference", []).copy()
             rotationDiff = getattr(quality.qualityData, "rotationChange", []).copy()

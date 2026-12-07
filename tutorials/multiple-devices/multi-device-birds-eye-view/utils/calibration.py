@@ -1,3 +1,4 @@
+from typing import cast
 import logging
 from datetime import timedelta
 from pathlib import Path
@@ -103,7 +104,10 @@ def calibrate(
             "Point the cameras at a shared textured scene and keep them still."
         )
         control_queue.send(dai.beta.MultiDeviceCalibrationControl.start())
-        result = result_queue.get(timedelta(minutes=3))
+        result = cast(
+            dai.beta.MultiDeviceCalibrationResult | None,
+            result_queue.get(timedelta(minutes=3)),
+        )
 
     if result is None:
         raise RuntimeError("Calibration timed out")

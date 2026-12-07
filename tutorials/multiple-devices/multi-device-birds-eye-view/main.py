@@ -1,10 +1,14 @@
 """Calibrate several OAK devices, find the ground plane with the AutoSupportPlane node
 and project all cameras onto that plane with the Stitching node (bird's-eye view)."""
 
+from typing import cast
+
+
 import logging
 from datetime import timedelta
 
 import depthai as dai
+from depthai_nodes.message import AutoSupportPlaneResult
 import numpy as np
 from depthai_nodes.node import (
     AutoSupportPlane,
@@ -80,13 +84,13 @@ def estimate_ground_plane(device_infos, origin_id, origin_socket, fps):
         pipeline.start()
         logger.info("Pipeline started.")
         logger.info("Searching for the ground plane...")
-        result = results.get(timedelta(seconds=60))
+        result = cast(AutoSupportPlaneResult | None, results.get(timedelta(seconds=60)))
 
     if result is None:
         raise RuntimeError(
             "No ground plane result. Check that the origin device has a working IMU."
         )
-    if not result.passed:
+    if not result.passed or result.plane is None:
         raise RuntimeError(
             "No ground plane found. The origin device must see the floor."
         )
