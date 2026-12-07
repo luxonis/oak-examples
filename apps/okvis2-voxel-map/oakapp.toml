@@ -1,0 +1,31 @@
+identifier = "com.example.apps.okvis2-voxel-map"
+entrypoint = ["/entrypoint.sh", "python3", "-u", "/app/main.py"]
+app_version = "1.0.0"
+assign_frontend_port = true
+
+# Runtime libraries of the OKVIS2-X live runner (Debian 12 packages) and the Python requirements.
+prepare_container = [
+    { type = "RUN", command = "apt-get update -qq && apt-get install -qy --no-install-recommends libboost-filesystem1.74.0 libopencv-core406 libopencv-imgproc406 libopencv-imgcodecs406 libopencv-features2d406 libopencv-calib3d406 libgoogle-glog0v6 libcholmod3 libopenblas0-openmp liblapack3 libgomp1 libgeographiclib23 libpcl-io1.13 libpcl-common1.13 && rm -rf /var/lib/apt/lists/*" },
+    { type = "COPY", source = "./requirements.txt", target = "./requirements.txt" },
+    { type = "RUN", command = "python3.12 -m pip install -r /app/requirements.txt --break-system-packages" },
+]
+
+# Compilers and headers for building OKVIS2-X on the device; this layer is not part of the app image.
+prepare_build_container = [
+    { type = "RUN", command = "apt-get update -qq && apt-get install -qy --no-install-recommends build-essential cmake ninja-build git ca-certificates pkg-config libeigen3-dev libopencv-dev libboost-filesystem-dev libboost-dev libgoogle-glog-dev libsuitesparse-dev libopenblas-openmp-dev libgeographiclib-dev libpcl-dev" },
+]
+
+# Clones OKVIS2-X at a fixed commit, applies the patches in native/ and builds okvis_live
+# (skipped when a prebuilt aarch64 native/bin/okvis_live is present).
+build_steps = ["bash /app/native/build.sh"]
+
+depthai_models = { yaml_path = "./depthai_models" }
+
+[base_image]
+api_url = "https://quay.io"
+service = "quay.io"
+oauth_url = "https://quay.io/v2/auth"
+auth_type = "repository"
+auth_name = "luxonis/oakapp-base"
+image_name = "luxonis/oakapp-base"
+image_tag = "1.5.2"

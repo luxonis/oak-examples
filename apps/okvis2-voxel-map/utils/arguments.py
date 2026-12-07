@@ -1,0 +1,78 @@
+import argparse
+
+
+def initialize_argparser():
+    """Initialize the argument parser for the script."""
+    parser = argparse.ArgumentParser(
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter
+    )
+    parser.description = (
+        "Builds a 3D voxel map from stereo depth placed by OKVIS2-X SLAM on the mono pair (CAM_B + CAM_C) "
+        "and the IMU, and places people detected on the colour camera (CAM_A) in that map. Streams the "
+        "camera view, detections and the map to the DepthAI Visualizer."
+    )
+    parser.add_argument(
+        "-d",
+        "--device",
+        help="Optional name, DeviceID or IP of the camera to connect to.",
+        required=False,
+        default=None,
+        type=str,
+    )
+    parser.add_argument(
+        "--fps",
+        help="Frame rate of the stereo pair, fed to the SLAM and the stereo depth.",
+        default=15,
+        type=float,
+    )
+    parser.add_argument(
+        "--slam-size",
+        help="Resolution of the frames the SLAM tracks, as WIDTHxHEIGHT.",
+        default="640x400",
+        type=str,
+    )
+    parser.add_argument(
+        "--imu",
+        help=(
+            "auto: use the IMU when the device calibration has the camera-to-IMU transform, else run the "
+            "SLAM vision-only. assume-aligned: without that transform, take the IMU axes as the left camera's. "
+            "off: vision-only."
+        ),
+        choices=["auto", "assume-aligned", "off"],
+        default="auto",
+    )
+    parser.add_argument(
+        "--voxel-size", help="Voxel edge length in metres.", default=0.1, type=float
+    )
+    parser.add_argument(
+        "--max-range",
+        help="Depth beyond this distance in metres is not added to the map.",
+        default=4.0,
+        type=float,
+    )
+    parser.add_argument(
+        "--cloud-fps",
+        help="Depth frames per second added to the voxel map.",
+        default=5.0,
+        type=float,
+    )
+    parser.add_argument(
+        "--classes",
+        help="Comma-separated detector classes to place in the map.",
+        default="person",
+        type=str,
+    )
+    parser.add_argument(
+        "--max-exposure-ms",
+        help="Auto-exposure limit of the mono pair in milliseconds (short exposures keep features sharp when moving).",
+        default=8.0,
+        type=float,
+    )
+    parser.add_argument(
+        "--save-ply",
+        help="Write the occupied voxel centres to this PLY file when the app stops.",
+        default=None,
+        type=str,
+    )
+    args = parser.parse_args()
+    return parser, args
