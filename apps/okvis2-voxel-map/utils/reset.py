@@ -1,4 +1,5 @@
-"""Restarts the SLAM when it has lost track for too long or diverged, and starts the map over with it.
+"""Restarts the SLAM when it has lost track for too long, diverged or uses too much memory, and starts the map
+over with it.
 
 A fresh okvis_live frees the memory the old one held (it keeps every keyframe) and starts a new SLAM world
 frame. Poses of the new run cannot be related to the old map, so the voxel map, the trajectory and the
@@ -21,8 +22,12 @@ def segment_path(path, n):
 
 
 class SlamResetter:
-    def __init__(self, slam, mapper, objects, lost_s, save_ply=None):
+    def __init__(self, slam, mapper, objects, lost_s, save_ply=None, max_rss_mib=0):
         self.slam = slam
+        self.max_rss_mib = float(
+            max_rss_mib
+        )  # okvis_live memory that starts a new SLAM run; 0: no limit
+        self._rss_checked = 0.0
         self.mapper = mapper
         self.objects = objects
         self.watchdog = SlamWatchdog(lost_s)
@@ -55,6 +60,13 @@ class SlamResetter:
             self._waiting_since = None
             logger.info(f"SLAM tracking again {self.reinit_s[-1]} s after the reset.")
         reason = self.watchdog.reason(now)
+        if reason is None and self.max_rss_mib > 0 and now - self._rss_checked >= 1.0:
+            self._rss_checked = now
+            rss = rss_mib(self.slam.pid())
+            if rss is not None and rss > self.max_rss_mib:
+                reason = (
+                    f"okvis_live memory {rss:.0f} MiB over {self.max_rss_mib:.0f} MiB"
+                )
         if reason is None and not self.slam.alive():
             if not self.enabled:
                 raise RuntimeError(f"The SLAM process stopped: {self.slam.error}")

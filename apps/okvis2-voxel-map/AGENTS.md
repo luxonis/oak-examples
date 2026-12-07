@@ -66,7 +66,7 @@ RVC4 standalone app that builds a 3D voxel map from NeuralDepth (or StereoDepth)
 
 - `Safe to change:` voxel size, max range, cloud rate, classes to place, colours, map publish rate, merge radius and sightings in `utils/objects.py`
 - `Depth options:` `--depth neural-large|neural-medium|neural-small|stereo`, `--depth-confidence` (NeuralDepth only)
-- `SLAM options:` `--reset-after-lost` (seconds; 0 disables the reset), `--slam-detection-threshold`; under `oakctl` pass options in `APP_ARGS`
+- `SLAM options:` `--reset-after-lost` (seconds; 0 disables the reset), `--slam-max-memory` (MiB; 0: no limit), `--slam-detection-threshold`; under `oakctl` pass options in `APP_ARGS`
 - `Requires care:` frame transforms in `main.py` and `MapNode` (depth is in the rectified left frame, detections in the `CAM_A` frame, the SLAM sensor frame is the IMU or `CAM_B`), timestamp clocks (all host-synchronised `getTimestamp()`), `--slam-size` (OKVIS detection threshold scales with width)
 - `Likely to break if changed blindly:` the stdin/stdout record layout shared by `utils/slam.py` and `native/okvis_live.cpp`, the OKVIS commit and patches in `native/`, the apt package lists in `oakapp.toml`
 
@@ -83,7 +83,7 @@ RVC4 standalone app that builds a 3D voxel map from NeuralDepth (or StereoDepth)
 - Without IMU extrinsics in the calibration the SLAM runs vision-only; the map is then in the first left camera frame (y down), not gravity aligned.
 - Depth from the 7.5 cm baseline is only reliable to a few metres; `--max-range` defaults to 4 m. In dark or textureless scenes NeuralDepth at confidence 156 keeps very little depth; lower `--depth-confidence` or try `--depth stereo`.
 - Clouds and detections are dropped while tracking is lost or when no pose is available within 3 s.
-- OKVIS2-X never frees keyframes. `native/okvis2x.patch` drops their pixels (about 0.1 MiB left per keyframe), and a reset after `--reset-after-lost` seconds of lost tracking restarts `okvis_live`; the map, trajectory and objects start over in the new SLAM world frame. Memory still grows slowly while tracking keeps adding keyframes.
+- OKVIS2-X never frees keyframes. `native/okvis2x.patch` drops their pixels (about 0.1 MiB left per keyframe), and a reset after `--reset-after-lost` seconds of lost tracking restarts `okvis_live`, as does `okvis_live` passing `--slam-max-memory`; the map, trajectory and objects start over in the new SLAM world frame. With marginal tracking nearly every frame is a keyframe, so without the memory limit `okvis_live` grows by about 1.5 MiB/s.
 
 ## Non-Obvious Repo Conventions
 

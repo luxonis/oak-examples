@@ -182,6 +182,21 @@ class ResetterTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             off.check()
 
+    def test_too_much_slam_memory_starts_a_new_run(self):
+        import utils.reset as reset
+
+        r = SlamResetter(FakeSlam(), self.mapper, self.objects, 3.0, max_rss_mib=1000)
+        r.start()
+        real = reset.rss_mib
+        try:
+            reset.rss_mib = lambda pid="self": 900.0
+            self.assertIsNone(r.check(time.monotonic() + 2))
+            reset.rss_mib = lambda pid="self": 1100.0
+            self.assertIn("memory 1100 MiB", r.check(time.monotonic() + 4))
+        finally:
+            reset.rss_mib = real
+        self.assertEqual(r.resets, 1)
+
     def test_segment_names(self):
         self.assertEqual(segment_path("/x/map.ply", 2), Path("/x/map.2.ply"))
 

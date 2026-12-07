@@ -106,6 +106,15 @@ def initialize_argparser():
         type=float,
     )
     parser.add_argument(
+        "--slam-max-memory",
+        help=(
+            "Restart the SLAM (and the map) when okvis_live uses more than this many MiB. OKVIS2-X keeps every "
+            "keyframe, and with weak tracking nearly every frame becomes one. 0: no limit."
+        ),
+        default=1024,
+        type=float,
+    )
+    parser.add_argument(
         "--save-ply",
         help=(
             "Write the occupied voxel centres to this PLY file when the app stops, and the map of each SLAM run "

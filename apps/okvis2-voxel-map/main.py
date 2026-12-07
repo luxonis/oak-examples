@@ -112,7 +112,12 @@ mapper = Mapper(
 objects = ObjectMap(T_S_B @ T_B_A, max_range=2 * args.max_range)
 slam = OkvisRunner(NATIVE_BIN / "okvis_live", OKVIS_CONFIG, None, T_SC0 is not None)
 resetter = SlamResetter(
-    slam, mapper, objects, args.reset_after_lost, save_ply=args.save_ply
+    slam,
+    mapper,
+    objects,
+    args.reset_after_lost,
+    save_ply=args.save_ply,
+    max_rss_mib=args.slam_max_memory,
 )
 slam.on_pose = resetter.on_pose
 

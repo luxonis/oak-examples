@@ -47,6 +47,10 @@ Here is a list of all available parameters:
                       Restart the SLAM once tracking has been lost for this many seconds, or at once when its
                       estimate diverges (implausible speed or position). The voxel map and the placed objects
                       start over with it. 0 disables the reset. (default: 3.0)
+--slam-max-memory SLAM_MAX_MEMORY
+                      Restart the SLAM (and the map) when okvis_live uses more than this many MiB. OKVIS2-X keeps
+                      every keyframe, and with weak tracking nearly every frame becomes one. 0: no limit.
+                      (default: 1024)
 --save-ply SAVE_PLY   Write the occupied voxel centres to this PLY file when the app stops, and the map of each
                       SLAM run before a reset to NAME.1.ply, NAME.2.ply, ... (default: None)
 ```
@@ -62,7 +66,7 @@ The Visualizer shows two groups: `camera` (colour stream, detections, status tex
   - `native/okvis2x.patch` drops the pixels of each frame once its keypoints are extracted (OKVIS reads only the image size after that), which cuts a keyframe from about 0.6–0.8 MiB to about 0.1 MiB.
   - When tracking has been lost for `--reset-after-lost` seconds (default 3; 0 turns it off), or when the estimate diverges (faster than 8 m/s for three poses in a row outside a loop closure, a position more than 1 km out, or no pose at all for 5 s), the app restarts `okvis_live`. That frees its memory and starts a new SLAM world frame.
   - The new world frame cannot be related to the old one, so the voxel map, the trajectory and the placed objects start over with it. With `--save-ply map.ply` the map of each finished SLAM run is written to `map.1.ply`, `map.2.ply`, ... before it is cleared. The log line `SLAM reset N` gives the reason and the memory `okvis_live` used, and the status overlay shows the number of resets.
-  - Memory still grows slowly while tracking keeps adding keyframes (one per new view, about 0.1 MiB each).
+  - While tracking is only marginal (few matched keypoints, as on a static, low-texture view), OKVIS still makes nearly every frame a keyframe, so memory grows by about 1.5 MiB/s at 10 fps even with the patch. `--slam-max-memory` (default 1024 MiB) restarts the SLAM run when `okvis_live` passes that limit, so memory stays bounded at the cost of starting the map over.
 - **Objects.** `SpatialDetectionNetwork` reports a 3D position for each detection: the median of the depth inside the central 30% of the box, in the colour camera frame. The app moves it into the SLAM world frame with the camera-to-camera calibration and the pose at the detection's timestamp. It merges it with an earlier object of the same class within 0.6 m. An object is shown after three sightings.
   - The drone code intersected the box's ray with the voxel map instead. That needs the map to already cover the object, and it gives nothing in front of empty space. Depth at the box uses the same depth frame, works the first time an object is seen, and keeps the map and the objects independent.
 
