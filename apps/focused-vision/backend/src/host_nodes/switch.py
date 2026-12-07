@@ -11,7 +11,7 @@ class Switch(dai.node.HostNode):
         self.no_detections = self.createOutput()
         self.rgb = self.createOutput()
 
-    def build(self, node_out: dai.Node.Output, rgb_out: dai.Node.Output) -> "Router":
+    def build(self, node_out: dai.Node.Output, rgb_out: dai.Node.Output) -> "Switch":
         self.link_args(node_out, rgb_out)
         self.sendProcessingToPipeline(True)
         return self

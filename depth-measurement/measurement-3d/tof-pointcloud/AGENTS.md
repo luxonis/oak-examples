@@ -43,6 +43,7 @@ This is the ToF-specific depth and point-cloud tuning demo in the repo. Use it w
 
 - The entire example lives in [main.py](main.py).
 - `camera_pipeline()` builds one `dai.node.ToF` pipeline on `CAM_A`.
+- An explicit `ToFDepthConfidenceFilter` feeds the ToF image filters. Its `inputConfig` receives confidence updates; `rawDepth` remains the unfiltered comparison stream.
 - The Tkinter `FilterGUI` owns the runtime controls for:
   - ToF base configuration
   - ToF confidence filter
