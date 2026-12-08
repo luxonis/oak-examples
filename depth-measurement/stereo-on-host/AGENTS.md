@@ -19,6 +19,7 @@ Host-side stereo benchmark example. It compares device `StereoDepth` disparity a
 
 ## Quick Facts
 
+- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
 - `Entrypoint:` [main.py](main.py)
 - `Host stereo node:` [utils/host_stereo_sgbm.py](utils/host_stereo_sgbm.py)
 - `SSIM node:` [utils/host_ssim.py](utils/host_ssim.py)

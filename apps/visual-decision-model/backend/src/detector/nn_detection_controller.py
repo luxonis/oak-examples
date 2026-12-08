@@ -136,7 +136,7 @@ class NNDetectionController:
         """Get tensor data type based on model precision."""
         if self._precision == "fp16":
             return dai.TensorInfo.DataType.FP16
-        return dai.TensorInfo.DataType.U8
+        return dai.TensorInfo.DataType.U8F
 
     @staticmethod
     def _make_nn_data(
