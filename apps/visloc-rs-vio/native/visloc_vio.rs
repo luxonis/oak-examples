@@ -1,9 +1,8 @@
 //! visloc-rs VIO + sparse mapper behind a stdin/stdout pipe.
 //!
 //! Derived from visloc-rs `examples/oak4_live.rs` (MIT OR Apache-2.0, see
-//! LICENSE-MIT and LICENSE-APACHE next to this file) via the visloc adapter in
-//! luxonis/oak4-ffc-drone-kit. Built as a visloc-basalt example against the
-//! pinned visloc-rs revision; see build.sh.
+//! LICENSE-MIT and LICENSE-APACHE next to this file). Built as a visloc-basalt
+//! example against the pinned visloc-rs revision; see build.sh.
 //!
 //! Input, per frame: one JSON header line, then `cameras` GRAY8 640x400 images
 //! (undistorted, pinhole). Output, per frame: one JSON line with the IMU pose
