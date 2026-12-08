@@ -1,7 +1,15 @@
 KNOWN_FAILING = {
     "apps/measure-anything": {
-        "reason": "Requires an OAK4 with RGB, stereo depth, and an accelerometer",
-        "rules": {"and": [{"platform": ["rvc2"]}]},
+        "reason": (
+            "Requires an OAK4 with RGB, stereo depth, and an accelerometer; "
+            "pinned SciPy 1.15.3 and NumPy 2.2.6 lack Python 3.14 wheels"
+        ),
+        "rules": {
+            "or": [
+                {"platform": ["rvc2"]},
+                {"python_version": ["3.14"]},
+            ]
+        },
     },
     "apps/focused-vision": {
         "reason": "RVC4 models required.",
