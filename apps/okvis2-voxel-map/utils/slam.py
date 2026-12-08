@@ -141,11 +141,15 @@ class SlamWatchdog:
             self.diverged = f"position {np.round(p, 1).tolist()} m"
         elif self.last is not None and t_ns > self.last[0]:
             dt = (t_ns - self.last[0]) * 1e-9
-            speed = float(np.linalg.norm(p - self.last[1])) / dt
+            step = float(np.linalg.norm(p - self.last[1]))
+            speed = step / dt
             if speed > self.MAX_SPEED_M_S and not flags & RECOGNISED_PLACE:
                 self.bad_steps += 1
                 if self.bad_steps >= self.BAD_STEPS:
-                    self.diverged = f"speed {speed:.1f} m/s"
+                    self.diverged = (
+                        f"speed {speed:.1f} m/s ({step:.2f} m in {dt * 1000:.0f} ms, "
+                        f"now at {np.round(p, 2).tolist()} m)"
+                    )
             else:
                 self.bad_steps = 0
         self.last = (t_ns, p)
