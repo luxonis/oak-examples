@@ -1,0 +1,16 @@
+# Python virtual environments
+venv/
+.venv/
+
+# Documentation
+README.md
+media/
+
+# VCS
+.git/
+.github/
+.gitlab/
+
+# OKVIS2-X sources and build tree (only okvis/bundle/ is needed at runtime)
+okvis/OKVIS2-X/
+okvis/build-arm64/

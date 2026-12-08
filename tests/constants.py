@@ -41,6 +41,15 @@ KNOWN_FAILING = {
             ],
         },
     },
+    "apps/okvis2-vislam": {
+        "reason": "RVC4 standalone only (builds the OKVIS2-X SLAM runner on the device); peripheral mode and RVC2 are unsupported",
+        "rules": {
+            "or": [
+                {"mode": ["peripheral"]},
+                {"platform": ["rvc2"]},
+            ],
+        },
+    },
     "apps/visual-decision-model": {
         "reason": "RVC4 standalone only; peripheral mode and RVC2 are unsupported",
         "rules": {
@@ -207,4 +216,6 @@ STARTUP_TIMEOUT_SECONDS = {
     # A cold build downloads the GGUF models and the frontend toolchain.
     "apps/llamacpp-vlm": 900,
     "apps/visual-decision-model": 900,
+    # A cold build compiles OKVIS2-X on the device.
+    "apps/okvis2-vislam": 3600,
 }
