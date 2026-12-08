@@ -79,6 +79,8 @@ class SlamResetter:
         now = time.monotonic() if now is None else now
         rss = rss_mib(self.slam.pid())
         st = self.mapper.state()
+        # The status overlay reads these from the map node thread: set the record before the count it goes with.
+        self.last = (now, reason)
         self.resets += 1
         logger.warning(
             f"SLAM reset {self.resets}: {reason}. okvis_live RSS before {rss if rss is None else round(rss)} MiB, "
@@ -93,14 +95,16 @@ class SlamResetter:
         self.mapper.clear()
         self.objects.clear()
         self.watchdog.reset(now)
-        self.last = (now, reason)
         self._waiting_since = time.monotonic()
         self.slam.start()
 
     def status(self, now=None):
         """A line for the status overlay, or None."""
-        if not self.resets:
+        resets, last = (
+            self.resets,
+            self.last,
+        )  # one snapshot: a reset may be under way in another thread
+        if not resets or last is None:
             return None
         now = time.monotonic() if now is None else now
-        ago = now - self.last[0]
-        return f"SLAM resets: {self.resets} (last {ago:.0f} s ago: {self.last[1]})"
+        return f"SLAM resets: {resets} (last {now - last[0]:.0f} s ago: {last[1]})"

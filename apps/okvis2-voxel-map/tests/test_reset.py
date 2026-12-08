@@ -197,6 +197,13 @@ class ResetterTests(unittest.TestCase):
             reset.rss_mib = real
         self.assertEqual(r.resets, 1)
 
+    def test_status_while_a_reset_is_half_done(self):
+        r = SlamResetter(FakeSlam(), self.mapper, self.objects, 3.0)
+        r.resets = 1  # the count as another thread may see it before the record
+        self.assertIsNone(r.status())
+        r.reset("test")
+        self.assertIn("SLAM resets: 2", r.status())
+
     def test_segment_names(self):
         self.assertEqual(segment_path("/x/map.ply", 2), Path("/x/map.2.ply"))
 
