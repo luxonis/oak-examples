@@ -2,10 +2,22 @@ identifier = "com.example.apps.okvis2-vislam"
 entrypoint = ["/entrypoint.sh", "bash", "-c", "python3 -u /app/main.py $OKVIS_ARGS"]
 app_version = "1.0.0"
 
+# Runtime libraries of okvis_live (Debian 12 packages; a bundle from okvis/build.sh carries its own in
+# okvis/bundle/lib) and the Python requirements.
 prepare_container = [
+    { type = "RUN", command = "apt-get update -qq && apt-get install -qy --no-install-recommends libboost-filesystem1.74.0 libopencv-core406 libopencv-imgproc406 libopencv-imgcodecs406 libopencv-features2d406 libopencv-calib3d406 libgoogle-glog0v6 libcholmod3 libopenblas0-openmp liblapack3 libgomp1 libgeographiclib23 libpcl-io1.13 libpcl-common1.13 && rm -rf /var/lib/apt/lists/*" },
     { type = "COPY", source = "./requirements.txt", target = "./requirements.txt" },
     { type = "RUN", command = "python3.12 -m pip install -r /app/requirements.txt --break-system-packages" },
 ]
+
+# Compilers and headers for building OKVIS2-X on the device; this layer is not part of the app image.
+prepare_build_container = [
+    { type = "RUN", command = "apt-get update -qq && apt-get install -qy --no-install-recommends build-essential cmake ninja-build git ca-certificates pkg-config libeigen3-dev libopencv-dev libboost-filesystem-dev libboost-dev libgoogle-glog-dev libsuitesparse-dev libopenblas-openmp-dev libgeographiclib-dev libpcl-dev" },
+]
+
+# Builds okvis_live on the device from OKVIS2-X at a fixed commit with okvis/patches/ applied, unless a
+# prebuilt okvis/bundle/ from okvis/build.sh is present.
+build_steps = ["bash /app/okvis/build_on_device.sh"]
 
 [base_image]
 api_url = "https://quay.io"

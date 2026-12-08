@@ -43,13 +43,17 @@ Here is a list of all available parameters:
 
 ### 1. Build OKVIS2-X for the device
 
-`okvis_live`, the small OKVIS2-X runner this example talks to, is not committed: build it once with
+`okvis_live`, the small OKVIS2-X runner this example talks to, is not committed. There are two ways to get it.
+
+**On the device (default).** With no `okvis/bundle/okvis_live`, `oakctl app run .` builds it while it builds the app. `okvis/build_on_device.sh` clones OKVIS2-X at the pinned commit, applies `okvis/patches/` and compiles against the Debian 12 packages that `oakapp.toml` installs. The first run takes about 13 minutes on an OAK 4 (about 10 of them compiling OKVIS2-X); later runs reuse the cached build layer.
+
+**Cross-compiled on a PC (faster).** Build it once with
 
 ```bash
 ./okvis/build.sh
 ```
 
-The script:
+and the on-device build is skipped. The script:
 
 1. clones OKVIS2-X at the commit the patches apply to, with its submodules;
 2. applies `okvis/patches/`;

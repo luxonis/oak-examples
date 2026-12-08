@@ -26,7 +26,7 @@ This is the reference for running a third-party C++ SLAM system on the OAK 4 CPU
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
 - `Runs on:` RVC4 standalone
-- `Requires:` OAK 4 with stereo on `CAM_B`/`CAM_C` and an IMU; device calibration with IMU extrinsics; `okvis/bundle/` built by [okvis/build.sh](okvis/build.sh)
+- `Requires:` OAK 4 with stereo on `CAM_B`/`CAM_C` and an IMU; device calibration with IMU extrinsics; `okvis_live` is compiled on the device during the first `oakctl app run .` (about 13 minutes), or cross-built into `okvis/bundle/` by [okvis/build.sh](okvis/build.sh)
 - `Input:` `CAM_B` + `CAM_C` GRAY8 (default 640x400 at 15 fps), IMU accelerometer + gyroscope at 200 Hz
 - `Output:` `Camera (CAM_B)`, `Tracking status`, `Trajectory`, `Landmarks`
 - `Models:` none
@@ -39,7 +39,8 @@ This is the reference for running a third-party C++ SLAM system on the OAK 4 CPU
 - [utils/slam_node.py](utils/slam_node.py): host node feeding OKVIS and building Visualizer messages
 - [utils/okvis_process.py](utils/okvis_process.py): `okvis_live` subprocess and its binary record protocol
 - [okvis/okvis_live.cpp](okvis/okvis_live.cpp): the C++ side of the protocol
-- [okvis/build.sh](okvis/build.sh): cross-build and bundling
+- [okvis/build_on_device.sh](okvis/build_on_device.sh): on-device build of `okvis_live` (an `oakapp.toml` build step)
+- [okvis/build.sh](okvis/build.sh): optional cross-build and bundling on an x86-64 PC
 - [okvis/okvis2_template.yaml](okvis/okvis2_template.yaml): estimator settings
 - [oakapp.toml](oakapp.toml): base image and entrypoint (`OKVIS_ARGS` passes arguments)
 
@@ -63,19 +64,19 @@ This is the reference for running a third-party C++ SLAM system on the OAK 4 CPU
 
 - `Safe to change:` default resolution and FPS, point-cloud colours and publish period, status text, values in `okvis/okvis2_template.yaml` (or per run with `--okvis KEY=VALUE`)
 - `Requires care:` the record layout in `utils/okvis_process.py` and `okvis/okvis_live.cpp` must change together; timestamps must share the device clock; camera order must match the config's camera order
-- `Likely to break if changed blindly:` the camera-to-IMU chain in `make_config`, units (calibration is in cm, OKVIS in m), the OKVIS commit pinned in `okvis/build.sh` (patches apply to it), the Debian 12 cross image (libraries must match `luxonis/oakapp-base`)
+- `Likely to break if changed blindly:` the camera-to-IMU chain in `make_config`, units (calibration is in cm, OKVIS in m), the OKVIS commit pinned in `okvis/build.sh` and `okvis/build_on_device.sh` (patches apply to it), the Debian 12 package lists in `oakapp.toml`, the Debian 12 cross image (libraries must match `luxonis/oakapp-base`)
 
 ## Common Adaptations
 
 - `To try loop closure:` pass `--loop-closure` (experimental, see Constraints)
 - `To use other cameras:` change `SOCKETS` in [main.py](main.py); the config builder handles any number of calibrated cameras
 - `To send poses elsewhere:` handle the `'P'` records in `OkvisSlam._on_record`
-- `To change the OKVIS version:` update the commit in [okvis/build.sh](okvis/build.sh) and refresh [okvis/patches/okvis2x.patch](okvis/patches/okvis2x.patch)
+- `To change the OKVIS version:` update the commit in [okvis/build.sh](okvis/build.sh) and [okvis/build_on_device.sh](okvis/build_on_device.sh) and refresh [okvis/patches/okvis2x.patch](okvis/patches/okvis2x.patch)
 
 ## Constraints
 
 - RVC4 standalone only.
-- `okvis/bundle/` is not committed; run `okvis/build.sh` before `oakctl app run .`.
+- `okvis/bundle/` is not committed. Without it the first `oakctl app run .` compiles OKVIS2-X on the device (about 13 minutes); `okvis/build.sh` cross-builds it on a PC instead.
 - The camera-to-IMU transform comes from the device calibration; without it the app runs vision-only.
 - `okvis_live` memory grows for as long as it runs. OKVIS2-X keeps every keyframe, and with the patch in `okvis/patches/okvis2x.patch`, which drops their image pixels, each costs about 0.1 MiB. While lost it makes about one per frame; the reset-when-lost restart bounds that. While tracking, per-frame bookkeeping still adds about 2.7 KiB per frame (about 145 MiB per hour at 15 fps), which nothing caps.
 - Loop closure is off by default: with it on, a static OAK 4 Pro diverged to kilometres within minutes in two of three runs.
@@ -90,6 +91,6 @@ This is the reference for running a third-party C++ SLAM system on the OAK 4 CPU
 ## Validation
 
 - `Hardware check:` run on an OAK 4 Pro/D/S, wait for *tracking good/marginal*, move the device around a textured room and back to the start, and check the trajectory returns near its origin.
-- `Run:` `./okvis/build.sh`, then `oakctl app run .`
+- `Run:` `oakctl app run .` (or `./okvis/build.sh` first, to skip the on-device compile)
 - `Success looks like:` the log shows `Pipeline started.` and status lines with the SLAM rate close to the camera rate; the Visualizer shows four topics and a growing map.
 - `Common failure meaning:` `okvis_live is missing` means the build step was skipped; `okvis_live exited` means a config or library mismatch (see the glog lines above it); repeated `reset N, restarting okvis_live` warnings mean OKVIS keeps losing tracking (texture, motion, IMU extrinsics); a fast-growing position while static means wrong IMU extrinsics or too few features.
