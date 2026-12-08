@@ -111,5 +111,3 @@ Once the app is built and running, open the DepthAI Visualizer at `http://<DEVIC
 The SLAM is [OKVIS2-X](https://github.com/ethz-mrl/OKVIS2-X) by the Smart Robotics Lab, Imperial College London, and the Mobile Robotics Lab, TUM and ETH Zurich, under the BSD 3-Clause licence. Its licence is copied to `okvis/bundle/LICENSE.OKVIS2-X` and ships in the app.
 
 `okvis/okvis2_template.yaml` is derived from OKVIS2-X's `config/hilti22/okvis2.yaml`. `okvis/patches/` modifies OKVIS2-X and its BRISK submodule.
-
-The example was extracted from the OAK 4 FFC drone kit SLAM work by Cenek Albl.
