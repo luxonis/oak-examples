@@ -1,6 +1,6 @@
 """Calibration, sensor pairing and the pipe protocol of the native visloc-rs estimator.
 
-The estimator runs as a subprocess (``native/visloc_vio.rs``). For every
+The estimator runs as a subprocess (``native/visloc_slam.rs``). For every
 synchronized stereo pair the host writes one JSON header line followed by the
 undistorted GRAY8 images, and reads back one JSON line with the pose.
 """
@@ -391,18 +391,51 @@ class StereoImuSynchronizer:
 
 
 class NativeEstimator:
-    """The visloc-rs subprocess: one request and one JSON reply per frame."""
+    """The visloc-rs subprocess: one request and one JSON reply per frame.
 
-    def __init__(self, binary, config, calibration, frontend, work_dir, timeout=30):
+    Without ``save_map`` or ``localize_map`` the mapper keeps a temporary
+    SQLite map in ``work_dir``. With ``save_map`` (a directory) it keeps the
+    map in memory and writes it there when its input closes. With
+    ``localize_map`` (a directory) no mapper runs and the VIO is corrected
+    into that map's frame.
+    """
+
+    def __init__(
+        self,
+        binary,
+        config,
+        calibration,
+        frontend,
+        work_dir,
+        save_map=None,
+        localize_map=None,
+        timeout=30,
+    ):
         work_dir = Path(work_dir)
         work_dir.mkdir(parents=True, exist_ok=True)
         self.calibration = calibration
         calibration_path = work_dir / "visloc-calibration.json"
         calibration_path.write_text(json.dumps(calibration.data))
-        self.map_path = work_dir / "visloc-map.sqlite"
-        # A stored map is only valid with the same calibration; start fresh each run.
-        for stale in work_dir.glob("visloc-map.*"):
-            stale.unlink()
+        env = dict(
+            os.environ,
+            VISLOC_FRONTEND=frontend,
+            RAYON_NUM_THREADS="4",
+            MALLOC_ARENA_MAX="2",
+        )
+        for name in ("OAK4_MAP_PATH", "VISLOC_SAVE_MAP", "VISLOC_LOCALIZE_MAP"):
+            env.pop(name, None)
+        self.map_path = None
+        if localize_map is not None:
+            env["VISLOC_LOCALIZE_MAP"] = str(localize_map)
+        elif save_map is not None:
+            Path(save_map).parent.mkdir(parents=True, exist_ok=True)
+            env["VISLOC_SAVE_MAP"] = str(save_map)
+        else:
+            self.map_path = work_dir / "visloc-map.sqlite"
+            # The temporary map is only valid with the same calibration; start fresh each run.
+            for stale in work_dir.glob("visloc-map.*"):
+                stale.unlink()
+            env["OAK4_MAP_PATH"] = str(self.map_path)
         self.log_path = work_dir / "visloc-native.log"
         self.log = self.log_path.open("wb")
         self.process = subprocess.Popen(
@@ -411,13 +444,7 @@ class NativeEstimator:
             stdout=subprocess.PIPE,
             stderr=self.log,
             bufsize=0,
-            env=dict(
-                os.environ,
-                OAK4_MAP_PATH=str(self.map_path),
-                VISLOC_FRONTEND=frontend,
-                RAYON_NUM_THREADS="4",
-                MALLOC_ARENA_MAX="2",
-            ),
+            env=env,
         )
         self.selector = selectors.DefaultSelector()
         self.selector.register(self.process.stdout, selectors.EVENT_READ)
@@ -426,11 +453,17 @@ class NativeEstimator:
         os.set_blocking(self.process.stdin.fileno(), False)
         os.set_blocking(self.process.stdout.fileno(), False)
 
-    def map_bytes(self):
-        return sum(
-            p.stat().st_size
-            for p in self.map_path.parent.glob(self.map_path.name + "*")
-        )
+    def map_bytes(self, result=None):
+        """Size of the temporary on-disk map, or the estimator's resident memory."""
+        if self.map_path is not None:
+            return sum(
+                p.stat().st_size
+                for p in self.map_path.parent.glob(self.map_path.name + "*")
+            )
+        for line in (result or {}).get("memory", []):
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1]) * 1024
+        return 0
 
     def process_frame(self, header, images):
         """Send undistorted 640x400 GRAY8 images; return the estimator's reply."""
@@ -480,9 +513,12 @@ class NativeEstimator:
             return result
 
     def close(self, timeout=8):
-        """Close input so the mapper finalizes; stop it if that takes too long.
+        """Close input so the mapper finalizes (and saves a map); stop it if that
+        takes too long.
 
         oak-agent kills the app 10 s after SIGTERM, so the wait stays below that.
+        The estimator saves the map from the last background optimization
+        before the final one, so a cut-short final optimization still leaves it.
         """
         try:
             self.process.stdin.close()

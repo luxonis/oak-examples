@@ -12,26 +12,33 @@ from .visloc_backend import (
     NativeEstimator,
     StereoCalibration,
     StereoImuSynchronizer,
+    pose_matrix,
     to_ns,
     tracking_valid,
 )
 
 logger = logging.getLogger(__name__)
 
-TRAJECTORY_COLOR = (80, 220, 100, 255)
+VIO_COLOR = (150, 150, 150, 255)
+MAP_PATH_COLOR = (80, 220, 100, 255)
 CURRENT_COLOR = (255, 80, 60, 255)
 LANDMARK_COLOR = (120, 175, 230, 255)
 MAX_TRAJECTORY_POINTS = 5000
 
 
-class VislocVio(dai.node.ThreadedHostNode):
+class VislocSlam(dai.node.ThreadedHostNode):
     """Pairs CAM_B/CAM_C frames with IMU samples and runs the native estimator.
+
+    Modes: SLAM with a temporary map (default), SLAM that saves its map
+    (``save_map``), or localization against a saved map (``localize_map``).
 
     Outputs:
     - ``image``: undistorted left image the estimator tracks on (GRAY8).
     - ``annotations``: tracked features and a status line for ``image``.
-    - ``map``: trajectory (green, red = current) and sparse landmarks (blue),
-      in millimetres, in the left camera's frame at the first tracked pose.
+    - ``map``: the raw VIO path (grey), the map-frame path (green, red =
+      current) and landmarks (blue): the live map's in SLAM, the saved map's
+      in localization. Positions of the left camera, in millimetres, in the
+      gravity-aligned map frame (z up).
     """
 
     def __init__(self):
@@ -57,6 +64,8 @@ class VislocVio(dai.node.ThreadedHostNode):
         work_dir,
         frontend="stereo",
         max_map_mb=2048,
+        save_map=None,
+        localize_map=None,
     ):
         left.link(self.left)
         right.link(self.right)
@@ -73,22 +82,33 @@ class VislocVio(dai.node.ThreadedHostNode):
             Path(work_dir),
             frontend,
         )
+        self.save_map, self.localize_map = save_map, localize_map
         self.max_map_bytes = max_map_mb * 1024 * 1024
-        self.origin = None  # T_world_cam0 at the first tracked frame
-        self.trajectory = []
+        self.vio_path = []
+        self.map_path = []
         self.landmarks = np.empty((0, 3))
         self.status = "Waiting for IMU and stereo frames"
         return self
 
     def run(self):
         estimator = NativeEstimator(
-            self.binary, self.config, self.calibration, self.frontend, self.work_dir
+            self.binary,
+            self.config,
+            self.calibration,
+            self.frontend,
+            self.work_dir,
+            save_map=self.save_map,
+            localize_map=self.localize_map,
         )
         logger.info(f"visloc-rs estimator started; native log: {estimator.log_path}")
+        saved_before = self._saved_map_time()
+        if self.save_map:
+            logger.info(f"The map is saved to {self.save_map} when the app stops.")
         sync = StereoImuSynchronizer()
         last_report = time.monotonic()
         frames = poses = 0
         was_tracking = False
+        last_outcome = None
         try:
             while self.isRunning():
                 active = self._drain(sync)
@@ -103,7 +123,14 @@ class VislocVio(dai.node.ThreadedHostNode):
                     tracking = tracking_valid(result)
                     if tracking:
                         poses += 1
-                        self._add_pose(self.calibration.camera_pose(result))
+                        self._add_pose(result)
+                    if "map_landmarks" in result:
+                        loaded = result["map_landmarks"]
+                        logger.info(
+                            f"Loaded map {self.localize_map}: {loaded['images']} keyframe "
+                            f"images, {loaded['landmarks']} landmarks."
+                        )
+                        self._set_landmarks(loaded["points"])
                     if "landmarks" in result.get("mapper", {}):
                         self._set_landmarks(result["mapper"]["landmarks"])
                     if tracking != was_tracking:
@@ -113,19 +140,29 @@ class VislocVio(dai.node.ThreadedHostNode):
                             else "Not tracking: estimator not initialized or too few features."
                         )
                         was_tracking = tracking
+                    attempt = result.get("localization", {}).get("last_attempt") or {}
+                    if attempt and attempt.get("timestamp_ns") != last_outcome:
+                        last_outcome = attempt.get("timestamp_ns")
+                        if attempt.get("outcome") not in ("not localized", None):
+                            logger.info(
+                                f"Map fix {attempt['outcome']}: {attempt['inliers']} inliers, "
+                                f"{attempt['matching']} search, {attempt['latency_ms']:.0f} ms."
+                            )
                     self.status = self._status(result, tracking)
                     self._publish(header["timestamp_ns"], images[0], result)
                     now = time.monotonic()
                     if now - last_report >= 10:
-                        map_bytes = estimator.map_bytes()
+                        map_bytes = estimator.map_bytes(result)
+                        vx, vy, vz = result.get("position", (0.0, 0.0, 0.0))
                         logger.info(
                             f"{frames / (now - last_report):.1f} frames/s processed, "
                             f"{poses} tracked poses, {len(self.landmarks)} landmarks, "
                             f"VIO {result.get('vio_ms', 0):.1f} ms, unpaired frames {sync.skipped}, "
-                            f"map {map_bytes / 1e6:.0f} MB. {self.status}"
+                            f"{self._size_label()} {map_bytes / 1e6:.0f} MB, "
+                            f"VIO IMU x={vx:+.2f} y={vy:+.2f} z={vz:+.2f} m. {self.status}"
                         )
                         frames, last_report = 0, now
-                        if map_bytes > self.max_map_bytes:
+                        if self.localize_map is None and map_bytes > self.max_map_bytes:
                             raise RuntimeError(
                                 f"The sparse map reached {map_bytes / 1e6:.0f} MB; restart the app "
                                 "or raise --max-map-mb."
@@ -135,11 +172,28 @@ class VislocVio(dai.node.ThreadedHostNode):
         except Exception:
             if not self.isRunning():
                 return  # Output queues close while the pipeline stops.
-            logger.exception("VIO stopped")
+            logger.exception("SLAM stopped")
             self.stopPipeline()
             raise
         finally:
             estimator.close()
+            if self.save_map:
+                if self._saved_map_time() != saved_before:
+                    logger.info(f"Map saved to {self.save_map}.")
+                else:
+                    logger.warning(
+                        f"No map was saved to {self.save_map}: the mapper had no landmarks "
+                        f"yet or saving failed; see {estimator.log_path}."
+                    )
+
+    def _saved_map_time(self):
+        marker = Path(self.save_map or "") / "map.json"
+        return marker.stat().st_mtime_ns if self.save_map and marker.is_file() else None
+
+    def _size_label(self):
+        if self.localize_map is not None:
+            return "estimator memory"
+        return "map in memory" if self.save_map else "map"
 
     def _drain(self, sync):
         active = False
@@ -162,33 +216,57 @@ class VislocVio(dai.node.ThreadedHostNode):
                 sync.image(index, stamp, frame.getCvFrame())
         return active
 
-    def _add_pose(self, t_world_cam):
-        if self.origin is None:
-            self.origin = np.linalg.inv(t_world_cam)
-        self.trajectory.append((self.origin @ t_world_cam)[:3, 3])
-        if len(self.trajectory) > MAX_TRAJECTORY_POINTS:
-            self.trajectory = self.trajectory[::2]
+    def _camera_position(self, pose):
+        return (pose_matrix(pose) @ self.calibration.extrinsics[0])[:3, 3]
+
+    def _add_pose(self, result):
+        for path, key in ((self.vio_path, "pose"), (self.map_path, "map_pose")):
+            if key in result:
+                path.append(self._camera_position(result[key]))
+                if len(path) > MAX_TRAJECTORY_POINTS:
+                    del path[::2]
 
     def _set_landmarks(self, points):
-        points = np.asarray(points, dtype=float).reshape(-1, 3)
-        if self.origin is None or not len(points):
-            self.landmarks = np.empty((0, 3))
-            return
-        self.landmarks = points @ self.origin[:3, :3].T + self.origin[:3, 3]
+        self.landmarks = np.asarray(points, dtype=float).reshape(-1, 3)
 
     def _status(self, result, tracking):
         features = sum(result.get("observations_per_camera") or [0])
-        mapper = result.get("mapper", {})
-        if tracking and self.trajectory:
-            x, y, z = self.trajectory[-1]
-            where = f"position x={x:+.2f} y={y:+.2f} z={z:+.2f} m"
-        elif result.get("active_state_count", 0) == 0:
-            where = "initializing (move the camera)"
+        if not tracking:
+            where = (
+                "initializing (move the camera)"
+                if result.get("active_state_count", 0) == 0
+                else "too few tracked features"
+            )
+        elif "map_pose" in result:
+            x, y, z = self._camera_position(result["map_pose"])
+            where = f"map x={x:+.2f} y={y:+.2f} z={z:+.2f} m"
         else:
-            where = "too few tracked features"
+            where = "VIO only, not localized in the map yet"
+        if "localization" in result:
+            loc = result["localization"]
+            outcomes = loc.get("outcomes", {})
+            fixes = sum(
+                outcomes.get(k, 0) for k in ("initialized", "accepted", "weak-accepted")
+            )
+            text = f"{where} | fixes {fixes}/{loc.get('attempts', 0)}"
+            attempt = loc.get("last_attempt") or {}
+            if attempt:
+                text += f" | last {attempt['outcome']}, {attempt['inliers']} inliers"
+            if loc.get("seconds_since_fix") is not None:
+                text += (
+                    f" | {loc['seconds_since_fix']:.1f} s, "
+                    f"{loc['metres_since_fix']:.2f} m since fix"
+                )
+            return f"{text} | features {features}"
+        mapper = result.get("mapper", {})
+        age = result.get("correction_age_s")
+        corrected = (
+            f"corrected {age:.0f} s ago" if age is not None else "not corrected yet"
+        )
         return (
-            f"{where} | features {features} | keyframes {mapper.get('keyframes', 0)}"
-            f" | loop pairs {mapper.get('loop_pairs', 0)}"
+            f"{where} | keyframes {mapper.get('keyframes', 0)}"
+            f" | loop pairs {mapper.get('loop_pairs', 0)} | {corrected}"
+            f" | features {features}"
         )
 
     def _publish(self, timestamp_ns, undistorted, result):
@@ -227,14 +305,16 @@ class VislocVio(dai.node.ThreadedHostNode):
         annotations.setSequenceNum(frame.getSequenceNum())
         self.annotations.send(annotations)
 
-        trajectory = np.asarray(self.trajectory, dtype=float).reshape(-1, 3)
-        points = np.concatenate([self.landmarks, trajectory]) * 1000.0
+        vio = np.asarray(self.vio_path, dtype=float).reshape(-1, 3)
+        mapped = np.asarray(self.map_path, dtype=float).reshape(-1, 3)
+        points = np.concatenate([self.landmarks, vio, mapped]) * 1000.0
         colors = np.array(
             [LANDMARK_COLOR] * len(self.landmarks)
-            + [TRAJECTORY_COLOR] * len(trajectory),
+            + [VIO_COLOR] * len(vio)
+            + [MAP_PATH_COLOR] * len(mapped),
             dtype=np.uint8,
         ).reshape(-1, 4)
-        if len(trajectory):
+        if len(mapped) and "map_pose" in result:
             colors[-1] = CURRENT_COLOR
         cloud = dai.PointCloudData()
         cloud.setPointsRGB(points.astype(np.float32), colors)

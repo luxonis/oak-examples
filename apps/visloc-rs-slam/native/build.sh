@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the visloc-rs estimator used by this example into native/bin/visloc_vio.
+# Build the visloc-rs estimator used by this example into native/bin/visloc_slam.
 #
 # - On an aarch64 Linux machine (including the OAK 4 app build container) it
 #   builds natively.
@@ -9,8 +9,9 @@
 # - Without `--target`, it builds for the current machine (useful for running
 #   main.py on a host in peripheral mode).
 #
-# The visloc-rs source is pinned by commit; the adapter visloc_vio.rs is added
-# to its visloc-basalt examples before building.
+# The visloc-rs source is pinned by commit; the adapter visloc_slam.rs is added
+# to the visloc-rs crate's examples before building. It uses that revision's
+# examples/basalt_map/map_files.rs for the saved-map format.
 set -euo pipefail
 
 VISLOC_REPO="https://github.com/CenekAlbl/visloc-rs"
@@ -33,8 +34,8 @@ case "${target:-$(uname -m)}" in
     *) wanted="" ;;
 esac
 # Check -f, not -x: the OAK 4 app package drops the executable bit (main.py restores it).
-if [[ -f "$here/bin/visloc_vio" && -z "${VISLOC_REBUILD:-}" && "$(elf_machine "$here/bin/visloc_vio")" == "$wanted" ]]; then
-    echo "Using existing $here/bin/visloc_vio (set VISLOC_REBUILD=1 to rebuild)."
+if [[ -f "$here/bin/visloc_slam" && -z "${VISLOC_REBUILD:-}" && "$(elf_machine "$here/bin/visloc_slam")" == "$wanted" ]]; then
+    echo "Using existing $here/bin/visloc_slam (set VISLOC_REBUILD=1 to rebuild)."
     exit 0
 fi
 
@@ -46,9 +47,9 @@ if [[ ! -d "$source" ]]; then
     echo "Downloading visloc-rs $VISLOC_COMMIT ..."
     curl -fsSL "$VISLOC_REPO/archive/$VISLOC_COMMIT.tar.gz" | tar -xz -C "$work"
 fi
-cp "$here/visloc_vio.rs" "$source/pipelines/basalt/examples/visloc_vio.rs"
+cp "$here/visloc_slam.rs" "$source/examples/visloc_slam.rs"
 
-args=(+"$RUST_VERSION" build --locked --release -p visloc-basalt --example visloc_vio --features "$FEATURES")
+args=(+"$RUST_VERSION" build --locked --release -p visloc-rs --example visloc_slam --features "$FEATURES")
 if [[ -n "$target" ]]; then
     zig="${ZIG:-$(command -v zig || true)}"
     [[ -n "$zig" ]] || { echo "Cross-building needs Zig 0.14.1 on PATH or ZIG=/path/to/zig." >&2; exit 2; }
@@ -59,13 +60,13 @@ if [[ -n "$target" ]]; then
     export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="$source/oak4/ffc/zig-cc"
     export RUSTFLAGS="-C link-self-contained=no"
     args+=(--target "$target")
-    output="$source/target/$target/release/examples/visloc_vio"
+    output="$source/target/$target/release/examples/visloc_slam"
 else
-    output="$source/target/release/examples/visloc_vio"
+    output="$source/target/release/examples/visloc_slam"
 fi
 
 (cd "$source" && CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}" "$cargo" "${args[@]}")
 mkdir -p "$here/bin"
-cp "$output" "$here/bin/visloc_vio"
-echo "Built $here/bin/visloc_vio from visloc-rs $VISLOC_COMMIT"
+cp "$output" "$here/bin/visloc_slam"
+echo "Built $here/bin/visloc_slam from visloc-rs $VISLOC_COMMIT"
 [[ -n "${VISLOC_BUILD_DIR:-}" ]] || rm -rf "$work"
