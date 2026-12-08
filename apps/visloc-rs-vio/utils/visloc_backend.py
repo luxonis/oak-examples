@@ -91,31 +91,61 @@ def to_ns(delta):
     ) * 1_000_000_000 + delta.microseconds * 1000
 
 
-# Nominal LSM6DSV position on the OAK 4 D board family relative to CAM_A, in cm,
-# from luxonis/depthai-boards boards/OAK-4-D.json. Used only when a unit has no
+# Nominal LSM6DSV IMU position relative to CAM_A, in cm, from the board
+# definitions in luxonis/depthai-boards (commit e943c8a). batch/oak_4_d.json maps
+# every OAK 4 D and OAK 4 Pro variant (AF, FF, W, W-97) to one of these three
+# boards; all three give the same IMU position. Used only when a unit has no
 # camera-to-IMU calibration stored; the device EEPROM is never written.
-NOMINAL_OAK4_D_IMU = {
+_OAK4_D_IMU = {
     "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
     "translation_cm": [-4.4032, -0.2697, -0.2],
 }
+NOMINAL_IMU_BOARDS = {
+    "OAK-4-D-W-97.json": _OAK4_D_IMU,
+    "OAK-4-D-W.json": _OAK4_D_IMU,
+    "OAK-4-D.json": _OAK4_D_IMU,
+}
 
 
-def ensure_imu_extrinsics(calibration: dai.CalibrationHandler) -> bool:
-    """Fill in nominal IMU extrinsics on OAK 4 D units that lack them.
+def nominal_imu_board(eeprom: dict):
+    """Return the depthai-boards board file for an OAK 4 D / OAK 4 Pro, else None.
 
-    Returns True when the nominal board-design values were used. Only this
-    in-memory calibration copy changes.
+    Matches the product family (OAK-4-D-*, OAK-4-PRO-*, or the NG9498 main board),
+    not one exact product name, then picks the lens variant's board file.
+    """
+    product = "".join(
+        ch for ch in eeprom.get("productName", "").upper() if ch.isalnum()
+    )
+    board = eeprom.get("boardName", "").upper()
+    family = product.startswith(("OAK4D", "OAK4PRO")) or board.startswith("NG9498")
+    if not family:
+        return None
+    variant = product.removeprefix("OAK4D").removeprefix("OAK4").removeprefix("PRO")
+    if variant.startswith("W97"):
+        return "OAK-4-D-W-97.json"
+    if variant.startswith("W"):
+        return "OAK-4-D-W.json"
+    return "OAK-4-D.json"
+
+
+def ensure_imu_extrinsics(calibration: dai.CalibrationHandler):
+    """Fill in nominal IMU extrinsics on OAK 4 D / Pro units that lack them.
+
+    Returns the board file used, or None when the device has its own IMU
+    calibration. Only this in-memory calibration copy changes.
     """
     eeprom = calibration.eepromToJson()
     if eeprom.get("imuExtrinsics", {}).get("toCameraSocket", -1) != -1:
-        return False
-    product = eeprom.get("productName", "").upper().replace("-", "")
-    if not product.startswith("OAK4D"):
+        return None
+    product = eeprom.get("productName") or "This device"
+    board = nominal_imu_board(eeprom)
+    if board is None:
         raise ValueError(
-            f"{eeprom.get('productName') or 'This device'} has no camera-to-IMU "
-            "calibration and no nominal IMU position is known for it."
+            f"{product} has no camera-to-IMU calibration, and this example knows "
+            "nominal IMU positions only for OAK 4 D and OAK 4 Pro. Calibrate the "
+            "IMU extrinsics or use one of those devices."
         )
-    nominal = NOMINAL_OAK4_D_IMU
+    nominal = NOMINAL_IMU_BOARDS[board]
     calibration.setImuExtrinsics(
         dai.CameraBoardSocket.CAM_A,
         nominal["rotation"],
@@ -123,10 +153,12 @@ def ensure_imu_extrinsics(calibration: dai.CalibrationHandler) -> bool:
         nominal["translation_cm"],
     )
     logger.warning(
-        "No camera-to-IMU calibration on this device; using the nominal "
-        "OAK 4 D board position of the IMU. Motion accuracy may be lower."
+        "%s has no camera-to-IMU calibration; using the nominal IMU position from "
+        "depthai-boards board %s. Motion accuracy may be lower.",
+        product,
+        board,
     )
-    return True
+    return board
 
 
 class StereoCalibration:

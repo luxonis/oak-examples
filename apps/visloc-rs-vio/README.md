@@ -8,10 +8,10 @@ Intrinsics, distortion, camera-to-IMU extrinsics and the stereo baseline are rea
 
 ## Hardware
 
-- OAK 4 D or OAK 4 D Pro (RVC4): the `CAM_B`/`CAM_C` global-shutter stereo pair and the IMU. Tested on an OAK 4 D Pro AF (Luxonis OS 1.49.1).
+- OAK 4 D or OAK 4 Pro (RVC4, all lens variants: AF, FF, W): the `CAM_B`/`CAM_C` global-shutter stereo pair and the IMU. Tested on OAK 4 Pro units (Luxonis OS 1.49.1). OAK 4 S has no stereo pair and is not supported.
 - Keep the device still for the first two seconds after `Pipeline started.`. The example estimates the gyroscope and accelerometer biases from that interval; without it the pose drifts quickly.
 - Point the cameras at a textured, well-lit scene and move the device by hand. The estimator needs motion to initialize scale and gravity well. On a dark or featureless view the pose drifts even when the device is still.
-- Units without a stored camera-to-IMU calibration (the tested OAK 4 D Pro had none) use the nominal IMU position of the OAK 4 D board from [luxonis/depthai-boards](https://github.com/luxonis/depthai-boards) and log a warning. Nothing is written to the device.
+- OAK 4 D and OAK 4 Pro units without a stored camera-to-IMU calibration (the tested units had none) use the nominal IMU position from the matching [luxonis/depthai-boards](https://github.com/luxonis/depthai-boards) board file (`OAK-4-D.json`, `OAK-4-D-W.json` or `OAK-4-D-W-97.json`) and log which one. Nothing is written to the device. Other devices without IMU calibration stop with a message.
 
 ## Usage
 
@@ -57,7 +57,7 @@ Runs entirely on the device. Install [oakctl](https://docs.luxonis.com/software-
 oakctl app run .
 ```
 
-The app build compiles visloc-rs on the device, which took about 1.5 minutes on an OAK 4 D Pro plus the source download. To skip that, cross-build a static aarch64 binary on an x86_64 Linux machine with [Zig 0.14.1](https://ziglang.org/download/) on `PATH` before running the app:
+The app build compiles visloc-rs on the device, which took about 1.5 minutes on an OAK 4 Pro plus the source download. To skip that, cross-build a static aarch64 binary on an x86_64 Linux machine with [Zig 0.14.1](https://ziglang.org/download/) on `PATH` before running the app:
 
 ```bash
 bash native/build.sh --target aarch64

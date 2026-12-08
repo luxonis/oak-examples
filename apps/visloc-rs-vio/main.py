@@ -7,6 +7,7 @@ from pathlib import Path
 import depthai as dai
 
 from utils.arguments import initialize_argparser
+from utils.visloc_backend import ensure_imu_extrinsics
 from utils.vio_node import VislocVio
 
 logging.basicConfig(level=logging.INFO)
@@ -50,6 +51,13 @@ if missing:
 if not device.getConnectedIMU() or device.getConnectedIMU() == "NONE":
     raise SystemExit("This example needs a device with an IMU.")
 
+calibration = device.readCalibration()
+try:
+    # Adds the nominal OAK 4 D / Pro IMU position when the unit has no IMU calibration.
+    ensure_imu_extrinsics(calibration)
+except ValueError as error:
+    raise SystemExit(str(error)) from None
+
 topics = ("Tracked image", "Tracked features", "Trajectory and landmarks")
 try:
     with dai.Pipeline(device) as pipeline:
@@ -76,7 +84,7 @@ try:
             left=stereo_outputs[0],
             right=stereo_outputs[1],
             imu=imu.out,
-            calibration=device.readCalibration(),
+            calibration=calibration,
             binary=binary,
             config=EXAMPLE_DIR / "native" / "visloc_config.json",
             work_dir=work_dir,
