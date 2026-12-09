@@ -211,7 +211,10 @@ def fits_group(device: DeviceSnapshot, group, allow_unknown: bool) -> bool:
         and {capability.value for capability in group.requires} <= available
         and (
             not group.requires_any
-            or any(capability.value in available for capability in group.requires_any)
+            or any(
+                capability.value in available and capability not in group.requires_none
+                for capability in group.requires_any
+            )
         )
         and all(
             capability.value not in device.capabilities

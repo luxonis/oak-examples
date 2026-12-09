@@ -306,6 +306,37 @@ class MatchingTests(unittest.TestCase):
             "unknown",
         )
 
+    def test_forbidden_unknown_cannot_satisfy_requires_any(self):
+        spec = Compatibility.model_validate(
+            {
+                "schema_version": "1.0.0",
+                "summary": "Thermal or USB host, with USB host forbidden",
+                "profiles": [
+                    {
+                        "mode": "peripheral",
+                        "devices": [
+                            {
+                                "platforms": ["rvc4"],
+                                "requires_any": ["thermal", "usb_host"],
+                                "requires_none": ["usb_host"],
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
+        for capabilities, unknown, expected in (
+            (set(), {"usb_host"}, "incompatible"),
+            ({"thermal"}, {"usb_host"}, "unknown"),
+            (set(), {"thermal", "usb_host"}, "unknown"),
+        ):
+            with self.subTest(capabilities=capabilities, unknown=unknown):
+                device = snapshot("device", "rvc4", capabilities, unknown=unknown)
+                self.assertEqual(
+                    check_compatibility(spec, [device], "peripheral")["status"],
+                    expected,
+                )
+
     def test_socket_requirement_must_match_the_named_sensor(self):
         spec = Compatibility.model_validate(
             {
