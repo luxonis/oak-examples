@@ -1,0 +1,29 @@
+# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
+# and stream limits must also be satisfied.
+# Describes the default CAM_A stream. --no-color removes it; --left and --right additionally
+# require CAM_B and CAM_C respectively. --pointcloud requires stereo and calibrated alignment to
+# the enabled color camera.
+schema_version = "1.0.0"
+summary = "Streams selected camera views and optional point clouds over WebSocket."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera"]
+optional = ["stereo", "calibrated_camera"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera"] },
+]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]
+optional = ["stereo", "calibrated_camera"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera"] },
+]

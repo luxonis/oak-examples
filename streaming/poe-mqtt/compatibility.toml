@@ -1,0 +1,21 @@
+# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
+# and stream limits must also be satisfied.
+# RVC2 must be a PoE/network-capable device; a USB host connection cannot supply networking to
+# the Script node. RVC4 also needs device-side IP networking and access to the MQTT broker.
+# Schema v1 does not express device networking.
+schema_version = "1.0.0"
+summary = "Publishes average detection counts from a device-side Script node."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]

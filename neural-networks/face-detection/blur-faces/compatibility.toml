@@ -1,0 +1,19 @@
+# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
+# and stream limits must also be satisfied.
+# File replay may bypass live sensors; these profiles describe live capture.
+schema_version = "1.0.0"
+summary = "Detects faces and blurs their image regions."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]

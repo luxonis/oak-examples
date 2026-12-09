@@ -1,0 +1,20 @@
+# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
+# and stream limits must also be satisfied.
+# Every enumerated sensor must support the requested image/encoding outputs; total encoder load
+# must fit the device.
+schema_version = "1.0.0"
+summary = "Streams every connected image camera through H.264 to the visualizer."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]

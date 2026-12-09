@@ -1,0 +1,18 @@
+# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
+# and stream limits must also be satisfied.
+# One device is sufficient to run; two or more demonstrate multi-device capture. The encoding
+# and YOLO variant scripts also need the selected codec/model resources.
+schema_version = "1.0.0"
+summary = "Shows simple preview, H.264 or YOLOv6 branches on multiple devices."
+
+[[profiles]]
+mode = "peripheral"
+platform_mixing = true
+
+[[profiles.devices]]
+count = { min = 1 }
+platforms = ["rvc2", "rvc4"]
+requires = ["camera"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera"] },
+]

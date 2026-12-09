@@ -1,0 +1,25 @@
+# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
+# and stream limits must also be satisfied.
+# The controllable lens and calibrated depth-alignment target must both be CAM_A.
+schema_version = "1.0.0"
+summary = "Moves the camera lens using the measured distance to detected faces."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera", "calibrated_camera", "autofocus", "stereo"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera", "calibrated_camera", "autofocus"] },
+]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "calibrated_camera", "autofocus", "stereo"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera", "calibrated_camera", "autofocus"] },
+]

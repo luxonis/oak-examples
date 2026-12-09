@@ -1,0 +1,33 @@
+# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
+# and stream limits must also be satisfied.
+# CAM_A supplies 2000x1500 and undistorted 768x480 images; CAM_B/C each supply 1280x800.
+# Requires depth-to-CAM_A calibration and ACCELEROMETER_UNCALIBRATED at 100 Hz.
+# IR illumination is optional; the example runs without it.
+schema_version = "1.0.0"
+summary = "Segment objects from a calibrated point cloud, measure their dimensions and save 3D results against a selected support plane."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "calibrated_camera", "imu", "stereo", "color_camera", "mono_camera"]
+optional = ["ir"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["color_camera", "calibrated_camera"] },
+    { socket = "CAM_B", requires = ["mono_camera", "calibrated_camera"] },
+    { socket = "CAM_C", requires = ["mono_camera", "calibrated_camera"] },
+]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "calibrated_camera", "imu", "stereo", "color_camera", "mono_camera"]
+optional = ["ir"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["color_camera", "calibrated_camera"] },
+    { socket = "CAM_B", requires = ["mono_camera", "calibrated_camera"] },
+    { socket = "CAM_C", requires = ["mono_camera", "calibrated_camera"] },
+]

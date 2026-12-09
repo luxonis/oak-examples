@@ -1,0 +1,20 @@
+# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
+# and stream limits must also be satisfied.
+# Requires valid workflow configuration/credentials and network access. ONNX sessions can fall
+# back to CPU; an OAK QNN accelerator is not required in peripheral mode.
+schema_version = "1.0.0"
+summary = "Feeds camera frames into a configured Roboflow workflow and shows its outputs."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]

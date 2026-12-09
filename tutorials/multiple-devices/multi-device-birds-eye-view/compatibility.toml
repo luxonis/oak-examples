@@ -1,0 +1,34 @@
+# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
+# and stream limits must also be satisfied.
+# The main group represents the calibration origin selected by the application, not an arbitrary
+# device chosen by the checker. That origin must supply stereo depth and raw accelerometer
+# reports at 100 Hz.
+# All projection cameras use calibrated CAM_B. The initial calibration helper needs CAM_B/C or
+# CAM_A on every device; a non-stereo participant therefore needs CAM_A plus CAM_B with a
+# calibrated relation. These alternative socket topologies are not expressible in one device
+# group.
+# Requires a fixed calibrated rig and a floor visible to the origin camera.
+schema_version = "1.0.0"
+summary = "Finds ground using origin depth+gravity and projects all camera views onto it."
+
+[[profiles]]
+mode = "peripheral"
+platform_mixing = true
+
+[[profiles.devices]]
+role = "main"
+count = 1
+platforms = ["rvc2", "rvc4"]
+requires = ["camera", "calibrated_camera", "stereo", "imu"]
+socket_requirements = [
+    { socket = "CAM_B", requires = ["camera", "calibrated_camera"] },
+]
+
+[[profiles.devices]]
+role = "other"
+count = { min = 1 }
+platforms = ["rvc2", "rvc4"]
+requires = ["camera", "calibrated_camera"]
+socket_requirements = [
+    { socket = "CAM_B", requires = ["camera", "calibrated_camera"] },
+]
