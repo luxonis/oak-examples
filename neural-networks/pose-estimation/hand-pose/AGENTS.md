@@ -18,14 +18,14 @@ This is the repository reference for hand pose plus gesture recognition. Use it 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/pose-estimation/hand-pose`
 - `Shape:` `script+standalone`
 - `Primary task:` palm detection plus hand landmark estimation and gesture recognition
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` MediaPipe palm-detection and hand-landmarker models
+- `Runtime prerequisites:` MediaPipe palm-detection and hand-landmarker models
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video`, `Detections`, and `Pose`
 - `Models:` palm-detection and hand-landmarker YAMLs in [depthai_models/](depthai_models/)

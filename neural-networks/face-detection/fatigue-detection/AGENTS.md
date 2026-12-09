@@ -18,14 +18,14 @@ This is the repository reference for fatigue-style face state analysis using fac
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/face-detection/fatigue-detection`
 - `Shape:` `script+standalone`
 - `Primary task:` face detection plus landmark-based fatigue analysis
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` YuNet and MediaPipe face-landmarker models
+- `Runtime prerequisites:` YuNet and MediaPipe face-landmarker models
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video`, `Detections`, and `Fatigue`
 - `Models:` YuNet and face-landmarker YAMLs in [depthai_models/](depthai_models/)

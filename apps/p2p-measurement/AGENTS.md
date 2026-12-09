@@ -19,14 +19,14 @@ This is the reference for interactive two-point 3D distance measurement. Use it 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/p2p-measurement`
 - `Shape:` `frontend`
 - `Primary task:` interactive two-point 3D distance measurement
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
-- `Runs on:` RVC2/RVC4 peripheral and RVC4 standalone
-- `Requires:` RVC2 or RVC4 device with RGB and stereo; calibration on device; static frontend build
+- `Runtime prerequisites:` Static frontend build.
 - `Input:` RGB camera, unified depth, and frontend point clicks
 - `Output:` `Video`, `Depth`, `Point Annotations`, and service-based distance/tracking state
 - `Models:` none
@@ -84,7 +84,6 @@ This is the reference for interactive two-point 3D distance measurement. Use it 
 
 ## Constraints
 
-- This example is RVC2/RVC4 peripheral and RVC4 standalone.
 - The backend defaults to `15` FPS when no limit is provided.
 - Measurement quality depends on valid aligned depth for both points.
 - The frontend polls `Get Distance Service` at a high rate, so service responsiveness matters.

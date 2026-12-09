@@ -18,14 +18,14 @@ This is the repository reference for DeepSORT-style tracking using detector outp
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/object-tracking/deepsort-tracking`
 - `Shape:` `script+standalone`
 - `Primary task:` DeepSORT-style tracking from detections plus embeddings
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` detector model, OSNet embedding model, and host-side tracking logic
+- `Runtime prerequisites:` detector model, OSNet embedding model, and host-side tracking logic
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video` and `Detections`
 - `Models:` YOLOv6 and OSNet YAMLs in [depthai_models/](depthai_models/)

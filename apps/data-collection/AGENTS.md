@@ -19,14 +19,14 @@ This is the best frontend/backend reference for open-vocabulary detection plus c
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/data-collection`
 - `Shape:` `frontend`
 - `Primary task:` open-vocabulary snap collection with configurable conditions
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
-- `Runs on:` RVC4 peripheral and standalone
-- `Requires:` RVC4 device running Luxonis OS 1.40 or newer; static frontend build; bundled YOLOE model; backend YAML configs in [backend/src/config/yaml_configs/](backend/src/config/yaml_configs/)
+- `Runtime prerequisites:` Luxonis OS 1.40 or newer for the device NPU runtime; static frontend build; bundled YOLOE model; backend YAML configs in [backend/src/config/yaml_configs/](backend/src/config/yaml_configs/).
 - `Input:` live RGB camera by default, or media input via `--media_path`; text prompt, image prompt, or bbox prompt from the frontend
 - `Output:` encoded `Video`, `Annotations`, and saved snaps with metadata controlled by backend snapping logic
 - `Models:` [yoloe_v8_l_fp16.RVC4.yaml](backend/src/depthai_models/yoloe_v8_l_fp16.RVC4.yaml)
@@ -88,7 +88,6 @@ This is the best frontend/backend reference for open-vocabulary detection plus c
 
 ## Constraints
 
-- This example is intentionally RVC4 peripheral and standalone.
 - Luxonis OS 1.40 or newer is required for the device NPU runtime.
 - The backend uses `serveFrontend=False`, so the app depends on the static frontend build declared in [oakapp.toml](oakapp.toml).
 - Runtime behavior is split across CLI args and YAML config files, so changing only one side may not do what you expect.

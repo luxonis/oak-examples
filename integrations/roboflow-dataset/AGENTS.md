@@ -20,14 +20,14 @@ This is the repository reference for building a Roboflow dataset from live Depth
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `integrations/roboflow-dataset`
 - `Shape:` `script+standalone`
 - `Primary task:` upload detection-labeled frames into a Roboflow project
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` Roboflow API key, workspace name, dataset/project name, Luxonis device or replay media, and bundled YOLOv6 Nano model
+- `Runtime prerequisites:` Roboflow API key, workspace and dataset/project names, and bundled YOLOv6 Nano model; replay media can replace live capture.
 - `Input:` live camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video`, `Detections`, and Roboflow uploads as a side effect
 - `Models:` `yolov6_nano_r2_coco.<platform>.yaml` in [depthai_models/](depthai_models/)

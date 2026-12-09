@@ -1,69 +1,56 @@
 # ESSENTIAL_KNOWLEDGE.md
 
-Shared vocabulary and repository concepts for agents working in `oak-examples`.
+Shared terminology and file conventions for `oak-examples`.
 
-## Official Docs
+## Official docs
 
-Use these when an example guide or source code is not enough. Start with the docs index when you need broad Luxonis context, then prefer the narrowest relevant page for implementation details.
+Use these when the example's guide and code are insufficient:
 
-- [Luxonis docs index for LLMs](https://docs.luxonis.com/llms.txt): canonical entrypoint for discovering all Luxonis documentation that may be relevant to an agent task.
-- [DepthAI](https://docs.luxonis.com/software-v3/depthai.md): SDK/API overview for building OAK pipelines in Python or C++.
-- [Device](https://docs.luxonis.com/software-v3/depthai/depthai-components/device.md), [Pipeline](https://docs.luxonis.com/software-v3/depthai/depthai-components/pipeline.md), and [Nodes](https://docs.luxonis.com/software-v3/depthai/depthai-components/nodes.md): core DepthAI runtime concepts.
-- [Host Nodes](https://docs.luxonis.com/software-v3/depthai/depthai-components/host_nodes.md): host-side processing inside a DepthAI pipeline.
-- [OAK Apps](https://docs.luxonis.com/software-v3/oak-apps.md): standalone application model for OAK devices.
-- [oakctl](https://docs.luxonis.com/software-v3/oak-apps/oakctl.md): main Luxonis CLI for developing OAK apps, including host-script and standalone workflows, plus device/app management.
-- [oakapp.toml configuration](https://docs.luxonis.com/software-v3/oak-apps/configuration.md): OAK App configuration file reference.
-- [AI inference](https://docs.luxonis.com/software-v3/ai-inference.md), [Model Zoo](https://docs.luxonis.com/software-v3/ai-inference/model-source/zoo.md), [NN Archive](https://docs.luxonis.com/software-v3/ai-inference/nn-archive.md), and [conversion](https://docs.luxonis.com/software-v3/ai-inference/conversion.md): model selection, packaging, and conversion concepts.
-- [RVC2](https://docs.luxonis.com/hardware/platform/rvc/rvc2.md) and [RVC4](https://docs.luxonis.com/hardware/platform/rvc/rvc4.md): hardware platform background.
+- [Luxonis docs index](https://docs.luxonis.com/llms.txt)
+- [DepthAI](https://docs.luxonis.com/software-v3/depthai.md), [Device](https://docs.luxonis.com/software-v3/depthai/depthai-components/device.md), [Pipeline](https://docs.luxonis.com/software-v3/depthai/depthai-components/pipeline.md), and [Nodes](https://docs.luxonis.com/software-v3/depthai/depthai-components/nodes.md)
+- [Host Nodes](https://docs.luxonis.com/software-v3/depthai/depthai-components/host_nodes.md)
+- [OAK Apps](https://docs.luxonis.com/software-v3/oak-apps.md), [oakctl](https://docs.luxonis.com/software-v3/oak-apps/oakctl.md), and [oakapp.toml configuration](https://docs.luxonis.com/software-v3/oak-apps/configuration.md)
+- [AI inference](https://docs.luxonis.com/software-v3/ai-inference.md), [Model Zoo](https://docs.luxonis.com/software-v3/ai-inference/model-source/zoo.md), [NNArchive](https://docs.luxonis.com/software-v3/ai-inference/nn-archive.md), and [model conversion](https://docs.luxonis.com/software-v3/ai-inference/conversion.md)
+- [RVC2](https://docs.luxonis.com/hardware/platform/rvc/rvc2.md) and [RVC4](https://docs.luxonis.com/hardware/platform/rvc/rvc4.md)
 
-## Devices And Platforms
+## Devices and platforms
 
-- `OAK` or `Luxonis device` means a DepthAI-compatible Luxonis camera/device.
-- `RVC2` devices run examples from a host computer in peripheral mode. They do not run standalone OAK Apps on-device.
-- `RVC4` devices can run host/peripheral examples and can also run standalone OAK Apps when an example supports that packaging path.
-- Do not infer exact compatibility from directory names or `oakapp.toml` alone. Use the selected example guide, runtime files, and code.
-- Some examples require specific hardware such as stereo cameras, ToF, thermal sensors, IMU, autofocus, or multiple devices.
+- `OAK` means a DepthAI-compatible Luxonis device.
+- RVC2 supports peripheral execution. RVC4 also supports standalone OAK Apps.
+- Platform alone does not establish compatibility. Examples can require specific sensors, sockets, calibration, or multiple devices.
 
-## Execution Modes
+## Execution modes
 
-- `host` or `peripheral` means Python/C++ code runs on the host computer and communicates with the OAK device.
-- `standalone` means the app is packaged and run on an RVC4 device as an OAK App.
-- `oakctl` is the main Luxonis CLI every agent should know and use for developing OAK apps, whether they run as host scripts or standalone apps. Use it to create, inspect, run, package, deploy, and manage apps unless a task explicitly requires a lower-level command.
-- `host + standalone` means the same example has a host/peripheral workflow and an RVC4 standalone packaging path.
-- `standalone-only` means standalone deployment is the intended workflow; these examples are usually RVC4-focused.
-- `multi-device host` means a host-driven workflow that connects to more than one OAK device.
+- In `host` or `peripheral` mode, Python/C++ code runs on a computer connected to the OAK.
+- In `standalone` mode, the packaged app runs on the RVC4 device.
+- `host + standalone` means both modes are supported; `standalone-only` means only packaged execution is supported.
+- `multi-device host` means one host coordinates multiple OAK devices.
+- Use `oakctl` to develop, inspect, run, package, and deploy OAK apps unless the task needs a lower-level command.
 
-## Common Runtime Files
+## Common runtime files
 
-- `main.py` is the usual Python entrypoint for simple examples.
-- `backend/src/main.py` is the usual backend entrypoint for frontend/backend apps.
-- `src/main.cpp` is the usual C++ entrypoint.
-- `oakapp.toml` is the OAK App configuration file. Its presence means the example has a standalone packaging path, not that host/peripheral use is impossible.
-- `backend-run.sh` often contains the effective backend command used in standalone frontend/backend apps.
-- `utils/arguments.py` usually defines CLI options and reveals which parts of the example are intended to vary.
-- `depthai_models/*.yaml` often contains model descriptors. Prefer these over copying hardcoded model constants when reusing default model setup.
+- `AGENTS.md` describes the example's architecture, constraints, and validation.
+- `compatibility.toml` declares supported device setups and execution modes. See [the format reference](docs/compatibility.md).
+- Entrypoints are usually `main.py`, `backend/src/main.py` for frontend apps, or `src/main.cpp` for C++.
+- `oakapp.toml` defines standalone packaging; its presence does not exclude peripheral use. `backend-run.sh` often supplies the effective backend command.
+- `utils/arguments.py` defines CLI options.
+- `depthai_models/*.yaml` contains model descriptors. Reuse these instead of copying hardcoded model settings.
 
-## Common DepthAI Concepts
+## Common DepthAI concepts
 
-- `dai.Device(...)` connects to an OAK device.
-- `with dai.Pipeline(device) as pipeline:` is the common pipeline construction pattern in these examples.
-- A pipeline is composed of nodes such as cameras, stereo depth, neural networks, host nodes, encoders, and visualization helpers.
-- `dai.RemoteConnection(...)` is commonly used to expose streams, topics, services, and the DepthAI Visualizer.
-- The `Visualizer` displays registered topics such as frames, detections, depth maps, overlays, and annotations.
-- `HostNode` means processing runs on the host side inside the DepthAI pipeline structure, not on-device compute.
+- `dai.Device(...)` connects to an OAK. `with dai.Pipeline(device) as pipeline:` builds a pipeline for that device.
+- `dai.RemoteConnection(...)` exposes streams, topics, and services to the DepthAI Visualizer.
+- The Visualizer displays registered frame, depth, detection, and annotation topics.
+- `HostNode` runs in the Python runtime, on the host computer in peripheral mode or the app CPU in standalone mode.
 
-## Models And Inference
+## Models and inference
 
-- `HubAI`, `Model Zoo`, and model slugs refer to downloadable Luxonis models, for example `luxonis/yolov6-nano:r2-coco-512x288`.
-- `NNArchive` packages model metadata and artifacts for DepthAI runtime use.
-- `ParsingNeuralNetwork` runs a model and emits parsed outputs when the model descriptor supports parsing.
-- Not every model is available for every platform. Check the model descriptor, selected platform, and runtime errors before assuming support.
-- Generic single-model examples are not automatically valid for multi-input, multi-head, multi-stage, or host-decoded models.
+- `HubAI` and `Model Zoo` provide models identified by slugs such as `luxonis/yolov6-nano:r2-coco-512x288`.
+- `NNArchive` packages model artifacts and metadata. `ParsingNeuralNetwork` emits parsed outputs when the descriptor supports parsing.
+- Check model availability for the selected platform. Generic single-model examples may not support multi-input, multi-head, multi-stage, or host-decoded models.
 
-## Frontend And Backend Apps
+## Frontend and backend apps
 
-- `frontend` examples combine a Python backend with a web UI.
-- `frontend/src/App.tsx` or `frontend/src/main.tsx` usually contains the main UI wiring.
-- Frontend/backend examples may use services for two-way UI/backend communication.
-- Some frontend apps serve static files directly; others rely on the OAK App container stack or WebRTC for standalone access.
-- Keep backend service names, topic names, and frontend consumers aligned when modifying these examples.
+- Frontend examples pair a Python backend with a web UI, usually wired in `frontend/src/App.tsx` or `frontend/src/main.tsx`.
+- Keep topic names, service names, and frontend consumers aligned.
+- Check how the example serves its frontend: peripheral static-file serving and standalone container hosting may differ.

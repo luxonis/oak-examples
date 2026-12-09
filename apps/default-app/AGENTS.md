@@ -20,14 +20,13 @@ This is the baseline packaged application in the repository. It is the best refe
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/default-app`
 - `Shape:` `script+standalone`
 - `Primary task:` packaged RGB + detections + optional unified depth baseline
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` a Luxonis device; unified depth branch only appears on devices with two mono cameras
 - `Input:` RGB camera on `CAM_A`; optional mono stereo pair discovered from connected camera features
 - `Output:` `Raw video`, `Video H264`, `Detections`, and optional `Depth`
 - `Models:` platform-specific YOLOv6 Nano descriptors in [depthai_models/](depthai_models/)
@@ -73,7 +72,6 @@ This is the baseline packaged application in the repository. It is the best refe
 ## Constraints
 
 - Stereo output is conditional and will not exist on RGB-only devices.
-- The script assumes the main RGB camera is on `CAM_A`.
 - The optional stereo branch enables the IR dot projector only when an IR driver is detected; it reports a failed enable attempt without stopping the app.
 - RVC4 and RVC2 use different depth alignment paths, so treat the stereo branch as platform-specific code.
 

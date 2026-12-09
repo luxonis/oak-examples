@@ -18,14 +18,14 @@ This is the repository reference for matching mismatched camera and NN aspect ra
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/full-fov-nn`
 - `Shape:` `multi-entrypoint+standalone`
 - `Primary task:` run YOLOv6 on full-FOV camera frames with different resize strategies
 - `Entrypoints:` [main.py](main.py), [cropping.py](cropping.py), [letterboxing.py](letterboxing.py), and [stretching.py](stretching.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml) packages [main.py](main.py)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` YOLOv6 model assets in [depthai_models/](depthai_models/)
+- `Runtime prerequisites:` YOLOv6 model assets in [depthai_models/](depthai_models/)
 - `Input:` live `CAM_A`
 - `Output:` Visualizer topics such as `Resized`, `Visualizations`, and `Resize mode`
 - `Models:` YOLOv6 YAMLs in [depthai_models/](depthai_models/)
@@ -50,6 +50,7 @@ This is the repository reference for matching mismatched camera and NN aspect ra
 
 ## Constraints
 
+- main.py requests a 3000x2000 image; the camera must support that stream.
 - The runtime keybindings in [utils/resize_controller.py](utils/resize_controller.py) are `a -> LETTERBOX`, `s -> STRETCH`, and `d -> CENTER_CROP`.
 - [oakapp.toml](oakapp.toml) only packages [main.py](main.py), not the fixed-mode scripts.
 - This tutorial is about resize tradeoffs, so some modes intentionally distort or crop the source frame.

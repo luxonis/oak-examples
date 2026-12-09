@@ -20,14 +20,14 @@ This is the strongest frontend/backend reference in the repo for multi-stage peo
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/people-demographics-and-sentiment-analysis`
 - `Shape:` `frontend`
 - `Primary task:` people analytics with face features, re-id, and frontend stats
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
-- `Runs on:` RVC4 peripheral and standalone
-- `Requires:` RVC4 device; static frontend build; bundled and Zoo-downloaded face/people models
+- `Runtime prerequisites:` Static frontend build; bundled and Zoo-downloaded face/people models.
 - `Input:` one RGB camera stream
 - `Output:` `Video`, `Annotations`, and `Get Faces` service payloads for the face strip and stats panel
 - `Models:` Yunet face detection, emotion recognition, age-gender recognition, YOLOv6 Nano people detection, and ArcFace re-id from [backend/src/config/system_configuration.py](backend/src/config/system_configuration.py)
@@ -91,7 +91,6 @@ This is the strongest frontend/backend reference in the repo for multi-stage peo
 
 ## Constraints
 
-- The intended runtime is RVC4 peripheral and standalone.
 - The backend defaults to `15` FPS if no limit is provided.
 - Face features are joined by position; all three model branches must preserve crop count and order.
 - The frontend updates the face strip and stats by polling `Get Faces` once per second.

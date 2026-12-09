@@ -18,14 +18,14 @@ This is the repository reference for two-stage 3D bounding-box estimation with O
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/detection-3d/objectron`
 - `Shape:` `script+standalone`
 - `Primary task:` 2-stage chair detection plus 3D Objectron pose/keypoint estimation
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` camera input or replay media, packaged detection and Objectron models
+- `Runtime prerequisites:` Packaged detection and Objectron models; replay media can replace live capture.
 - `Input:` camera frames by default or `ReplayVideo` through `--media_path`
 - `Output:` `Video` and `Position`
 - `Models:` [depthai_models/objectron_chair.RVC2.yaml](depthai_models/objectron_chair.RVC2.yaml), [depthai_models/objectron_chair.RVC4.yaml](depthai_models/objectron_chair.RVC4.yaml), plus YOLOv6 detector YAMLs

@@ -18,14 +18,14 @@ This is the repository reference for people segmentation with background blur. U
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/segmentation/blur-background`
 - `Shape:` `script+standalone`
 - `Primary task:` segment people and blur the background
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` person-segmentation model such as DeepLabV3+
+- `Runtime prerequisites:` person-segmentation model such as DeepLabV3+
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Background blur`
 - `Models:` DeepLabV3+ YAMLs in [depthai_models/](depthai_models/)

@@ -20,14 +20,14 @@ This is the smallest ROS app wrapper in the repo for RGB pointcloud publishing. 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/ros/ros-driver-rgb-pcl`
 - `Shape:` `ros`
 - `Primary task:` standalone ROS RGB pointcloud publishing
 - `Entrypoint:` [oakapp.toml](oakapp.toml)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC4 standalone only
-- `Requires:` RVC4 device; host ROS 2 environment; `rviz2` for pointcloud visualization
+- `Runtime prerequisites:` host ROS 2 environment; `rviz2` for pointcloud visualization
 - `Input:` RGBD pipeline from the installed ROS driver launch
 - `Output:` `/oak/rgbd/points`
 - `Models:` none defined locally in this repo
@@ -63,7 +63,7 @@ This is the smallest ROS app wrapper in the repo for RGB pointcloud publishing. 
 
 ## Constraints
 
-- This example is RVC4 standalone only.
+- The default driver pipeline uses CAM_B/C stereo aligned to CAM_A; depth-to-CAM_A extrinsics must be valid.
 - There is no local params file or local ROS source controlling the pointcloud pipeline here.
 - Exact topic behavior depends on the installed version of `depthai_ros_driver`.
 

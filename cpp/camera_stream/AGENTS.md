@@ -20,14 +20,14 @@ This is the smallest C++ example in the repository. It is the best reference whe
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `cpp/camera_stream`
 - `Shape:` `cpp`
 - `Primary task:` minimal C++ camera streaming to DepthAI Visualizer
 - `Entrypoint:` [src/main.cpp](src/main.cpp)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` `depthai-core` installed for host builds; a Luxonis device with a color camera on `CAM_A`
+- `Runtime prerequisites:` A discoverable `depthai-core` installation for host builds.
 - `Input:` one RGB camera stream
 - `Output:` one Visualizer topic named `stream`
 - `Models:` none
@@ -68,7 +68,6 @@ This is the smallest C++ example in the repository. It is the best reference whe
 
 ## Constraints
 
-- The example assumes the color camera is on `CAM_A`.
 - The host build depends on a discoverable `depthai-core` installation.
 - The packaged standalone path still uses `RemoteConnection`; it is not a headless device-mode app.
 - Only one topic is published, so this is intentionally not a reusable multi-stream scaffold.

@@ -18,14 +18,14 @@ This is the strongest integration reference in the repository for running Robofl
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `integrations/roboflow-workflow`
 - `Shape:` `frontend`
 - `Primary task:` run Roboflow Workflow inference on live DepthAI frames and surface outputs in a custom frontend
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
-- `Runs on:` RVC2 and RVC4 peripheral; RVC4 standalone
-- `Requires:` OAK device; valid Roboflow workflow config in [backend/src/config/yaml_configs/config.yaml](backend/src/config/yaml_configs/config.yaml); the `inference` package; and static frontend assets
+- `Runtime prerequisites:` Valid Roboflow workflow config in [backend/src/config/yaml_configs/config.yaml](backend/src/config/yaml_configs/config.yaml), the `inference` package, network access, and static frontend assets.
 - `Input:` live camera frames from the device plus optional parameter-update payloads from the frontend
 - `Output:` `passthrough` plus any workflow-derived `*visualization*` or `*predictions*` topics that the schema exposes
 - `Models:` external Roboflow Workflow models, not repo-local model YAMLs
@@ -91,7 +91,7 @@ This is the strongest integration reference in the repository for running Robofl
 
 ## Constraints
 
-- Peripheral mode runs workflow inference on the host CPU with either RVC2 or RVC4. Standalone packaging is RVC4 only.
+- Peripheral mode runs workflow inference on the host CPU.
 - Use Python 3.12 for the backend; the pinned Inference dependencies do not support Python 3.14.
 - Workflow outputs whose names contain neither `visualization` nor `predictions` are ignored by the backend.
 - The current frontend/backend update path only supports `api_key`, `workspace_name`, `workflow_id`, and `workflow_parameters`; it does not update `device`, `output_size`, or `fps`.

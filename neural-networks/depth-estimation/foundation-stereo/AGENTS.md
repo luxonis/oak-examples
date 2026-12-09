@@ -18,15 +18,15 @@ This is the repository reference for host-run Foundation Stereo inference compar
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/depth-estimation/foundation-stereo`
 - `Shape:` `script`
 - `Primary task:` compare host-run Foundation Stereo with device disparity
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` none
 - `Frontend:` none
-- `Runs on:` host mode only; requires a device with color, left, and right cameras
-- `Requires:` strong host compute and a stereo mono pair; an IR dot projector is optional
-- `Input:` live stereo mono cameras only
+- `Runtime prerequisites:` Host model dependencies and sufficient host compute.
+- `Input:` live stereo images
 - `Output:` `FS Result`, `Disparity`, `Rectified right`, and `Rectified left`
 - `Models:` Foundation Stereo is downloaded/managed through [utils/fs_inferer.py](utils/fs_inferer.py) rather than packaged YAML files in this example directory
 - `Visualizer / UI:` DepthAI Visualizer via `dai.RemoteConnection`
@@ -48,9 +48,7 @@ This is the repository reference for host-run Foundation Stereo inference compar
 
 ## Constraints
 
-- This example is intentionally host-only and compute-heavy.
-- It expects a device with three cameras and enables the IR dot projector when an IR driver is detected.
-- The model is not packaged through `oakapp.toml`; this is not the right baseline for standalone deployment.
+- The startup guard requires at least three connected cameras; the schema cannot express an arbitrary sensor count.
 
 ## Related Examples
 

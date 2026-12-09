@@ -20,14 +20,13 @@ This is the best reference in the repository for live manual camera tuning throu
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `camera-controls/manual-camera-control`
 - `Shape:` `script+standalone`
 - `Primary task:` keyboard-driven manual camera configuration
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` a Luxonis device with a controllable color camera on `CAM_A`
 - `Input:` RGB camera frames plus keyboard input from the Visualizer window
 - `Output:` `Video` and `Camera Configuration`
 - `Models:` none
@@ -70,7 +69,7 @@ This is the best reference in the repository for live manual camera tuning throu
 
 ## Constraints
 
-- The example assumes the color camera is on `CAM_A`.
+- Focus controls require an actuator on CAM_A; color controls require CAM_A to be a color sensor. Both are optional for preview/exposure controls.
 - Keyboard interaction only works when the Visualizer window is receiving key events.
 - Captured images are written to the current working directory as `capture_<WxH>_<seq>.jpg`.
 - H.264 playback in the Visualizer requires localhost or HTTPS.

@@ -20,14 +20,14 @@ This is the ToF-specific depth and point-cloud tuning demo in the repo. Use it w
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `depth-measurement/measurement-3d/tof-pointcloud`
 - `Shape:` `script+desktop-ui`
 - `Primary task:` interactive ToF filter tuning with raw versus filtered point-cloud visualization
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` none
 - `Frontend:` local desktop UI via Tkinter, OpenCV, and Open3D
-- `Runs on:` ToF camera devices only; effectively a host-driven RVC2 workflow
-- `Requires:` ToF hardware, Python desktop environment, OpenGL-capable Open3D setup, and Tkinter/OpenCV support
+- `Runtime prerequisites:` Python desktop environment, OpenGL-capable Open3D setup, and Tkinter/OpenCV support.
 - `Input:` raw and filtered ToF depth streams from a `dai.node.ToF` pipeline
 - `Output:` `ToF Raw Depth`, `ToF Filtered Depth`, and two Open3D point-cloud windows
 - `Models:` none
@@ -76,11 +76,9 @@ This is the ToF-specific depth and point-cloud tuning demo in the repo. Use it w
 
 ## Constraints
 
-- The README explicitly notes that standalone mode is not supported here.
 - The example depends on a desktop environment; it is a poor fit for headless or container-only execution.
 - Open3D initialization can fail on unsupported OpenGL/X11 setups; the script prints Linux/WSL guidance when that happens.
 - This is a single large script, so it is less reusable as a code skeleton than the smaller stereo examples.
-- The ToF node is built on `CAM_A`, which is a hardware assumption in the current script.
 
 ## Non-Obvious Repo Conventions
 

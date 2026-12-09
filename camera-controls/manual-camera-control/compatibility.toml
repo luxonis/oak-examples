@@ -1,7 +1,3 @@
-# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
-# and stream limits must also be satisfied.
-# Focus controls require an actuator on CAM_A; color controls require CAM_A to be a color
-# sensor. Both are optional for preview/exposure controls.
 schema_version = "1.0.0"
 summary = "Interactive exposure, white balance, image controls and lens adjustment."
 

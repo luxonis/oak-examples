@@ -18,14 +18,14 @@ This is the repository reference for injecting frames from a USB UVC camera into
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/uvc-camera-input`
 - `Shape:` `script+standalone-service`
 - `Primary task:` capture USB UVC frames and publish them as DepthAI `ImgFrame` messages
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [backend-run.sh](backend-run.sh) and [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` host/peripheral with a host-visible UVC camera; RVC4 standalone with an OAK-visible `/dev/video*` UVC camera
-- `Requires:` a USB UVC camera visible to OpenCV
+- `Runtime prerequisites:` a USB UVC camera visible to OpenCV
 - `Input:` `--uvc-device` source, defaulting to Linux USB auto-detection
 - `Output:` one DepthAI Visualizer topic after `ImageManip`
 - `Models:` none

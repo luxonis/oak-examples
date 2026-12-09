@@ -18,14 +18,14 @@ This is the repository reference for fusing spatial detections from multiple cal
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/multiple-devices/spatial-detection-fusion`
 - `Shape:` `multi-device-host`
 - `Primary task:` fuse multi-camera spatial detections into a shared BEV visualization
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` none
 - `Frontend:` none
-- `Runs on:` host mode only, with two or more calibrated stereo-capable devices in one pipeline
-- `Requires:` a `calibration.json` from the multi-device-calibration example, stereo-capable cameras, and host-side SciPy/NumPy dependencies
+- `Runtime prerequisites:` A `calibration.json` from the multi-device-calibration example and host-side SciPy/NumPy dependencies.
 - `Input:` live `CAM_A/B/C` per device
 - `Output:` per-device passthrough/detections plus `BEV Canvas`, `BEV Cameras`, `BEV History Trails`, and `BEV Detections`
 - `Models:` fixed model slug in [utils/config.py](utils/config.py)
@@ -49,6 +49,7 @@ This is the repository reference for fusing spatial detections from multiple cal
 
 ## Constraints
 
+- Requires a separately generated cross-device calibration JSON covering every selected device and valid depth-to-CAM_A alignment. Keep the rig fixed.
 - Every selected device must be part of the calibration file; without `--devices` all calibrated devices are used.
 - This example depends on the multi-device calibration workflow; moving cameras after calibration invalidates the fusion geometry.
 - The first device's camera frame is the fusion and BEV coordinate system, so that device should be mounted roughly level.

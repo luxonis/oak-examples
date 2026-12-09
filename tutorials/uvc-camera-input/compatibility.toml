@@ -1,7 +1,3 @@
-# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
-# and stream limits must also be satisfied.
-# Requires an external UVC camera accessible to OpenCV. In peripheral mode it is attached to the
-# host; standalone needs OAK USB-host capability and access to the video device.
 schema_version = "1.0.0"
 summary = "Feeds OpenCV UVC capture into a DepthAI processing pipeline."
 

@@ -20,14 +20,14 @@ This is the best template in the repository for shipping a custom ROS workspace 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/ros/ros-driver-custom-workspace`
 - `Shape:` `ros`
 - `Primary task:` template for custom on-device ROS workspace builds and custom pipeline plugins
 - `Entrypoint:` [oakapp.toml](oakapp.toml)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC4 standalone only
-- `Requires:` RVC4 device; host ROS 2 environment for inspection; network access during build for ROS dependencies
+- `Runtime prerequisites:` host ROS 2 environment for inspection; network access during build for ROS dependencies
 - `Input:` whatever the custom launch file and plugin define
 - `Output:` ROS topics from the custom workspace; the bundled example also publishes a `topic` string message
 - `Models:` none defined locally in this repo
@@ -75,7 +75,6 @@ This is the best template in the repository for shipping a custom ROS workspace 
 
 ## Constraints
 
-- This example is RVC4 standalone only.
 - Build time is longer than the other ROS wrappers because it runs `colcon build` inside the app image.
 - The example depends on network/package availability during build.
 - The bundled custom plugin example is intentionally minimal and only wraps left and right sensors.

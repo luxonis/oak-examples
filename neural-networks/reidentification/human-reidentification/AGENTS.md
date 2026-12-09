@@ -18,14 +18,14 @@ This is the repository reference for person or face re-identification using inte
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/reidentification/human-reidentification`
 - `Shape:` `script+standalone`
 - `Primary task:` person or face re-identification
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` detector plus embedding model pair for either `pose` or `face` mode
+- `Runtime prerequisites:` detector plus embedding model pair for either `pose` or `face` mode
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video` and `Objects`
 - `Models:` SCRFD person/face and OSNet/ArcFace YAMLs in [depthai_models/](depthai_models/)

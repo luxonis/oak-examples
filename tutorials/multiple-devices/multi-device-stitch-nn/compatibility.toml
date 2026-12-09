@@ -1,11 +1,3 @@
-# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
-# and stream limits must also be satisfied.
-# Describes first-run calibration without --known-distance or an existing calibration file: at
-# least one calibrated CAM_B/C stereo pair supplies metric scale.
-# Other devices need CAM_B/C for initial calibration, or CAM_A as fallback. Stitching selects
-# calibrated CAM_A when available, otherwise the lowest calibrated socket. Schema v1 cannot
-# express these per-device socket alternatives.
-# Requires overlapping views and valid cross-device calibration; keep the rig fixed.
 schema_version = "1.0.0"
 summary = "Stitches calibrated views while merging per-camera object detections."
 

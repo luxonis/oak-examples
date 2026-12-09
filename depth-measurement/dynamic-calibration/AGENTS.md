@@ -20,14 +20,14 @@ This is the runtime stereo dynamic-calibration workflow reference in the repo. U
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `depth-measurement/dynamic-calibration`
 - `Shape:` `script+standalone`
 - `Primary task:` interactive runtime stereo calibration and calibration management
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` stereo-capable devices with `CAM_B` and `CAM_C`
-- `Requires:` stereo mono pair, stored calibration, and a user who understands the calibration lifecycle
+- `Runtime prerequisites:` An operator who understands the calibration lifecycle and EEPROM writes.
 - `Input:` full-resolution stereo frames plus runtime key commands
 - `Output:` `Left`, `Right`, `Depth`, and `DynCalib HUD`
 - `Models:` none
@@ -77,8 +77,8 @@ This is the runtime stereo dynamic-calibration workflow reference in the repo. U
 
 ## Constraints
 
+- The pair must support the full-resolution modes required by DynamicCalibration.
 - This example can flash calibration data to EEPROM from the keyboard with `p`, `k`, and `f`; treat it as a high-impact workflow.
-- It assumes stereo cameras on `CAM_B` and `CAM_C`.
 - The overlay and control flow are host-side; this is not a minimal embedded-only calibration demo.
 - The current controller defaults `auto_apply_new = True`, so the README key list is slightly misleading: new calibration may already be applied automatically before the operator presses `n`.
 

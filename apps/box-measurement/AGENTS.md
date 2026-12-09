@@ -20,14 +20,14 @@ RVC4 peripheral and standalone app for live box dimensioning on a support plane,
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/box-measurement`
 - `Shape:` `frontend`
 - `Primary task:` box detection, tracking and L × W × H / volume measurement against a support plane
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
-- `Runs on:` RVC4 peripheral and standalone (OAK 4 D)
-- `Requires:` CAM_A, CAM_B and CAM_C; IMU; static frontend build; internet on first start for the model download
+- `Runtime prerequisites:` Static frontend build; internet on first start for the model download.
 - `Input:` color camera, stereo pair, accelerometer
 - `Output:` `Color stream`, `Detections` and `Support plane preview` topics; nothing is written to device storage
 - `Models:` `luxonis/box-instance-segmentation:512x320`, downloaded at runtime by `BoxMeasurer`; `NEURAL_DEPTH_768X480` from `dai.DeviceModelZoo`
@@ -87,7 +87,7 @@ RVC4 peripheral and standalone app for live box dimensioning on a support plane,
 
 ## Constraints
 
-- RVC4 peripheral and standalone; the app exits with `UnsupportedDeviceError` if CAM_A, CAM_B or CAM_C is missing.
+- Requires the 768x480 neural depth model and raw accelerometer reports at 100 Hz.
 - `BoxMeasurer` hardcodes and downloads its model at runtime, so there is no `depthai_models` YAML.
 - Support plane calibration runs after every start and nothing is measured until a support plane is confirmed. The support plane is not saved, so repeat support plane calibration after moving the camera.
 - The distance offset can be set only after confirmation and resets on support plane calibration and restart. The detection confidence threshold resets on restart.

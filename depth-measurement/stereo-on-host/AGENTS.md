@@ -19,12 +19,12 @@ Host-side stereo benchmark example. It compares device `StereoDepth` disparity a
 
 ## Quick Facts
 
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Entrypoint:` [main.py](main.py)
 - `Host stereo node:` [utils/host_stereo_sgbm.py](utils/host_stereo_sgbm.py)
 - `SSIM node:` [utils/host_ssim.py](utils/host_ssim.py)
 - `Standalone config:` [oakapp.toml](oakapp.toml)
-- `Input:` mono camera streams from `CAM_B` and `CAM_C`
+- `Input:` grayscale image streams from `CAM_B` and `CAM_C`
 - `Output:` rectified mono frames, device disparity visualization, host disparity visualization, SSIM annotation
 - `Models:` none
 
@@ -65,8 +65,6 @@ Host-side stereo benchmark example. It compares device `StereoDepth` disparity a
 
 ## Constraints
 
-- Requires readable device calibration.
-- Requires stereo mono cameras on `CAM_B` and `CAM_C`.
 - Not an RGBD example; it does not align depth to RGB.
 - SSIM is host-side and intentionally slower than the main stereo path. Both disparities are converted to horizontal pixel units before comparison: device subpixel scale from configuration, OpenCV scale 16. Invalid host values become zero. SSIM includes invalid/occluded areas and is a qualitative similarity score, not metric depth accuracy.
 

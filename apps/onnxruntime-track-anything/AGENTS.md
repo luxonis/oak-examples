@@ -17,11 +17,11 @@ Standalone RVC4 ONNX Runtime example using MobileSAM point/box selection and Tra
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/onnxruntime-track-anything`
 - `Shape:` `frontend`
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
-- `Runs on:` RVC4 standalone only
 - `Input:` 1280 × 720 color camera at 20 FPS, normalized include/exclude points or box corners
 - `Output:` synchronized H264 Video topic, ImgDetections with segmentation, SegmentationMask, outline/trail ImgAnnotations, tracking rate and stage timings
 - `Models:` Qualcomm AI Hub Models v0.63.0 MobileSAM and Track Anything ONNX float exports; pinned SHA-256 checksums
@@ -67,6 +67,7 @@ Standalone RVC4 ONNX Runtime example using MobileSAM point/box selection and Tra
 
 ## Constraints
 
+- Camera selection prefers CAM_A when color-capable, otherwise the first color camera.
 - The base tag in `oakapp.toml` must be published. Use its ONNX Runtime and required read-only mount at `/opt/luxonis/npu-runtime`; do not pip-install a replacement onnxruntime wheel.
 - All model inference and memory matching use strict QNN on Hexagon HTP. Unsupported execution must fail visibly; no implicit CPU fallback or provider switch.
 - Services must stay responsive while inference runs; never execute model work in a service callback. Unload decoder sessions only on the inference worker and preserve their compiled contexts.

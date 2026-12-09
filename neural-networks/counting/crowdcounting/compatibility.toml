@@ -1,6 +1,3 @@
-# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
-# and stream limits must also be satisfied.
-# File replay may bypass live sensors; these profiles describe live capture.
 schema_version = "1.0.0"
 summary = "Estimates crowd size from a learned density map."
 

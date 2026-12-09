@@ -1,5 +1,3 @@
-# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
-# and stream limits must also be satisfied.
 schema_version = "1.0.0"
 summary = "Text, image or box prompts control YOLOE/YOLO-World detection."
 

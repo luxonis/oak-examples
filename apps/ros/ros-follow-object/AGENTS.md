@@ -20,14 +20,14 @@ This is the best ROS example in the repo for turning spatial detections into rob
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/ros/ros-follow-object`
 - `Shape:` `ros`
 - `Primary task:` follow a selected detected class by publishing `/cmd_vel`
 - `Entrypoint:` [entrypoint.sh](entrypoint.sh)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC4 standalone only
-- `Requires:` RVC4 device; host ROS 2 environment; a robot or simulator listening on `/cmd_vel` if you want actual motion
+- `Runtime prerequisites:` host ROS 2 environment; a robot or simulator listening on `/cmd_vel` if you want actual motion
 - `Input:` `/spatial_bb` marker messages from the background spatial-bounding-box launch
 - `Output:` `/cmd_vel`
 - `Models:` spatial-detection details come from the installed external ROS launch packages, not local repo source
@@ -69,7 +69,7 @@ This is the best ROS example in the repo for turning spatial detections into rob
 
 ## Constraints
 
-- This example is RVC4 standalone only.
+- The default driver pipeline uses CAM_B/C stereo aligned to CAM_A; depth-to-CAM_A extrinsics must be valid.
 - The controller is intentionally simple and does not include safety, obstacle avoidance, or watchdog logic.
 - The object-selection mechanism is a hardcoded label match on marker text.
 - The actual detection and spatial-bounding-box publication come from an external ROS launch, not local repo code.

@@ -18,14 +18,14 @@ This is the repository’s standard reference for real-time object detections wi
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/object-detection/spatial-detections`
 - `Shape:` `script+standalone`
 - `Primary task:` object detection with stereo spatial coordinates
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` devices with `CAM_A`, `CAM_B`, and `CAM_C`; RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` depth, calibration, and a compatible detection model
+- `Runtime prerequisites:` A compatible detection model.
 - `Input:` live color plus stereo pair
 - `Output:` `Camera`, `Detections`, and `Depth`
 - `Models:` default YOLOv6 YAMLs in [depthai_models/](depthai_models/)
@@ -48,7 +48,8 @@ This is the repository’s standard reference for real-time object detections wi
 
 ## Constraints
 
-- The example requires three cameras and aligned depth.
+- OAK-D Lite cannot run the shipped seven-SHAVE configuration unchanged; it needs four SHAVEs. Schema v1 cannot exclude this device SKU or validate SHAVE allocation.
+- The startup guard requires at least three connected cameras. CAM_A needs calibrated alignment to the selected stereo depth source; the schema cannot express an arbitrary sensor count.
 - RVC2 has a special `numShaves` path and output-size adjustment in [main.py](main.py).
 - This is the baseline reference, so avoid adding specialized task logic here when a closer example already exists.
 

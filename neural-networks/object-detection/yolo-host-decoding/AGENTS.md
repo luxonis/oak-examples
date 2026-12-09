@@ -18,14 +18,14 @@ This is the repository reference for running YOLO on-device while decoding raw o
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/object-detection/yolo-host-decoding`
 - `Shape:` `script+standalone`
 - `Primary task:` run YOLO and decode raw outputs on the host
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` YOLOv6 model, host decode logic, and optional replay input
+- `Runtime prerequisites:` YOLOv6 model, host decode logic, and optional replay input
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Camera` and `Detections`
 - `Models:` YOLOv6 YAMLs in [depthai_models/](depthai_models/)

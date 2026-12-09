@@ -18,14 +18,14 @@ This is the repository reference for browser-based WebRTC streaming with runtime
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `streaming/webrtc-streaming`
 - `Shape:` `web-app`
 - `Primary task:` serve a browser UI that negotiates a WebRTC video stream from an OAK pipeline
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` static browser client under [client/](client/)
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging, with extra caveats around frontend assets
-- `Requires:` built frontend bundle, `aiohttp`, `aiortc`, and either RGB or stereo-capable hardware depending on selected mode
+- `Runtime prerequisites:` Built frontend bundle, `aiohttp`, and `aiortc`.
 - `Input:` RGB camera with optional NN model, or depth when `camera_type=depth`
 - `Output:` WebRTC video stream and a small control datachannel
 - `Models:` optional runtime-selected model slugs from the browser UI
@@ -50,6 +50,7 @@ This is the repository reference for browser-based WebRTC streaming with runtime
 
 ## Constraints
 
+- Stereo and calibration are required only when browser depth mode is selected.
 - The current repo state does not include the built `client/build/client.js` bundle; you must build the frontend before running or packaging this example.
 - [main.py](main.py) uses a single global `pipeline`, so new peer connections restart the pipeline rather than supporting multiple independent active sessions.
 - Depth mode streams colorized depth, not RGB.

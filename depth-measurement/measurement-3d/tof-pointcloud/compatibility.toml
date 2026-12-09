@@ -1,7 +1,3 @@
-# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
-# and stream limits must also be satisfied.
-# Requires a desktop display with Tkinter, OpenCV and Open3D GUI support. CAM_A is a ToF sensor;
-# an image camera is not required.
 schema_version = "1.0.0"
 summary = "Compares raw/filtered ToF depth and point clouds with desktop filter controls."
 

@@ -1,6 +1,3 @@
-# Device requirements for the default entrypoint and input. Runtime dependencies, model assets
-# and stream limits must also be satisfied.
-# Requires GStreamer RTSP packages and network access to the runtime server.
 schema_version = "1.0.0"
 summary = "Serves an H.265 camera stream through a standard RTSP endpoint."
 
