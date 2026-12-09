@@ -26,8 +26,6 @@ Afterwards, navigate to desired application as listed below
 
 The Linux peripheral test matrix includes **Python 3.10, 3.12, and 3.14**, with **3.12 as the default**. Some examples have dependency-specific restrictions; see the [testing guide](tests/README.md). Standalone OAK apps use the Python runtime in their `oakapp.toml` base image.
 
-The [compatibility schema and checker](docs/compatibility.md) describe device requirements and let you inspect whether connected OAK devices meet them. Example-specific declarations will be added separately.
-
 ## Categories
 
 ### [📱 Apps](apps/)
