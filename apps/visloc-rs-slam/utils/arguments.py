@@ -48,9 +48,9 @@ def initialize_argparser():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--map",
-        help="Save the map under this name in the app storage when the app stops "
-        "cleanly, replacing an older map of that name. Without --map or --localize, "
-        "the map is temporary. Standalone: set VISLOC_MAP=NAME with oakctl --env.",
+        help="Also save the map under this name in the app storage when the app "
+        "stops cleanly, replacing an older map of that name. Maps can be saved at any "
+        "time from the frontend too. Standalone: set VISLOC_MAP=NAME with oakctl --env.",
         metavar="NAME",
         default=os.environ.get("VISLOC_MAP") or None,
         type=str,
@@ -58,7 +58,8 @@ def initialize_argparser():
     mode.add_argument(
         "--localize",
         help="Load the map saved under this name and correct the odometry into its "
-        "frame with map fixes. No new map is built. Standalone: set "
+        "frame with map fixes. No new map is built. Without --map or --localize the "
+        "app starts in the mode last chosen in the frontend. Standalone: set "
         "VISLOC_LOCALIZE=NAME with oakctl --env.",
         metavar="NAME",
         default=os.environ.get("VISLOC_LOCALIZE") or None,
@@ -66,8 +67,8 @@ def initialize_argparser():
     )
     parser.add_argument(
         "--max-map-mb",
-        help="Stop when the sparse map exceeds this size in MB: the temporary "
-        "on-disk map, or with --map the estimator's memory, which holds the whole map.",
+        help="Stop when the estimator, which holds the whole map in memory, "
+        "exceeds this size in MB.",
         required=False,
         default=2048,
         type=int,
@@ -87,6 +88,12 @@ def initialize_argparser():
         required=False,
         default=None,
         type=str,
+    )
+    parser.add_argument(
+        "--no-frontend", action="store_true", help="Use a separate frontend server."
+    )
+    parser.add_argument(
+        "--frontend-dir", help="Directory containing the built frontend index.html."
     )
 
     args = parser.parse_args()

@@ -393,11 +393,10 @@ class StereoImuSynchronizer:
 class NativeEstimator:
     """The visloc-rs subprocess: one request and one JSON reply per frame.
 
-    Without ``save_map`` or ``localize_map`` the mapper keeps a temporary
-    SQLite map in ``work_dir``. With ``save_map`` (a directory) it keeps the
-    map in memory and writes it there when its input closes. With
-    ``localize_map`` (a directory) no mapper runs and the VIO is corrected
-    into that map's frame.
+    The mapper keeps its whole map in memory, so ``save`` can write it at any
+    time. With ``save_map`` (a directory) it is also written there when the
+    input closes. With ``localize_map`` (a directory) no mapper runs and the
+    VIO is corrected into that map's frame.
     """
 
     def __init__(
@@ -422,20 +421,16 @@ class NativeEstimator:
             RAYON_NUM_THREADS="4",
             MALLOC_ARENA_MAX="2",
         )
-        for name in ("OAK4_MAP_PATH", "VISLOC_SAVE_MAP", "VISLOC_LOCALIZE_MAP"):
+        for name in ("VISLOC_SAVE_MAP", "VISLOC_LOCALIZE_MAP"):
             env.pop(name, None)
-        self.map_path = None
         if localize_map is not None:
             env["VISLOC_LOCALIZE_MAP"] = str(localize_map)
         elif save_map is not None:
             Path(save_map).parent.mkdir(parents=True, exist_ok=True)
             env["VISLOC_SAVE_MAP"] = str(save_map)
-        else:
-            self.map_path = work_dir / "visloc-map.sqlite"
-            # The temporary map is only valid with the same calibration; start fresh each run.
-            for stale in work_dir.glob("visloc-map.*"):
-                stale.unlink()
-            env["OAK4_MAP_PATH"] = str(self.map_path)
+        # Earlier versions kept a temporary SQLite map here.
+        for stale in work_dir.glob("visloc-map.*"):
+            stale.unlink()
         self.log_path = work_dir / "visloc-native.log"
         self.log = self.log_path.open("wb")
         self.process = subprocess.Popen(
@@ -454,16 +449,31 @@ class NativeEstimator:
         os.set_blocking(self.process.stdout.fileno(), False)
 
     def map_bytes(self, result=None):
-        """Size of the temporary on-disk map, or the estimator's resident memory."""
-        if self.map_path is not None:
-            return sum(
-                p.stat().st_size
-                for p in self.map_path.parent.glob(self.map_path.name + "*")
-            )
+        """The estimator's resident memory, which holds the map."""
         for line in (result or {}).get("memory", []):
             if line.startswith("VmRSS:"):
                 return int(line.split()[1]) * 1024
         return 0
+
+    def save(self, directory, request_id):
+        """Ask the mapper to write the current map to ``directory``.
+
+        The estimator sends no reply of its own; the outcome arrives as
+        ``mapper.save`` with this ``request_id`` in a later frame's reply.
+        """
+        command = {"command": "save", "dir": str(directory), "id": request_id}
+        self._write((json.dumps(command) + "\n").encode(), time.monotonic() + 5)
+
+    def last_error(self):
+        """The estimator's last error line from its log, if any."""
+        try:
+            lines = self.log_path.read_text(errors="replace").splitlines()
+        except OSError:
+            return None
+        for line in reversed(lines):
+            if line.startswith("Error:"):
+                return line.removeprefix("Error:").strip().strip('"')
+        return None
 
     def process_frame(self, header, images):
         """Send undistorted 640x400 GRAY8 images; return the estimator's reply."""
@@ -471,6 +481,10 @@ class NativeEstimator:
             im.tobytes() for im in images
         )
         deadline = time.monotonic() + self.timeout
+        self._write(payload, deadline)
+        return self._read(header, deadline)
+
+    def _write(self, payload, deadline):
         view = memoryview(payload)
         with selectors.DefaultSelector() as writer:
             writer.register(self.process.stdin, selectors.EVENT_WRITE)
@@ -486,6 +500,8 @@ class NativeEstimator:
                         f"The estimator exited; see {self.log_path}"
                     ) from None
                 view = view[written:]
+
+    def _read(self, header, deadline):
         while True:
             while b"\n" not in self.pending:
                 if not self.selector.select(max(0, deadline - time.monotonic())):

@@ -1,7 +1,6 @@
 identifier = "com.example.apps.visloc-rs-slam"
 entrypoint = ["/entrypoint.sh", "python3", "-u", "/app/main.py"]
 app_version = "0.1.0"
-assign_frontend_port = true
 
 prepare_container = [
     { type = "COPY", source = "./requirements.txt", target = "./requirements.txt" },
@@ -13,9 +12,20 @@ prepare_container = [
 prepare_build_container = [
     { type = "RUN", command = "apt-get update && apt-get install -y --no-install-recommends curl ca-certificates build-essential && rm -rf /var/lib/apt/lists/*" },
     { type = "RUN", command = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup.sh && sh /tmp/rustup.sh -y --profile minimal --default-toolchain 1.94.0" },
+    { type = "RUN", command = "bash -c 'curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash && . \"$HOME/.nvm/nvm.sh\" && nvm install 24'" },
 ]
 
 build_steps = ["CARGO_BUILD_JOBS=4 PATH=/root/.cargo/bin:$PATH bash /app/native/build.sh"]
+
+[static_frontend]
+dist_path = "./frontend/dist"
+
+[static_frontend.build]
+source_path = "./frontend"
+steps = ["bash -c 'cd /app/frontend/src && export NODE_OPTIONS=--max-old-space-size=4096 && . $HOME/.nvm/nvm.sh && npm install && npm run build'"]
+
+[env]
+PYTHONUNBUFFERED = "1"
 
 [base_image]
 api_url = "https://quay.io"

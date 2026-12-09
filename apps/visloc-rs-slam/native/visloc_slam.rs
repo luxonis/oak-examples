@@ -8,16 +8,19 @@
 //!
 //! Modes, chosen by environment variables:
 //!
-//! - SLAM (default): VIO plus the online mapper. With `OAK4_MAP_PATH` the
-//!   mapper keeps its working set in that SQLite file and bounds its memory.
-//!   With `VISLOC_SAVE_MAP=DIR` instead, it keeps the whole map in memory and
-//!   writes it to `DIR` as a localization map when the input ends.
+//! - SLAM (default): VIO plus the online mapper, which keeps the whole map in
+//!   memory so it can be saved at any time. With `VISLOC_SAVE_MAP=DIR` it also
+//!   writes the map to `DIR` as a localization map when the input ends.
 //! - Localization (`VISLOC_LOCALIZE_MAP=DIR`): VIO corrected into the frame of
 //!   the saved map in `DIR` by localizing cam0 images against it on a worker
 //!   thread. No mapper runs.
 //!
 //! Input, per frame: one JSON header line, then `cameras` GRAY8 640x400 images
-//! (undistorted, pinhole). Output, per frame: one JSON line with the IMU pose
+//! (undistorted, pinhole). A header line `{"command":"save","dir":DIR,"id":N}`
+//! instead asks the mapper to write the current map to `DIR`, with no images and
+//! no reply line of its own: the outcome is reported as `mapper.save` in later
+//! replies, `{"id":N,"ok":true,"images":..,"landmarks":..}` or
+//! `{"id":N,"ok":false,"error":..}`. Output, per frame: one JSON line with the IMU pose
 //! in the VIO world frame, the IMU pose in the map frame when known, tracked
 //! cam0 features and mapper or localization statistics. Mapper landmarks are
 //! included only when the mapper has ingested a new packet; the saved map's
@@ -420,6 +423,16 @@ impl MapCorrection {
 
 /// Writes the mapper's map to `dir` as a localization map, replacing an
 /// older one only once the new one is complete.
+/// Work for the mapper thread, in the order the main loop sent it.
+enum MapperJob {
+    Packet(MargData),
+    /// Write the current map to `dir`; `id` names the request in the reply.
+    Save {
+        dir: PathBuf,
+        id: u64,
+    },
+}
+
 fn save_localization_map(mapper: &OnlineNfrMapper, dir: &Path) -> Result<Value, String> {
     let inner = mapper.inner();
     let calibration = inner
@@ -446,10 +459,18 @@ fn save_localization_map(mapper: &OnlineNfrMapper, dir: &Path) -> Result<Value, 
         false,
     )
     .map_err(|e| e.to_string())?;
+    // Replace an earlier map of the same name only once the new one is complete.
+    let previous = dir.with_extension("previous");
+    if previous.exists() {
+        std::fs::remove_dir_all(&previous).map_err(|e| e.to_string())?;
+    }
     if dir.exists() {
-        std::fs::remove_dir_all(dir).map_err(|e| e.to_string())?;
+        std::fs::rename(dir, &previous).map_err(|e| e.to_string())?;
     }
     std::fs::rename(&partial, dir).map_err(|e| e.to_string())?;
+    if previous.exists() {
+        std::fs::remove_dir_all(&previous).map_err(|e| e.to_string())?;
+    }
     eprintln!(
         "Saved map: images={} landmarks={} observations={} -> {}",
         summary["images"],
@@ -482,12 +503,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let localize_map = std::env::var_os("VISLOC_LOCALIZE_MAP").map(PathBuf::from);
     let save_map = std::env::var_os("VISLOC_SAVE_MAP").map(PathBuf::from);
-    let map_path = std::env::var_os("OAK4_MAP_PATH").map(PathBuf::from);
-    if localize_map.is_some() && (save_map.is_some() || map_path.is_some()) {
-        return Err("VISLOC_LOCALIZE_MAP excludes VISLOC_SAVE_MAP and OAK4_MAP_PATH".into());
-    }
-    if save_map.is_some() && map_path.is_some() {
-        return Err("VISLOC_SAVE_MAP keeps the map in memory; unset OAK4_MAP_PATH".into());
+    if localize_map.is_some() && save_map.is_some() {
+        return Err("VISLOC_LOCALIZE_MAP excludes VISLOC_SAVE_MAP".into());
     }
 
     // Localization: load the saved map before the VIO starts.
@@ -550,7 +567,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ));
     // world (optimized map) <- VIO world, and the VIO stamp it was set at.
     let correction = Arc::new(Mutex::new(None::<(SE3, i64)>));
-    let mut first_id = 0;
     let mut mapper_channel = None;
     let mut worker = None;
     if localization.is_none() {
@@ -566,18 +582,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ..Default::default()
             },
         );
-        if let Some(path) = &map_path {
-            first_id = mapper.enable_persistence(path, &std::fs::read_to_string(&args[1])?)?;
-        }
         let shared = stats.clone();
         let shared_correction = correction.clone();
         let geometry = geometry.clone();
-        let map_path = map_path.clone();
-        let (tx, rx) = mpsc::sync_channel::<MargData>(8);
+        let (tx, rx) = mpsc::sync_channel::<MapperJob>(8);
         mapper_channel = Some(tx);
         worker = Some(thread::spawn(move || {
             let mut raw_poses = BTreeMap::<u64, SE3>::new();
-            while let Ok(mut packet) = rx.recv() {
+            while let Ok(job) = rx.recv() {
+                let mut packet = match job {
+                    MapperJob::Packet(packet) => packet,
+                    MapperJob::Save { dir, id } => {
+                        let outcome = match save_localization_map(&mapper, &dir) {
+                            Ok(summary) => json!({"id":id,"ok":true,"dir":dir,
+                                "images":summary["images"],"landmarks":summary["landmarks"],
+                                "observations":summary["observations"]}),
+                            Err(e) => {
+                                eprintln!("Saving the map failed: {e}");
+                                json!({"id":id,"ok":false,"dir":dir,"error":e})
+                            }
+                        };
+                        shared.lock().unwrap()["save"] = outcome;
+                        continue;
+                    }
+                };
                 let stamp = packet
                     .frame_poses
                     .iter()
@@ -644,6 +672,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         })
                         .take(12000)
                         .collect();
+                    s["landmark_count"] = json!(m.lmdb.landmarks.len());
                     s["landmarks"] = json!(points);
                 }
                 match result {
@@ -663,59 +692,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
+            // Without a map to save there is nothing to finalize; stop at once.
+            let Some(dir) = &save_map else {
+                return Ok::<_, String>(());
+            };
             // Save what the last background solve gave first, so a stop that
             // cuts the final optimization short still leaves a map.
-            if let Some(dir) = &save_map {
-                if !mapper.inner().lmdb.landmarks.is_empty() {
-                    if let Err(e) = save_localization_map(&mapper, dir) {
-                        eprintln!("Saving the map failed: {e}");
-                    }
-                }
-            }
-            let started = Instant::now();
-            let report = mapper.finalize().map_err(|e| e.to_string())?;
-            eprintln!(
-                "Final optimization: {:.1} s",
-                started.elapsed().as_secs_f64()
-            );
-            if let Some(dir) = &save_map {
+            if !mapper.inner().lmdb.landmarks.is_empty() {
                 if let Err(e) = save_localization_map(&mapper, dir) {
                     eprintln!("Saving the map failed: {e}");
                 }
             }
-            // Short recordings may reach their first optimization only at shutdown.
-            // Export poses and landmarks from this same solved state, not a stale
-            // asynchronous live snapshot or a globally shifted VIO trail.
-            if let Some(path) = map_path {
-                let m = mapper.inner();
-                let points: Vec<_> = m
-                    .lmdb
-                    .landmarks
-                    .values()
-                    .filter_map(|lm| {
-                        let p = lm.position_in_host()?;
-                        let host = m.frame_poses.get(&lm.host.frame_id)?;
-                        let ext = geometry.camera_to_imu(lm.host.cam_id)?;
-                        let w = host.compose(ext).transform_point(&Point3::from(p));
-                        Some(json!({"track_id":lm.track_id,"position":[w.x,w.y,w.z],
-                        "host_frame":lm.host.frame_id,"host_camera":lm.host.cam_id,
-                        "observations":lm.observations.iter().map(|o| json!({
-                            "frame":o.image.frame_id,"camera":o.image.cam_id,
-                            "pixel":[o.pixel.x,o.pixel.y]})).collect::<Vec<_>>()}))
-                    })
-                    .collect();
-                let final_path = path.with_extension("final.json");
-                let temporary = final_path.with_extension("json.tmp");
-                let export = json!({"coordinate_frame":"raw visloc world; poses are T_world_imu",
-                    "poses":report.result.poses,"landmarks":points,
-                    "optimizer_passes":mapper.total_optimize_passes(),
-                    "trajectory_tum":report.trajectory_tum});
-                std::fs::write(
-                    &temporary,
-                    serde_json::to_vec(&export).map_err(|e| e.to_string())?,
-                )
-                .map_err(|e| e.to_string())?;
-                std::fs::rename(temporary, final_path).map_err(|e| e.to_string())?;
+            let started = Instant::now();
+            mapper.finalize().map_err(|e| e.to_string())?;
+            eprintln!(
+                "Final optimization: {:.1} s",
+                started.elapsed().as_secs_f64()
+            );
+            if let Err(e) = save_localization_map(&mapper, dir) {
+                eprintln!("Saving the map failed: {e}");
             }
             Ok::<_, String>(())
         }));
@@ -724,7 +719,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut sent = SentImageFilter::new();
     let mut input = io::stdin().lock();
     let mut stdout = io::stdout().lock();
-    let mut id = first_id;
+    let mut id = 0;
     let mut index = 0u64;
     let mut sent_landmarks_at = 0u64;
     loop {
@@ -733,6 +728,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             break;
         }
         let h: Value = serde_json::from_str(&line)?;
+        if h["command"] == "save" {
+            let dir = PathBuf::from(h["dir"].as_str().ok_or("save needs a dir")?);
+            let id = h["id"].as_u64().unwrap_or(0);
+            match &mapper_channel {
+                Some(tx) => tx.send(MapperJob::Save { dir, id })?,
+                None => {
+                    stats.lock().unwrap()["save"] =
+                        json!({"id":id,"ok":false,"error":"no mapper runs in localization"})
+                }
+            }
+            continue;
+        }
         let w = h["width"].as_u64().unwrap() as usize;
         let height = h["height"].as_u64().unwrap() as usize;
         if w != 640 || height != 400 {
@@ -794,7 +801,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if output.estimator.marg_data.is_mapper_packet() {
                 let mut packet = output.estimator.marg_data;
                 sent.strip_window(&mut packet);
-                tx.send(packet)?;
+                tx.send(MapperJob::Packet(packet))?;
             }
         }
         let memory = std::fs::read_to_string("/proc/self/status")
