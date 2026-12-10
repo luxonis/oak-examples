@@ -52,6 +52,10 @@ This is the repository reference for tiling-based QR detection with host-side de
 - If `pyzbar` is unavailable, detections still exist but decoded labels remain empty in [utils/host_qr_scanner.py](utils/host_qr_scanner.py).
 - Tiling lowers throughput by design; this is the accuracy-for-speed tradeoff the tutorial is demonstrating.
 
+## Non-Obvious Repo Conventions
+
+- A missing tile layout produces no grid annotation; detection output continues. The caller must handle the optional result of `draw_grid`.
+
 ## Related Examples
 
 - [tutorials/full-fov-nn](https://github.com/luxonis/oak-examples/tree/main/tutorials/full-fov-nn): use this when you need resize/FOV tradeoffs instead of tiled inference

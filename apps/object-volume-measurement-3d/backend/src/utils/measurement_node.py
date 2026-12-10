@@ -1,3 +1,7 @@
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from .annotation_node import AnnotationNode
 import logging
 
 import depthai as dai
@@ -74,7 +78,7 @@ class MeasurementNode(dai.node.ThreadedHostNode):
         self._last_vol = deque(maxlen=30)
 
         # reference to Annotation node
-        self.an_node = None
+        self.an_node: "AnnotationNode | None" = None
 
         # plane / IMU state
         self.fails = 0
@@ -277,7 +281,7 @@ class MeasurementNode(dai.node.ThreadedHostNode):
             read_any = False
 
             while True:
-                mb = self.in_enable_measure.tryGet()
+                mb = cast(dai.Buffer | None, self.in_enable_measure.tryGet())
                 if not mb:
                     break
                 try:

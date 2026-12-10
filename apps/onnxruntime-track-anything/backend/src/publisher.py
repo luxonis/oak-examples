@@ -1,4 +1,8 @@
 import time
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from controller import TrackingController
 
 import depthai as dai
 import numpy as np
@@ -17,11 +21,13 @@ class TrackingPublisher(dai.node.ThreadedHostNode):
                 dai.Node.DatatypeHierarchy(dai.DatatypeEnum.ImgFrame, True)
             ]
         )
-        self.controller = None
+        self.controller: "TrackingController | None" = None
 
     def run(self):
         """Send matched video and annotations, refreshing overlays on held frames."""
         controller = self.controller
+        if controller is None:
+            raise RuntimeError("Tracking controller must be connected before starting")
         last = -1
         last_annotation_at = 0
 

@@ -87,6 +87,10 @@ The React frontend uses the same Luxonis viewer, service hooks, static build pat
 - Keep benchmark sinks on the host; report capture and measurement rates separately. Latency samples include capture-to-output time. Enable IR only when supported and continue if enabling fails.
 - Keep Processing outside scrolling panels and overlays in Configuration. Compute camera-to-cuboid-center distance in the frontend from saved coordinates.
 
+## Non-Obvious Repo Conventions
+
+- `MeasurementController.last_error` holds the UI error text. Keep the inherited DepthAI `error()` logging method available. Custom queue messages are narrowed at the queue boundary.
+
 ## Related Examples
 
 - [apps/box-measurement](https://github.com/luxonis/oak-examples/tree/main/apps/box-measurement) for the static frontend, service controls, and support-plane workflow.

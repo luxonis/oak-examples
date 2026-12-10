@@ -1,0 +1,99 @@
+name: Example Pyright
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pyright-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Select environments
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          args=()
+          if [ "$EVENT_NAME" = pull_request ]; then
+            args+=(--base HEAD^1)
+          fi
+          python scripts/check_examples_pyright.py plan "${args[@]}"
+
+  check:
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: Pyright / ${{ matrix.root }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: '**/requirements*.txt'
+      - name: Install pinned Pyright outside example environments
+        run: python -m pip install -r tests/requirements-pyright.txt
+      - name: Install GObject build dependencies
+        if: matrix.root == 'streaming/rtsp-streaming'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgirepository1.0-dev libcairo2-dev pkg-config python3-dev
+      - name: Check declared environment
+        env:
+          EXAMPLE: ${{ matrix.root }}
+        run: python scripts/check_examples_pyright.py run --example "$EXAMPLE" --output "$RUNNER_TEMP/pyright-report"
+      - name: Upload diagnostics and resolved package versions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pyright-report-${{ matrix.id }}
+          path: |
+            ${{ runner.temp }}/pyright-report/**/*.json
+            ${{ runner.temp }}/pyright-report/*.txt
+            ${{ runner.temp }}/pyright-report/**/*.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  result:
+    name: Example Pyright checks
+    if: always()
+    needs: [plan, check]
+    runs-on: ubuntu-24.04
+    env:
+      PLAN_RESULT: ${{ needs.plan.result }}
+      CHECK_RESULT: ${{ needs.check.result }}
+      COUNT: ${{ needs.plan.outputs.count }}
+    steps:
+      - name: Require completed checks
+        run: |
+          test "$PLAN_RESULT" = success
+          if [ "$COUNT" = 0 ]; then
+            test "$CHECK_RESULT" = skipped
+          else
+            test "$CHECK_RESULT" = success
+          fi

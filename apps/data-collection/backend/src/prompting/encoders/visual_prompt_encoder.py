@@ -50,7 +50,10 @@ class VisualPromptEncoder(BasePromptEncoder):
 
         outputs = self._session.run(None, {"images": input_tensor, "prompts": prompts})
 
-        image_embeddings = outputs[0].squeeze(0).reshape(1, -1)
+        embedding = outputs[0]
+        if not isinstance(embedding, np.ndarray):
+            raise TypeError("Visual encoder must return a dense tensor")
+        image_embeddings = embedding.squeeze(0).reshape(1, -1)
         image_features = self._pad_and_quantize_features(image_embeddings)
 
         del self._session

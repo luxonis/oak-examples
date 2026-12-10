@@ -1,10 +1,11 @@
+from typing import cast
 import depthai as dai
 
 
 class LandmarksProcessing(dai.node.HostNode):
     def __init__(self):
         super().__init__()
-        self.inputs["source"].getParent().setTimestampSource(
+        cast(dai.node.Sync, self.inputs["source"].getParent()).setTimestampSource(
             dai.node.Sync.TimestampSource.DEVICE
         )
         self.left_config_output = self.createOutput()

@@ -1,3 +1,4 @@
+from typing import cast
 from datetime import timedelta
 
 import cv2
@@ -198,7 +199,9 @@ class PreviewRendererNode(dai.node.ThreadedHostNode):
     def run(self):
         renderer = PreviewRenderer()
         while self.isRunning():
-            request = self.inputFrames.get(timedelta(seconds=1))
+            request = cast(
+                PreviewRequest | None, self.inputFrames.get(timedelta(seconds=1))
+            )
             if request is None or not self._current(request):
                 continue
             colored_depth = None
@@ -212,7 +215,10 @@ class PreviewRendererNode(dai.node.ThreadedHostNode):
                 sanitized.setTransformation(source.getTransformation())
                 self.depthToColorize.send(sanitized)
                 while self.isRunning():
-                    colored = self.inputColoredDepth.get(timedelta(seconds=1))
+                    colored = cast(
+                        dai.ImgFrame | None,
+                        self.inputColoredDepth.get(timedelta(seconds=1)),
+                    )
                     if colored is None:
                         continue
                     if (

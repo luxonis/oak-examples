@@ -23,7 +23,7 @@ class TextualPromptEncoder(BasePromptEncoder):
         self._offset: int = config.text_offset
         self.tokenizer_url: str = config.paths.tokenizer.url
         self.tokenizer_path: str = config.paths.tokenizer.path
-        self.tokenizer: Tokenizer = None
+        self.tokenizer: Tokenizer | None = None
 
     def _npu_input_shape(self) -> tuple:
         """Static shape per batch bucket: batch padded to the bucket picked in

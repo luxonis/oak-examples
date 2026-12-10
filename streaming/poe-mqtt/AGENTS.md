@@ -52,6 +52,10 @@ This is the repository reference for publishing detection telemetry to MQTT dire
 - The default broker/topic pair is public test infrastructure: `test.mosquitto.org:1883` and `test_topic/detections`.
 - MQTT credentials are passed into the generated script body in [main.py](main.py), so treat this as a simple example rather than a hardened secret-management pattern.
 
+## Non-Obvious Repo Conventions
+
+- The bundled MQTT client uses `SSLContext.check_hostname` for TLS hostname validation, including Python versions where `ssl.match_hostname` is removed. Do not weaken certificate verification when updating this code.
+
 ## Related Examples
 
 - [streaming/mjpeg-streaming](https://github.com/luxonis/oak-examples/tree/main/streaming/mjpeg-streaming): use this when you need image transport instead of telemetry

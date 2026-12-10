@@ -65,7 +65,7 @@ with dai.Pipeline(device) as pipeline:
     nn_with_parser = pipeline.create(ParsingNeuralNetwork).build(
         input_node, det_model_nn_archive, fps=args.fps_limit
     )
-    parser = nn_with_parser.getParser()
+    parser = nn_with_parser.getParser(dai.node.DetectionParser)
     parser.setConfidenceThreshold(0.6)  # NOTE: Adjust if needed
 
     # visualization

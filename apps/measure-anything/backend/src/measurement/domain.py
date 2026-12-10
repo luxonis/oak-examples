@@ -1,6 +1,10 @@
 from dataclasses import dataclass, field
 from enum import Enum
 import math
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from depthai_nodes.message import SupportPlane
 
 
 class CalibrationPhase(str, Enum):
@@ -16,7 +20,7 @@ class CalibrationSession:
     phase: CalibrationPhase = CalibrationPhase.IDLE
     generation: int = 0
     candidates: tuple = ()
-    plane: object | None = None
+    plane: "SupportPlane | None" = None
     selected: int | None = None
     recalibration_required: bool = False
     message: str = "Calibrate the empty support surface before measuring objects."

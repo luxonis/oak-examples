@@ -77,9 +77,14 @@ Standalone RVC4 ONNX Runtime example using MobileSAM point/box selection and Tra
 
 ## Non-Obvious Repo Conventions
 
+- [pyright-environment.json](pyright-environment.json) tells the Pyright runner to read ONNX Runtime from the declared base image. Keep the image site-packages path aligned with that image; do not add a host replacement wheel to runtime requirements.
+
 - The frontend uses `Track Action` and `Track State` services. Service callbacks must accept the request payload, including intentionally unused state payloads.
+
 - Match the other apps: full-height Luxonis `Streams` on the left and scrolling title, description, and controls on the right, using `@luxonis/ui-components` and shared theme tokens. Narrow screens stack the panes.
+
 - The main thread owns pipeline lifetime. Capture and inference run in workers; a shared stop event signals shutdown, and model execution runs outside the shared-state lock.
+
 - Shutdown must join capture/inference workers, stop the pipeline, then explicitly remove RemoteConnection topics. `removeTopic` releases the GIL while joining native publisher threads; relying on the connection destructor can deadlock on Python-backed messages.
 
 ## Related Examples

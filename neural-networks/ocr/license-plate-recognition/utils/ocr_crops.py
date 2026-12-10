@@ -1,3 +1,4 @@
+from typing import cast
 import logging
 from time import monotonic, sleep
 
@@ -27,7 +28,7 @@ class OcrCrops(dai.node.ThreadedHostNode):
         crop_id = 0
         while self.isRunning():
             try:
-                result = self.results.tryGet()
+                result = cast(dai.Buffer | None, self.results.tryGet())
                 if result is not None:
                     result_id = result.getSequenceNum()
                     if result_id in pending and result_id not in completed:
@@ -37,7 +38,7 @@ class OcrCrops(dai.node.ThreadedHostNode):
                             "Ignoring unknown or duplicate OCR crop ID %s", result_id
                         )
 
-                crop = self.crops.tryGet()
+                crop = cast(dai.ImgFrame | None, self.crops.tryGet())
                 if crop is not None:
                     # Only the OCR input uses this ID; output groups retain the
                     # source sequence and timestamps for frame-level gathering.

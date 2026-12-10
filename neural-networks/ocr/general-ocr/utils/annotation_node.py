@@ -1,4 +1,7 @@
+from typing import cast
 import depthai as dai
+from depthai_nodes import GatheredData
+from depthai.beta import Classifications
 from depthai_nodes.utils import AnnotationHelper
 
 
@@ -29,6 +32,7 @@ class OCRAnnotationNode(dai.node.HostNode):
         return self
 
     def process(self, frame: dai.ImgFrame, gathered: dai.Buffer) -> None:
+        gathered = cast(GatheredData[dai.ImgDetections, Classifications], gathered)
         sequence_num = gathered.getSequenceNum()
         # HostNode syncs timestamps; reject any pair with different frame IDs.
         if frame.getSequenceNum() != sequence_num:

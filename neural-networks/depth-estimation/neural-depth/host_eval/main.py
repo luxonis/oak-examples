@@ -1,3 +1,4 @@
+from typing import cast
 import logging
 
 import cv2
@@ -146,7 +147,7 @@ if __name__ == "__main__":
             left_queue.send(left_frame)
             right_queue.send(right_frame)
 
-            frame = out_queue.get()
+            frame = cast(dai.NNData, out_queue.get())
 
             disp = np.array(
                 frame.getTensor("disparity", dequantize=True), dtype=np.float32

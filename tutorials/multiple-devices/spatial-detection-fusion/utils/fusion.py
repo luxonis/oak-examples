@@ -1,3 +1,4 @@
+from typing import cast
 import collections
 from dataclasses import dataclass
 from typing import Dict, List
@@ -59,7 +60,9 @@ class FusionManager(dai.node.HostNode):
     def process(self, synced_detections: dai.MessageGroup) -> None:
         # The pipeline calibration makes every transformation point at one common origin,
         # so detections can be moved between cameras of different devices.
-        reference = synced_detections[self.device_ids[0]].getTransformation()
+        reference = cast(
+            dai.SpatialImgDetections, synced_detections[self.device_ids[0]]
+        ).getTransformation()
 
         detections: List[FusedDetection] = []
         camera_poses: List[np.ndarray] = []
