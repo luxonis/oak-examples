@@ -197,6 +197,9 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
                 ".",
                 "--env",
                 "DEPTHAI_TELEMETRY=0",
+                # Forward an explicit timeout or default to 10 seconds (milliseconds).
+                "--env",
+                f"DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT={os.environ.get('DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT', '10000')}",
             ],
             **popen_kwargs,
         )

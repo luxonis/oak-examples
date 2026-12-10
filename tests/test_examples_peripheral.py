@@ -227,6 +227,8 @@ def run_example(
         )
     env["PATH"] = str(env_exe.parent) + os.pathsep + env.get("PATH", "")
     env["DEPTHAI_TELEMETRY"] = "0"
+    # Default Zoo health checks to 10 seconds (milliseconds), preserving overrides.
+    env.setdefault("DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT", "10000")
     if args["virtual_display"]:
         env["DISPLAY"] = ":99"
     if args["device"] and not frontend_dist:
