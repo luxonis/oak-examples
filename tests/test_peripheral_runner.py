@@ -33,6 +33,7 @@ def test_layouts(tmp_path, requirements):
 
 @pytest.fixture
 def frontend_app(tmp_path, monkeypatch):
+    monkeypatch.delenv("DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT", raising=False)
     dist = tmp_path / "dist"
     dist.mkdir()
     (dist / "index.html").write_text('<script src="/app.js"></script>')
@@ -46,7 +47,7 @@ def frontend_app(tmp_path, monkeypatch):
     args = dict(
         timeout=0.4,
         startup_timeout=1.5,
-        environment_variables="DEPTHAI_TELEMETRY=1 DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT=1000",
+        environment_variables="DEPTHAI_TELEMETRY=1",
         virtual_display=False,
         device="",
         strict_mode=False,
@@ -87,6 +88,27 @@ def test_run_timer_starts_after_readiness(frontend_app):
         "time.sleep(0.6)\nprint('Pipeline started.')\nserver.serve_forever()\n",
     )
     assert time.monotonic() - before >= 1.0
+
+
+@pytest.mark.parametrize("timeout", ["1000", "30000"])
+@pytest.mark.parametrize("source", ["environment", "argument"])
+def test_explicit_zoo_timeout_is_preserved(frontend_app, monkeypatch, timeout, source):
+    script, dist, args, server_code, port = frontend_app
+    monkeypatch.setenv("DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT", "30000")
+    if source == "environment":
+        monkeypatch.setenv("DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT", timeout)
+    else:
+        args["environment_variables"] += (
+            f" DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT={timeout}"
+        )
+    server_code = server_code.replace(
+        "assert os.environ['DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT'] == '10000'",
+        f"assert os.environ['DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT'] == '{timeout}'",
+    )
+    assert run_fixture(
+        (script, dist, args, server_code, port),
+        "print('Pipeline started.')\nserver.serve_forever()\n",
+    )
 
 
 @pytest.mark.parametrize(
