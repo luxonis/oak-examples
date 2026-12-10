@@ -15,17 +15,19 @@ Intrinsics, distortion, camera-to-IMU extrinsics and the stereo baseline are rea
 
 ## Modes
 
-| Mode         | Started by                                                  | What runs                                             | Map                                                                                        |
-| ------------ | ----------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Mapping      | `python3 main.py`, or **Back to mapping** in the frontend   | VIO and the online mapper                             | New, in memory. **Save map** writes it to `maps/NAME` at any time while mapping continues. |
-| Mapping      | `python3 main.py --map NAME`                                | VIO and the online mapper                             | As above, and also saved as `maps/NAME` when the app stops cleanly.                        |
-| Localization | `python3 main.py --localize NAME`, or **Load and localize** | VIO, corrected into the frame of the saved map `NAME` | Read only; nothing new is mapped.                                                          |
+| Mode         | Started by                                                  | What runs                                             | Map                                                                                                    |
+| ------------ | ----------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Mapping      | `python3 main.py`, or **Back to mapping** in the frontend   | VIO and the online mapper                             | New, in a database on disk. **Save map** writes it to `maps/NAME` at any time while mapping continues. |
+| Mapping      | `python3 main.py --map NAME`                                | VIO and the online mapper                             | As above, and also saved as `maps/NAME` when the app stops cleanly.                                    |
+| Localization | `python3 main.py --localize NAME`, or **Load and localize** | VIO, corrected into the frame of the saved map `NAME` | Read only; nothing new is mapped.                                                                      |
 
 Without `--map` or `--localize` (or `VISLOC_MAP` / `VISLOC_LOCALIZE`), the app starts in the mode last chosen in the frontend, which it keeps in `mode.json`, so a localization run comes back in localization after the app or the device restarts. The options win over that file.
 
 **Mapping.** The mapper refines keyframes in the background and closes loops. After each background optimization the example takes the newest keyframe the optimization moved and sets the correction `T_map_vio = T_map_imu(optimized) · T_vio_imu(raw)⁻¹`; every VIO pose after that is shown as `T_map_vio · T_vio_imu`. Until the first optimization (roughly 100 keyframes) the map frame is the VIO frame.
 
-**Saving.** **Save map** in the frontend asks the mapper for a snapshot: the mapper thread writes the map from its last background optimization to `maps/NAME.partial` and renames it to `maps/NAME`, so a half-written map never replaces a complete one. Tracking does not wait for it; the result (keyframe images, landmarks, or the reason it was refused) appears in the frontend within a frame or two. A save with no landmarks yet is refused. With `--map NAME` a clean stop (Ctrl+C in peripheral mode, `oakctl app stop` or the Visualizer's `q` in standalone) closes the estimator's input. It first saves the map from the last background optimization, then runs a final optimization and saves again. The OAK 4 agent kills an app 10 s after asking it to stop, so on a long session the final optimization can be cut short and the earlier save is what remains. The map is the visloc-rs localization map format: a COLMAP text model (`sparse/`), one ORB descriptor per landmark, `images.csv` and `map.json` with the camera-to-IMU extrinsics. It opens in COLMAP. The mapper keeps the whole map in the estimator's memory so it can be saved at any time; its resident memory varies with the session: in one 6-minute run of a static OAK 4 Pro on a test bench it rose to 2.1 GB after 5 minutes and fell to 0.2 GB a minute later. `--max-map-mb` (MiB) stops the app if it exceeds the limit. Save the map and start a new one for long sessions.
+**Map storage.** The mapper keeps its map in a SQLite database, `visloc-work.sqlite` in the app storage, and only a working set of recent and recalled keyframes in memory (visloc-rs persistent mapping). The database holds every keyframe's features, its matches and its latest optimized pose; each mapping run starts a new one. In this mode visloc-rs optimizes the map from visual constraints only; the VIO still uses the IMU. Near-duplicate views of an already stored place keep only their pose.
+
+**Saving.** **Save map** copies the database with SQLite's `VACUUM INTO`, a consistent snapshot taken while the mapper keeps writing, then builds a localization map from the copy in a separate, lower-priority process: it matches the stored keyframes again, triangulates the tracks at the optimized poses and drops reprojection outliers. Both go to `maps/NAME.partial`, which is renamed to `maps/NAME` when complete, so a half-written map never replaces a complete one. Tracking does not wait for it; the result (keyframe images, landmarks, or the reason it was refused) appears in the frontend when the build finishes. A save with no landmarks yet is refused. With `--map NAME` a clean stop (Ctrl+C in peripheral mode, `oakctl app stop` or the Visualizer's `q` in standalone) builds the map from the database after the estimator has stopped. The map is the visloc-rs localization map format: a COLMAP text model (`sparse/`), one ORB descriptor per landmark, `images.csv` and `map.json` with the camera-to-IMU extrinsics, plus the database copy (`database.sqlite`). It opens in COLMAP. `--max-map-mb` (MiB) stops the app if the estimator's resident memory exceeds the limit.
 
 **Localization (`--localize NAME`).** Every 5th frame (every 2nd until the first fix) the left image goes through the mapper's own keyframe frontend (Shi-Tomasi corners, ORB descriptors) and is localized against the saved map's landmarks with P3P RANSAC, on a worker thread so the VIO keeps its rate. While the last fix is recent (5 s, 2 m), landmarks are matched only within 20 px of where the corrected VIO projects them; otherwise the whole map is searched. A localization with at least 30 inliers is a fix; one with 15-29 is weak and only helps to set the first correction. `visloc_localization::OdomCorrection` turns the fixes into a gravity-aligned yaw-and-translation correction, map ← VIO: it starts once two fixes agree within 10 cm, accepts a fix within 15 cm and 3° of the corrected pose (wider by 5 cm and 1° per metre travelled since the last fix), averages the fixes of the last 5 s, and replaces itself when three rejected fixes agree. These are the defaults of visloc-rs `basalt_euroc_localize_demo --vio`. A saved map only fits the camera that made it. When a map cannot be loaded (another calibration, a damaged or missing map), the app switches back to mapping and the frontend shows why.
 
@@ -44,8 +46,8 @@ Options of [main.py](main.py):
                            tracks each camera separately. Default: stereo.
 --map NAME                 Also save the map as NAME when the app stops cleanly.
 --localize NAME            Localize against the saved map NAME instead of mapping.
---max-map-mb MB            Stop when the estimator, which holds the map, exceeds this
-                           resident memory. Default: 2048.
+--max-map-mb MB            Stop when the estimator's resident memory exceeds this.
+                           Default: 2048.
 --binary PATH              Estimator binary. Default: native/bin/visloc_slam.
 --work-dir DIR             Directory for the estimator calibration, log, mode and maps.
                            Default: $OAKAGENT_STORAGE_APP or /tmp.
@@ -105,7 +107,7 @@ bash native/build.sh --target aarch64
 oakctl app run .
 ```
 
-The app build also builds the frontend (Node 24 in the build container). Files go to `$OAKAGENT_STORAGE_APP/visloc-rs-slam`: the estimator's calibration and log (`visloc-native.log`), the mode last chosen in the frontend (`mode.json`) and saved maps under `maps/NAME`. Saved maps stay between runs and app updates.
+The app build also builds the frontend (Node 24 in the build container). Files go to `$OAKAGENT_STORAGE_APP/visloc-rs-slam`: the estimator's calibration and log (`visloc-native.log`), the mapping database (`visloc-work.sqlite`), the mode last chosen in the frontend (`mode.json`) and saved maps under `maps/NAME`. Saved maps stay between runs and app updates.
 
 ## How it works
 
@@ -113,7 +115,7 @@ The app build also builds the frontend (Node 24 in the build container). Files g
 2. The `VislocSlam` host node pairs left/right frames by exposure-midpoint timestamp (within 1 ms), attaches the gyroscope samples since the previous pair (accelerometer interpolated at gyroscope times), and undistorts both images to a pinhole model with the device calibration.
 3. The native estimator receives one JSON header plus both images per frame over a pipe and answers with the VIO pose, the map-frame pose, tracked features and mapper or localization statistics. The mapper and the localizer each run on their own thread.
 4. The node converts the poses to the `CAM_B` frame and publishes the image (as NV12, which the frontend decodes), annotations and point cloud.
-5. Frontend controls are `RemoteConnection` services in [main.py](main.py): `Map State` (polled once a second), `Save Map`, `Load Map`, `Start Mapping` and `Delete Map`. A save is a `{"command":"save"}` line on the estimator's input; the mapper thread writes the map and reports the outcome in a later frame's reply.
+5. Frontend controls are `RemoteConnection` services in [main.py](main.py): `Map State` (polled once a second), `Save Map`, `Load Map`, `Start Mapping` and `Delete Map`. A save copies the mapper's database and runs `visloc_slam --build-map` on the copy, on a thread of the host node.
 
 A pose counts as tracked once the estimator is initialized and sees at least 20 features. This is a display heuristic, not an accuracy estimate. IMU noise densities and bias random walks are generic values, not per-device calibration. Gyroscope and accelerometer biases are estimated once from the still first second and subtracted from every sample.
 

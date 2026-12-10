@@ -9,6 +9,8 @@ import json
 import logging
 import os
 import selectors
+import shutil
+import sqlite3
 import subprocess
 import time
 from collections import deque
@@ -393,10 +395,11 @@ class StereoImuSynchronizer:
 class NativeEstimator:
     """The visloc-rs subprocess: one request and one JSON reply per frame.
 
-    The mapper keeps its whole map in memory, so ``save`` can write it at any
-    time. With ``save_map`` (a directory) it is also written there when the
-    input closes. With ``localize_map`` (a directory) no mapper runs and the
-    VIO is corrected into that map's frame.
+    In mapping, the mapper keeps its place database (features, matches and
+    optimized keyframe poses) in SQLite at ``work_db`` and only a working set in
+    memory; ``save_map`` turns a copy of it into a saved map. With
+    ``localize_map`` (a directory) no mapper runs and the VIO is corrected into
+    that map's frame.
     """
 
     def __init__(
@@ -406,35 +409,40 @@ class NativeEstimator:
         calibration,
         frontend,
         work_dir,
-        save_map=None,
+        work_db=None,
         localize_map=None,
         timeout=30,
     ):
         work_dir = Path(work_dir)
         work_dir.mkdir(parents=True, exist_ok=True)
+        self.binary, self.config = Path(binary).resolve(), Path(config).resolve()
         self.calibration = calibration
-        calibration_path = work_dir / "visloc-calibration.json"
-        calibration_path.write_text(json.dumps(calibration.data))
+        self.calibration_path = work_dir / "visloc-calibration.json"
+        self.calibration_path.write_text(json.dumps(calibration.data))
         env = dict(
             os.environ,
             VISLOC_FRONTEND=frontend,
             RAYON_NUM_THREADS="4",
             MALLOC_ARENA_MAX="2",
         )
-        for name in ("VISLOC_SAVE_MAP", "VISLOC_LOCALIZE_MAP"):
+        for name in ("VISLOC_WORK_DB", "VISLOC_LOCALIZE_MAP", "VISLOC_SAVE_MAP"):
             env.pop(name, None)
+        self.work_db = None
         if localize_map is not None:
             env["VISLOC_LOCALIZE_MAP"] = str(localize_map)
-        elif save_map is not None:
-            Path(save_map).parent.mkdir(parents=True, exist_ok=True)
-            env["VISLOC_SAVE_MAP"] = str(save_map)
+        elif work_db is not None:
+            # A new map for every mapping run; the database holds this run only.
+            self.work_db = Path(work_db)
+            for stale in self.work_db.parent.glob(self.work_db.name + "*"):
+                stale.unlink()
+            env["VISLOC_WORK_DB"] = str(self.work_db)
         # Earlier versions kept a temporary SQLite map here.
         for stale in work_dir.glob("visloc-map.*"):
             stale.unlink()
         self.log_path = work_dir / "visloc-native.log"
         self.log = self.log_path.open("wb")
         self.process = subprocess.Popen(
-            [str(binary), str(calibration_path), str(config)],
+            [str(self.binary), str(self.calibration_path), str(self.config)],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=self.log,
@@ -449,20 +457,67 @@ class NativeEstimator:
         os.set_blocking(self.process.stdout.fileno(), False)
 
     def map_bytes(self, result=None):
-        """The estimator's resident memory, which holds the map."""
+        """The estimator's resident memory."""
         for line in (result or {}).get("memory", []):
             if line.startswith("VmRSS:"):
                 return int(line.split()[1]) * 1024
         return 0
 
-    def save(self, directory, request_id):
-        """Ask the mapper to write the current map to ``directory``.
+    def save_map(self, directory, timeout=600):
+        """Save the current map to ``directory`` while mapping goes on.
 
-        The estimator sends no reply of its own; the outcome arrives as
-        ``mapper.save`` with this ``request_id`` in a later frame's reply.
+        Copies the mapper's database with ``VACUUM INTO``, a consistent
+        snapshot taken in one read transaction while the mapper keeps writing
+        (it holds every committed keyframe and the poses of the last finished
+        background optimization), then builds the localization map from the
+        copy in a separate, lower-priority process. Both go to
+        ``directory.partial``, which replaces ``directory`` only when complete.
+        Returns the builder's summary; raises ValueError with the reason.
         """
-        command = {"command": "save", "dir": str(directory), "id": request_id}
-        self._write((json.dumps(command) + "\n").encode(), time.monotonic() + 5)
+        if self.work_db is None or not self.work_db.is_file():
+            raise ValueError("no map database yet; map for a few seconds first")
+        directory = Path(directory)
+        partial = directory.with_name(directory.name + ".partial")
+        shutil.rmtree(partial, ignore_errors=True)
+        partial.mkdir(parents=True)
+        started = time.monotonic()
+        database = partial / "database.sqlite"
+        source = sqlite3.connect(self.work_db, timeout=10)
+        try:
+            source.execute("VACUUM INTO ?", (str(database),))
+        finally:
+            source.close()
+        copied = time.monotonic() - started
+        build = subprocess.run(
+            [
+                str(self.binary),
+                "--build-map",
+                str(self.calibration_path),
+                str(self.config),
+                str(database),
+                str(partial),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=dict(os.environ, RAYON_NUM_THREADS="2", MALLOC_ARENA_MAX="2"),
+            preexec_fn=lambda: os.nice(10),
+        )
+        if build.returncode != 0:
+            shutil.rmtree(partial, ignore_errors=True)
+            reason = build.stderr.strip().splitlines()[-1:] or ["map builder failed"]
+            raise ValueError(reason[0].removeprefix("Error:").strip().strip('"'))
+        summary = json.loads(build.stdout.strip().splitlines()[-1])
+        summary["copy_s"] = round(copied, 2)
+        summary["database_bytes"] = database.stat().st_size
+        previous = directory.with_name(directory.name + ".previous")
+        shutil.rmtree(previous, ignore_errors=True)
+        if directory.exists():
+            directory.rename(previous)
+        partial.rename(directory)
+        shutil.rmtree(previous, ignore_errors=True)
+        summary["seconds"] = round(time.monotonic() - started, 2)
+        return summary
 
     def last_error(self):
         """The estimator's last error line from its log, if any."""
@@ -529,12 +584,11 @@ class NativeEstimator:
             return result
 
     def close(self, timeout=8):
-        """Close input so the mapper finalizes (and saves a map); stop it if that
-        takes too long.
+        """Close input so the estimator ends; stop it if that takes too long.
 
         oak-agent kills the app 10 s after SIGTERM, so the wait stays below that.
-        The estimator saves the map from the last background optimization
-        before the final one, so a cut-short final optimization still leaves it.
+        The map database is committed per mapper packet, so stopping loses at
+        most the packet in progress.
         """
         try:
             self.process.stdin.close()

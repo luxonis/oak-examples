@@ -8,19 +8,20 @@
 //!
 //! Modes, chosen by environment variables:
 //!
-//! - SLAM (default): VIO plus the online mapper, which keeps the whole map in
-//!   memory so it can be saved at any time. With `VISLOC_SAVE_MAP=DIR` it also
-//!   writes the map to `DIR` as a localization map when the input ends.
+//! - SLAM (default): VIO plus the online mapper. With `VISLOC_WORK_DB=PATH` the
+//!   mapper keeps its complete place database (features, matches, optimized
+//!   keyframe poses) in SQLite at `PATH` and only a working set in memory
+//!   (visloc-rs `OnlineNfrMapper::enable_persistence`).
 //! - Localization (`VISLOC_LOCALIZE_MAP=DIR`): VIO corrected into the frame of
 //!   the saved map in `DIR` by localizing cam0 images against it on a worker
 //!   thread. No mapper runs.
 //!
+//! `visloc_slam --build-map CALIBRATION CONFIG DATABASE DIR` instead builds a
+//! localization map from a copy of such a database and writes it to `DIR`
+//! (see `build_map`), printing a JSON summary.
+//!
 //! Input, per frame: one JSON header line, then `cameras` GRAY8 640x400 images
-//! (undistorted, pinhole). A header line `{"command":"save","dir":DIR,"id":N}`
-//! instead asks the mapper to write the current map to `DIR`, with no images and
-//! no reply line of its own: the outcome is reported as `mapper.save` in later
-//! replies, `{"id":N,"ok":true,"images":..,"landmarks":..}` or
-//! `{"id":N,"ok":false,"error":..}`. Output, per frame: one JSON line with the IMU pose
+//! (undistorted, pinhole). Output, per frame: one JSON line with the IMU pose
 //! in the VIO world frame, the IMU pose in the map frame when known, tracked
 //! cam0 features and mapper or localization statistics. Mapper landmarks are
 //! included only when the mapper has ingested a new packet; the saved map's
@@ -44,7 +45,8 @@ use visloc_basalt::{
     independent_rig::{IndependentRigVioAdapter, RigSensorFrame},
     mapper::{
         compute_angles, compute_descriptors, features::detect_keypoints_mapping_with,
-        localization_camera_id, orb_descriptor_to_f32,
+        localization_camera_id, orb_descriptor_to_f32, persistent::PersistentMap, MatchData,
+        NfrMapper, NfrMapperHeadlessConfig,
     },
     mapper_online::{OnlineMapperConfig, OnlineNfrMapper, SentImageFilter},
     vio::MargData,
@@ -421,68 +423,104 @@ impl MapCorrection {
     }
 }
 
-/// Writes the mapper's map to `dir` as a localization map, replacing an
-/// older one only once the new one is complete.
-/// Work for the mapper thread, in the order the main loop sent it.
-enum MapperJob {
-    Packet(MargData),
-    /// Write the current map to `dir`; `id` names the request in the reply.
-    Save {
-        dir: PathBuf,
-        id: u64,
-    },
-}
-
-fn save_localization_map(mapper: &OnlineNfrMapper, dir: &Path) -> Result<Value, String> {
-    let inner = mapper.inner();
-    let calibration = inner
-        .calibration
-        .as_ref()
-        .ok_or("the mapper has no calibration")?;
-    let export = inner.localization_map().map_err(|e| e.to_string())?;
+/// Builds a localization map from a copy of the mapper's place database and
+/// writes it to `dir`.
+///
+/// The database holds every archived keyframe's features, its stereo matches
+/// and its latest optimized pose, but no landmarks. This loads the frames into
+/// an offline `NfrMapper`, matches them over time again (HashBoW candidates
+/// and RANSAC, as the offline mapper does; the archived temporal matches have
+/// no public reader), builds tracks, triangulates them at the optimized poses,
+/// drops reprojection outliers and exports the result. No pose is changed.
+fn build_map(
+    calibration_path: &Path,
+    config_path: &Path,
+    database: &Path,
+    dir: &Path,
+) -> Result<Value, Box<dyn std::error::Error>> {
+    let started = Instant::now();
+    let calibration_text = std::fs::read_to_string(calibration_path)?;
+    let calibration = BasaltCalibration::from_json_str(&calibration_text)?;
+    let config = BasaltConfig::from_json(&std::fs::read_to_string(config_path)?)?;
+    // Refuses a database made with another calibration.
+    let store = PersistentMap::open(database, &calibration_text).map_err(|e| e.to_string())?;
+    let mut mapper = NfrMapper::with_calibration(config.mapper_config()?, calibration.clone());
+    let feature_config = config.offline_mapper_config()?;
+    mapper.set_feature_config(feature_config);
+    mapper.set_optimize_config(config.mapper_global_ba_config()?);
+    let end = store.next_frame_id().map_err(|e| e.to_string())?;
+    let mut poses = 0;
+    for id in 0..end.saturating_sub(999) {
+        // Frame ids are the VIO's; most frames were never keyframes.
+        let Ok(frame) = store.load_frame(id) else {
+            continue;
+        };
+        poses += 1;
+        if frame.images.is_empty() {
+            continue; // A near-duplicate view: pose only.
+        }
+        mapper.frame_poses.insert(id, frame.pose);
+        mapper.frame_timestamps.insert(id, frame.timestamp);
+        for (key, features) in frame.images {
+            for entry in &features.bow_vector {
+                mapper.hash_index.entry(entry.hash).or_default().insert(key);
+            }
+            mapper.feature_corners.insert(key, features);
+        }
+        for (pair, data) in frame.stereo {
+            mapper
+                .feature_matches
+                .insert(pair, MatchData::new(data.inliers.clone()));
+            mapper.feature_match_data.insert(pair, data);
+        }
+    }
+    drop(store);
+    let loaded = started.elapsed().as_secs_f64();
+    if mapper.feature_corners.is_empty() {
+        return Err("the map has no keyframes yet".into());
+    }
+    let matched = mapper.match_all();
+    let tracks = mapper.build_tracks();
+    mapper.setup_opt().map_err(|e| format!("{e:?}"))?;
+    let headless = NfrMapperHeadlessConfig::default();
+    mapper
+        .filter_outliers(headless.outlier_threshold, headless.min_num_obs)
+        .map_err(|e| format!("{e:?}"))?;
+    let export = mapper.localization_map().map_err(|e| e.to_string())?;
     if export.map.landmarks.is_empty() {
-        return Err(format!(
-            "the map has no landmarks yet; not saving it to {}",
-            dir.display()
-        ));
+        return Err("the map has no landmarks yet".into());
     }
-    let partial = dir.with_extension("partial");
-    if partial.exists() {
-        std::fs::remove_dir_all(&partial).map_err(|e| e.to_string())?;
-    }
-    let summary = map_files::save(
-        &partial,
+    let mut summary = map_files::save(
+        dir,
         &export,
-        calibration,
-        inner.feature_config.max_points,
+        &calibration,
+        feature_config.max_points,
         &map_files::Frontend::default(),
         false,
-    )
-    .map_err(|e| e.to_string())?;
-    // Replace an earlier map of the same name only once the new one is complete.
-    let previous = dir.with_extension("previous");
-    if previous.exists() {
-        std::fs::remove_dir_all(&previous).map_err(|e| e.to_string())?;
-    }
-    if dir.exists() {
-        std::fs::rename(dir, &previous).map_err(|e| e.to_string())?;
-    }
-    std::fs::rename(&partial, dir).map_err(|e| e.to_string())?;
-    if previous.exists() {
-        std::fs::remove_dir_all(&previous).map_err(|e| e.to_string())?;
-    }
-    eprintln!(
-        "Saved map: images={} landmarks={} observations={} -> {}",
-        summary["images"],
-        summary["landmarks"],
-        summary["observations"],
-        dir.display()
-    );
+    )?;
+    summary["stored_poses"] = json!(poses);
+    summary["temporal_pairs"] = json!(matched.candidate_pair_count);
+    summary["tracks"] = json!(tracks.exported_track_count);
+    summary["load_s"] = json!(loaded);
+    summary["build_s"] = json!(started.elapsed().as_secs_f64());
     Ok(summary)
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--build-map") {
+        let [_, _, calibration, config, database, dir] = &args[..] else {
+            return Err("usage: visloc_slam --build-map CALIBRATION CONFIG DATABASE DIR".into());
+        };
+        let summary = build_map(
+            Path::new(calibration),
+            Path::new(config),
+            Path::new(database),
+            Path::new(dir),
+        )?;
+        println!("{summary}");
+        return Ok(());
+    }
     let calibration = BasaltCalibration::from_json_str(&std::fs::read_to_string(&args[1])?)?;
     let mut config = BasaltConfig::from_json(&std::fs::read_to_string(&args[2])?)?;
     config
@@ -502,9 +540,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("stereo requires two cameras".into());
     }
     let localize_map = std::env::var_os("VISLOC_LOCALIZE_MAP").map(PathBuf::from);
-    let save_map = std::env::var_os("VISLOC_SAVE_MAP").map(PathBuf::from);
-    if localize_map.is_some() && save_map.is_some() {
-        return Err("VISLOC_LOCALIZE_MAP excludes VISLOC_SAVE_MAP".into());
+    let work_db = std::env::var_os("VISLOC_WORK_DB").map(PathBuf::from);
+    if localize_map.is_some() && work_db.is_some() {
+        return Err("VISLOC_LOCALIZE_MAP excludes VISLOC_WORK_DB".into());
     }
 
     // Localization: load the saved map before the VIO starts.
@@ -569,6 +607,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let correction = Arc::new(Mutex::new(None::<(SE3, i64)>));
     let mut mapper_channel = None;
     let mut worker = None;
+    let mut first_id = 0;
     if localization.is_none() {
         let mut mapper = OnlineNfrMapper::new(
             config.mapper_config()?,
@@ -582,30 +621,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ..Default::default()
             },
         );
+        if let Some(path) = &work_db {
+            // The database records the calibration and refuses another one.
+            first_id = mapper.enable_persistence(path, &std::fs::read_to_string(&args[1])?)?;
+        }
         let shared = stats.clone();
         let shared_correction = correction.clone();
         let geometry = geometry.clone();
-        let (tx, rx) = mpsc::sync_channel::<MapperJob>(8);
+        let (tx, rx) = mpsc::sync_channel::<MargData>(8);
         mapper_channel = Some(tx);
         worker = Some(thread::spawn(move || {
             let mut raw_poses = BTreeMap::<u64, SE3>::new();
-            while let Ok(job) = rx.recv() {
-                let mut packet = match job {
-                    MapperJob::Packet(packet) => packet,
-                    MapperJob::Save { dir, id } => {
-                        let outcome = match save_localization_map(&mapper, &dir) {
-                            Ok(summary) => json!({"id":id,"ok":true,"dir":dir,
-                                "images":summary["images"],"landmarks":summary["landmarks"],
-                                "observations":summary["observations"]}),
-                            Err(e) => {
-                                eprintln!("Saving the map failed: {e}");
-                                json!({"id":id,"ok":false,"dir":dir,"error":e})
-                            }
-                        };
-                        shared.lock().unwrap()["save"] = outcome;
-                        continue;
-                    }
-                };
+            while let Ok(mut packet) = rx.recv() {
                 let stamp = packet
                     .frame_poses
                     .iter()
@@ -692,26 +719,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
-            // Without a map to save there is nothing to finalize; stop at once.
-            let Some(dir) = &save_map else {
-                return Ok::<_, String>(());
-            };
-            // Save what the last background solve gave first, so a stop that
-            // cuts the final optimization short still leaves a map.
-            if !mapper.inner().lmdb.landmarks.is_empty() {
-                if let Err(e) = save_localization_map(&mapper, dir) {
-                    eprintln!("Saving the map failed: {e}");
-                }
-            }
-            let started = Instant::now();
-            mapper.finalize().map_err(|e| e.to_string())?;
-            eprintln!(
-                "Final optimization: {:.1} s",
-                started.elapsed().as_secs_f64()
-            );
-            if let Err(e) = save_localization_map(&mapper, dir) {
-                eprintln!("Saving the map failed: {e}");
-            }
             Ok::<_, String>(())
         }));
     }
@@ -719,7 +726,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut sent = SentImageFilter::new();
     let mut input = io::stdin().lock();
     let mut stdout = io::stdout().lock();
-    let mut id = 0;
+    let mut id = first_id;
     let mut index = 0u64;
     let mut sent_landmarks_at = 0u64;
     loop {
@@ -728,18 +735,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             break;
         }
         let h: Value = serde_json::from_str(&line)?;
-        if h["command"] == "save" {
-            let dir = PathBuf::from(h["dir"].as_str().ok_or("save needs a dir")?);
-            let id = h["id"].as_u64().unwrap_or(0);
-            match &mapper_channel {
-                Some(tx) => tx.send(MapperJob::Save { dir, id })?,
-                None => {
-                    stats.lock().unwrap()["save"] =
-                        json!({"id":id,"ok":false,"error":"no mapper runs in localization"})
-                }
-            }
-            continue;
-        }
         let w = h["width"].as_u64().unwrap() as usize;
         let height = h["height"].as_u64().unwrap() as usize;
         if w != 640 || height != 400 {
@@ -801,7 +796,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if output.estimator.marg_data.is_mapper_packet() {
                 let mut packet = output.estimator.marg_data;
                 sent.strip_window(&mut packet);
-                tx.send(MapperJob::Packet(packet))?;
+                tx.send(packet)?;
             }
         }
         let memory = std::fs::read_to_string("/proc/self/status")

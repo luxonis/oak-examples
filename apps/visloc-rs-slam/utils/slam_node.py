@@ -2,7 +2,6 @@
 
 import itertools
 import logging
-import queue
 import threading
 import time
 from datetime import timedelta
@@ -32,8 +31,9 @@ MAX_TRAJECTORY_POINTS = 5000
 class VislocSlam(dai.node.ThreadedHostNode):
     """Pairs CAM_B/CAM_C frames with IMU samples and runs the native estimator.
 
-    Modes: SLAM with a temporary map (default), SLAM that saves its map
-    (``save_map``), or localization against a saved map (``localize_map``).
+    Modes: SLAM, whose map lives in a SQLite database in ``work_dir`` and can
+    be saved at any time with ``request_save`` (and on stop with ``save_map``),
+    or localization against a saved map (``localize_map``).
 
     Outputs:
     - ``image``: undistorted left image the estimator tracks on (grey, sent as NV12).
@@ -88,8 +88,9 @@ class VislocSlam(dai.node.ThreadedHostNode):
         self.save_map, self.localize_map = save_map, localize_map
         self.max_map_bytes = max_map_mb * 1024 * 1024
         self._chroma = None
-        self.save_requests = queue.Queue()
         self.request_ids = itertools.count(1)
+        self.estimator = None
+        self.saver = None
         self.state_lock = threading.Lock()
         self.live = {"status": "Starting", "tracking": False}
         self.last_save = None
@@ -101,18 +102,55 @@ class VislocSlam(dai.node.ThreadedHostNode):
         return self
 
     def request_save(self, name, directory):
-        """Queue a save of the current map to ``directory``; returns the request id.
+        """Start saving the current map to ``directory``; returns the request id.
 
-        The outcome shows up in ``state()["save"]`` once the mapper has written
-        the map or refused to.
+        The save runs on its own thread (copy the map database, build the
+        localization map from the copy) while mapping goes on. The outcome
+        shows up in ``state()["save"]``.
         """
         if self.localize_map is not None:
             raise ValueError("Maps are saved in mapping mode; this run only localizes.")
-        request_id = next(self.request_ids)
         with self.state_lock:
+            if self.estimator is None:
+                raise ValueError(
+                    "The mapper is not running yet; try again in a moment."
+                )
+            if self.saver is not None and self.saver.is_alive():
+                raise ValueError("A save is still running; wait for it to finish.")
+            request_id = next(self.request_ids)
             self.last_save = {"id": request_id, "name": name, "pending": True}
-        self.save_requests.put((request_id, name, Path(directory)))
+            self.saver = threading.Thread(
+                target=self._save,
+                args=(self.estimator, request_id, name, Path(directory)),
+                name="visloc-save",
+                daemon=True,
+            )
+            self.saver.start()
         return request_id
+
+    def _save(self, estimator, request_id, name, directory):
+        logger.info(f"Saving the map as {name!r} to {directory}.")
+        started = time.monotonic()
+        outcome = {"id": request_id, "name": name, "pending": False, "ok": False}
+        try:
+            summary = estimator.save_map(directory)
+            outcome.update(
+                ok=True,
+                images=summary.get("images"),
+                landmarks=summary.get("landmarks"),
+            )
+            logger.info(
+                f"Map {name!r} saved in {time.monotonic() - started:.1f} s "
+                f"(database copy {summary['copy_s']:.1f} s, "
+                f"{summary['database_bytes'] / 1e6:.1f} MB): {summary.get('images')} "
+                f"keyframe images, {summary.get('landmarks')} landmarks."
+            )
+        except Exception as error:  # noqa: BLE001 - reported to the frontend
+            outcome["error"] = str(error)
+            logger.warning(f"Map {name!r} not saved: {error}")
+        outcome["seconds"] = round(time.monotonic() - started, 2)
+        with self.state_lock:
+            self.last_save = outcome
 
     def state(self):
         """What the frontend shows: live tracking state and the last save."""
@@ -121,41 +159,6 @@ class VislocSlam(dai.node.ThreadedHostNode):
                 **self.live,
                 "save": dict(self.last_save) if self.last_save else None,
                 "failure": self.failure,
-            }
-
-    def _send_saves(self, estimator, pending):
-        while True:
-            try:
-                request_id, name, directory = self.save_requests.get_nowait()
-            except queue.Empty:
-                return
-            logger.info(f"Saving the map as {name!r} to {directory}.")
-            estimator.save(directory, request_id)
-            pending[request_id] = (name, time.monotonic())
-
-    def _check_saves(self, result, pending):
-        outcome = result.get("mapper", {}).get("save")
-        if not outcome or outcome.get("id") not in pending:
-            return
-        name, started = pending.pop(outcome["id"])
-        seconds = time.monotonic() - started
-        if outcome.get("ok"):
-            logger.info(
-                f"Map {name!r} saved in {seconds:.1f} s: {outcome['images']} keyframe "
-                f"images, {outcome['landmarks']} landmarks."
-            )
-        else:
-            logger.warning(f"Map {name!r} not saved: {outcome.get('error')}")
-        with self.state_lock:
-            self.last_save = {
-                "id": outcome["id"],
-                "name": name,
-                "pending": False,
-                "ok": bool(outcome.get("ok")),
-                "error": outcome.get("error"),
-                "images": outcome.get("images"),
-                "landmarks": outcome.get("landmarks"),
-                "seconds": round(seconds, 2),
             }
 
     def _update_live(self, result, tracking):
@@ -201,11 +204,14 @@ class VislocSlam(dai.node.ThreadedHostNode):
             self.calibration,
             self.frontend,
             self.work_dir,
-            save_map=self.save_map,
+            work_db=self.work_dir / "visloc-work.sqlite"
+            if self.localize_map is None
+            else None,
             localize_map=self.localize_map,
         )
         logger.info(f"visloc-rs estimator started; native log: {estimator.log_path}")
-        saved_before = self._saved_map_time()
+        with self.state_lock:
+            self.estimator = estimator
         if self.save_map:
             logger.info(f"The map is saved to {self.save_map} when the app stops.")
         sync = StereoImuSynchronizer()
@@ -213,10 +219,8 @@ class VislocSlam(dai.node.ThreadedHostNode):
         frames = poses = 0
         was_tracking = False
         last_outcome = None
-        pending_saves = {}
         try:
             while self.isRunning():
-                self._send_saves(estimator, pending_saves)
                 active = self._drain(sync)
                 while (paired := sync.next()) is not None:
                     header, raw = paired
@@ -255,7 +259,6 @@ class VislocSlam(dai.node.ThreadedHostNode):
                                 f"{attempt['matching']} search, {attempt['latency_ms']:.0f} ms."
                             )
                     self.status = self._status(result, tracking)
-                    self._check_saves(result, pending_saves)
                     self._update_live(result, tracking)
                     self._publish(header["timestamp_ns"], images[0], result)
                     now = time.monotonic()
@@ -290,18 +293,20 @@ class VislocSlam(dai.node.ThreadedHostNode):
             raise
         finally:
             estimator.close()
+            if self.saver is not None:
+                self.saver.join()
             if self.save_map:
-                if self._saved_map_time() != saved_before:
-                    logger.info(f"Map saved to {self.save_map}.")
-                else:
-                    logger.warning(
-                        f"No map was saved to {self.save_map}: the mapper had no landmarks "
-                        f"yet or saving failed; see {estimator.log_path}."
+                # The database outlives the estimator; build the map from it.
+                try:
+                    summary = estimator.save_map(self.save_map)
+                    logger.info(
+                        f"Map saved to {self.save_map}: {summary.get('images')} keyframe "
+                        f"images, {summary.get('landmarks')} landmarks."
                     )
-
-    def _saved_map_time(self):
-        marker = Path(self.save_map or "") / "map.json"
-        return marker.stat().st_mtime_ns if self.save_map and marker.is_file() else None
+                except Exception as error:  # noqa: BLE001
+                    logger.warning(f"No map was saved to {self.save_map}: {error}")
+            with self.state_lock:
+                self.estimator = None
 
     def _size_label(self):
         return "estimator memory"
