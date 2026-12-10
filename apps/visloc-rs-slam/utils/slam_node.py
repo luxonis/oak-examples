@@ -270,6 +270,7 @@ class VislocSlam(dai.node.ThreadedHostNode):
                             f"{poses} tracked poses, {len(self.landmarks)} landmarks, "
                             f"VIO {result.get('vio_ms', 0):.1f} ms, unpaired frames {sync.skipped}, "
                             f"{self._size_label()} {map_bytes / 1e6:.0f} MB, "
+                            f"{self._database_label(estimator)}"
                             f"VIO IMU x={vx:+.2f} y={vy:+.2f} z={vz:+.2f} m. {self.status}"
                         )
                         frames, last_report = 0, now
@@ -307,6 +308,12 @@ class VislocSlam(dai.node.ThreadedHostNode):
                     logger.warning(f"No map was saved to {self.save_map}: {error}")
             with self.state_lock:
                 self.estimator = None
+
+    def _database_label(self, estimator):
+        try:
+            return f"map database {estimator.work_db.stat().st_size / 1e6:.0f} MB, "
+        except (AttributeError, OSError):
+            return ""
 
     def _size_label(self):
         return "estimator memory"
