@@ -46,7 +46,7 @@ def frontend_app(tmp_path, monkeypatch):
     args = dict(
         timeout=0.4,
         startup_timeout=1.5,
-        environment_variables="DEPTHAI_TELEMETRY=1",
+        environment_variables="DEPTHAI_TELEMETRY=1 DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT=1000",
         virtual_display=False,
         device="",
         strict_mode=False,
@@ -57,6 +57,7 @@ import os, sys, time
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from functools import partial
 assert os.environ['DEPTHAI_TELEMETRY'] == '0'
+assert os.environ['DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT'] == '10000'
 assert 'OAKAPP_STATIC_FRONTEND_PORT' not in os.environ
 assert os.getcwd() == {str(tmp_path)!r}
 dist = sys.argv[sys.argv.index('--frontend-dir') + 1]

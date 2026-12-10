@@ -197,6 +197,9 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
                 ".",
                 "--env",
                 "DEPTHAI_TELEMETRY=0",
+                # Apply the 10-second Zoo health timeout inside the app container.
+                "--env",
+                "DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT=10000",
             ],
             **popen_kwargs,
         )
