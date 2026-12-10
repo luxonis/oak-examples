@@ -18,14 +18,13 @@ This is the repository reference for the simplest multi-sensor camera preview tu
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/camera-demo`
 - `Shape:` `script+standalone-service`
 - `Primary task:` stream every connected camera sensor to the Visualizer
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` at least one connected camera sensor
 - `Input:` all connected device sensors discovered at runtime
 - `Output:` one Visualizer topic per sensor socket name
 - `Models:` none
@@ -47,6 +46,7 @@ This is the repository reference for the simplest multi-sensor camera preview tu
 
 ## Constraints
 
+- Every enumerated sensor must support the requested image/encoding outputs; total encoder load must fit the device.
 - This tutorial always publishes all discovered sensors; there is no CLI to select a subset.
 - High-resolution sensors are intentionally limited to `1080p` in [main.py](main.py).
 - The output is optimized for Visualizer preview, not for file recording or custom host processing.

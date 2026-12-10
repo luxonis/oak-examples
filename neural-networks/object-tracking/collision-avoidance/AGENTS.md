@@ -18,14 +18,14 @@ This is the repository reference for tracking objects moving toward the camera a
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/object-tracking/collision-avoidance`
 - `Shape:` `script+standalone`
 - `Primary task:` detect and track people moving dangerously toward the camera
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` devices with `CAM_A`, `CAM_B`, and `CAM_C`; RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` depth, person detections, tracking, and calibration
+- `Runtime prerequisites:` Person detection and tracking model assets.
 - `Input:` live color plus stereo pair
 - `Output:` `Video`, `Tracklets`, `Direction`, and `Bird Frame`
 - `Models:` YOLOv6 YAMLs in [depthai_models/](depthai_models/)
@@ -48,8 +48,9 @@ This is the repository reference for tracking objects moving toward the camera a
 
 ## Constraints
 
+- OAK-D Lite cannot run the shipped six-SHAVE configuration unchanged; it needs four SHAVEs. Schema v1 cannot exclude this device SKU or validate SHAVE allocation.
+- The startup guard requires at least three connected cameras. CAM_A needs calibrated alignment to the selected stereo depth source; the schema cannot express an arbitrary sensor count.
 - The current repo state is person-only because `person_label` is selected explicitly in [main.py](main.py).
-- The example requires three cameras and aligned depth.
 - Alert quality depends on tracklet stability and Z-motion estimation, not just 2D motion.
 
 ## Related Examples

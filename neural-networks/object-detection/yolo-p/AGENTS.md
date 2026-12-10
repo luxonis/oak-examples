@@ -18,14 +18,14 @@ This is the repository reference for ADAS-style YOLO-P output: detections plus r
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/object-detection/yolo-p`
 - `Shape:` `script+standalone`
 - `Primary task:` ADAS-style detection plus road/lane segmentation
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` YOLO-P model and input resized to model dimensions
+- `Runtime prerequisites:` YOLO-P model and input resized to model dimensions
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video`, `Detections`, `Road Segmentation`, and `Lane Segmentation`
 - `Models:` YOLO-P YAMLs in [depthai_models/](depthai_models/)

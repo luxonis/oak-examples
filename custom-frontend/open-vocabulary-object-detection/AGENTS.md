@@ -19,14 +19,14 @@ This is the strongest custom-frontend reference in the repository for open-vocab
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `custom-frontend/open-vocabulary-object-detection`
 - `Shape:` `frontend`
 - `Primary task:` open-vocabulary object detection with runtime text/image/bbox prompting
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
-- `Runs on:` RVC4 peripheral and standalone
-- `Requires:` RVC4 device running Luxonis OS 1.40 or newer; static frontend build; prompt encoder dependencies from [backend/requirements.txt](backend/requirements.txt)
+- `Runtime prerequisites:` Luxonis OS 1.40 or newer for the device NPU runtime; static frontend build; prompt encoder dependencies from [backend/requirements.txt](backend/requirements.txt).
 - `Input:` live camera by default, or media file via `--media_path`; text classes, uploaded images, or drawn bounding boxes from the frontend
 - `Output:` `Video` and `Detections`
 - `Models:` YOLOE and YOLO-World model descriptors under [backend/src/depthai_models/](backend/src/depthai_models/)
@@ -95,7 +95,6 @@ This is the strongest custom-frontend reference in the repository for open-vocab
 
 ## Constraints
 
-- This example is intentionally RVC4 peripheral and standalone.
 - Luxonis OS 1.40 or newer is required for the device NPU runtime.
 - The backend only supports the CLI arguments defined in [backend/src/config/arguments.py](backend/src/config/arguments.py): `--fps_limit`, `--media_path`, `--model`, `--semantic_seg`, `--device`, and the frontend options below.
 - The backend does not parse `--precision`.

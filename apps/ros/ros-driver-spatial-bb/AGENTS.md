@@ -20,14 +20,14 @@ This is the stock ROS wrapper to reach for when you need pointclouds plus 3D spa
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/ros/ros-driver-spatial-bb`
 - `Shape:` `ros`
 - `Primary task:` standalone ROS spatial detections with 3D marker output
 - `Entrypoint:` [oakapp.toml](oakapp.toml)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC4 standalone only
-- `Requires:` RVC4 device; host ROS 2 environment; `rviz2` for visualization
+- `Runtime prerequisites:` host ROS 2 environment; `rviz2` for visualization
 - `Input:` spatial-detection pipeline from the installed ROS launch
 - `Output:` RGB topics, `/oak/rgbd/points`, and `/spatial_bb`
 - `Models:` determined by the installed ROS launch packages, not by local source in this repo
@@ -63,7 +63,7 @@ This is the stock ROS wrapper to reach for when you need pointclouds plus 3D spa
 
 ## Constraints
 
-- This example is RVC4 standalone only.
+- The default driver pipeline uses CAM_B/C stereo aligned to CAM_A; depth-to-CAM_A extrinsics must be valid.
 - There is no local params file or launch source in this directory controlling the spatial-bounding-box logic.
 - Topic names and exact launch internals depend on the installed ROS packages.
 

@@ -1,0 +1,24 @@
+schema_version = "1.0.0"
+summary = "Projects aligned depth into a colored point cloud, optionally using CAM_C as the image source."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera", "calibrated_camera", "stereo"]
+optional = ["ir"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera", "calibrated_camera"] },
+]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "calibrated_camera", "stereo"]
+optional = ["ir"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera", "calibrated_camera"] },
+]

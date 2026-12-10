@@ -19,14 +19,14 @@ This is the best frontend/backend reference for class-free interactive tracking 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/dino-tracking`
 - `Shape:` `frontend`
 - `Primary task:` interactive similarity-based tracking from FastSAM masks and DINO embeddings
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
-- `Runs on:` RVC4 peripheral and standalone
-- `Requires:` RVC4 device; static frontend build; model downloads for FastSAM and DINO
+- `Runtime prerequisites:` Static frontend build; model downloads for FastSAM and DINO.
 - `Input:` live RGB camera plus click prompts from the frontend
 - `Output:` one encoded `Video` stream with overlays
 - `Models:` `luxonis/fastsam-s:512x288` and `luxonis/dinov3-backbone:convnext-small-640x480` from [backend/src/constants/nn.yaml](backend/src/constants/nn.yaml)
@@ -90,8 +90,8 @@ This is the best frontend/backend reference for class-free interactive tracking 
 
 ## Constraints
 
+- The automatically selected image camera must be color and calibrated. Device-wide capability matching cannot prove that both properties belong to the selected sensor.
 - Both model inputs must preserve the preview's field of view; click and feature-grid indexing share normalized coordinates.
-- This example is RVC4 peripheral and standalone.
 - Initial startup may take longer because model assets must become available before the `Video` topic appears.
 - The frontend intentionally waits for the `Video` topic before enabling stream interaction.
 - Backend state is authoritative; the frontend restores state from `BE State Service` rather than owning it locally.

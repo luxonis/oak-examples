@@ -1,0 +1,14 @@
+schema_version = "1.0.0"
+summary = "Combines per-device spatial detections into one coordinate frame and BEV."
+
+[[profiles]]
+mode = "peripheral"
+platform_mixing = true
+
+[[profiles.devices]]
+count = { min = 2 }
+platforms = ["rvc2", "rvc4"]
+requires = ["camera", "calibrated_camera", "stereo"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera", "calibrated_camera"] },
+]

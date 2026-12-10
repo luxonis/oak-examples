@@ -21,14 +21,14 @@ This is the standalone-only C++ reference for turning an RVC4 device into a USB 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `cpp/uvc`
 - `Shape:` `cpp`
 - `Primary task:` expose the device as a standalone USB UVC camera
 - `Entrypoint:` [uvc-start.sh](uvc-start.sh)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC4 standalone only
-- `Requires:` RVC4 device; configfs and `/dev` access; `uvc-gadget` submodule content; USB gadget-capable runtime environment
+- `Runtime prerequisites:` Configfs and `/dev` access, gadget kernel support, and `uvc-gadget` submodule content.
 - `Input:` one detected camera stream from the connected device camera list
 - `Output:` continuous MJPEG UVC video stream plus MJPEG still-image responses over USB
 - `Controls:` standard UVC auto-exposure mode, exposure time, brightness, and gain; optional extension-unit control for max ISO
@@ -81,7 +81,7 @@ This is the standalone-only C++ reference for turning an RVC4 device into a USB 
 
 ## Constraints
 
-- This example is RVC4 standalone only.
+- Requires a usable USB device controller and USB data connection. The selected camera must provide 1080p video and 3840x2160 still images.
 - It depends on the `uvc-gadget` submodule being present and buildable.
 - The runtime needs privileged-ish access patterns: writable configfs, `/dev` mounted into the container, and allowed device access.
 - UVC control support depends on kernel configfs attributes being present; the extension-unit control is optional and is skipped when the kernel does not expose the needed extension path.

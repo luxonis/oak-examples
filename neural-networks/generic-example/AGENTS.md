@@ -19,7 +19,7 @@ Reusable single-model inference scaffold. It runs one Model Zoo model with one i
 
 ## Quick Facts
 
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Entrypoint:` [main.py](main.py)
 - `Input helper:` [utils/input.py](utils/input.py)
 - `CLI options:` [utils/arguments.py](utils/arguments.py)

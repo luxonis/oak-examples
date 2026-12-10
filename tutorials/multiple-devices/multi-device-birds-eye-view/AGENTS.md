@@ -18,14 +18,14 @@ This is the repository reference for a multi-device bird's-eye view: the ground 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/multiple-devices/multi-device-birds-eye-view`
 - `Shape:` `multi-device-host`
 - `Primary task:` calibrate multiple devices, fit the ground plane and project the cameras onto it
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` none
 - `Frontend:` none
-- `Runs on:` host mode only, with two or more DepthAI devices in one pipeline
-- `Requires:` two or more stereo-capable devices; the calibration origin device must have an IMU and see the floor; `depthai-nodes[box-measurement]` (open3d) on the host
+- `Runtime prerequisites:` A fixed rig, visible floor at the calibration origin, and `depthai-nodes[box-measurement]` (Open3D) on the host.
 - `Input:` stereo depth and IMU of the origin device for the plane fit, then live undistorted `CAM_B` at native sensor size per device
 - `Output:` the fitted plane in the terminal, `Input - <device id>` topics and a `Birds-eye view` topic
 - `Models:` none
@@ -47,7 +47,9 @@ This is the repository reference for a multi-device bird's-eye view: the ground 
 
 ## Constraints
 
-- At least two devices are required; moving a device invalidates `calibration.json` until `--calibrate` is run.
+- The main group represents the calibration origin selected by the application, not an arbitrary device chosen by the checker. That origin must supply stereo depth and raw accelerometer reports at 100 Hz.
+- All projection cameras use calibrated CAM_B. The initial calibration helper needs CAM_B/C or CAM_A on every device; a non-stereo participant therefore needs CAM_A plus CAM_B with a calibrated relation. These alternative socket topologies are not expressible in one device group.
+- Moving a device invalidates `calibration.json` until `--calibrate` is run.
 - The metric scale comes from a `CAM_B`/`CAM_C` stereo pair or from `--known-distance`.
 - The devices are not hardware-synchronized; frames are grouped within one frame period.
 - The projection inputs must be undistorted and at the sensor's native size: on depthai 3.12 a resized output makes the node report that no input sees the plane, and distorted frames paint false content beside the cameras. That is why the example uses `CAM_B` and the view is grayscale.

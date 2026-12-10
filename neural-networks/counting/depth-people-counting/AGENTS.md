@@ -18,15 +18,15 @@ This is the repository reference for privacy-preserving people counting from dis
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/counting/depth-people-counting`
 - `Shape:` `script+standalone`
 - `Primary task:` count people crossing a virtual line using disparity-derived detections
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` stereo-capable devices with `CAM_B` and `CAM_C`; standalone packaging also exists
-- `Requires:` stereo pair, or replay assets with `left.mp4`, `right.mp4`, and `calib.json`
-- `Input:` live stereo mono cameras or replayed stereo pair
+- `Runtime prerequisites:` Replay bypasses live cameras but requires `left.mp4`, `right.mp4`, and `calib.json`.
+- `Input:` live grayscale stereo images or a replayed stereo pair
 - `Output:` `Disparity` and `Count`
 - `Models:` none
 - `Visualizer / UI:` DepthAI Visualizer via `dai.RemoteConnection`
@@ -41,7 +41,7 @@ This is the repository reference for privacy-preserving people counting from dis
 
 ## Architecture
 
-- Live mode uses stereo mono cameras on `CAM_B` and `CAM_C`.
+- Live mode captures stereo images from `CAM_B` and `CAM_C`.
 - Replay mode injects stereo calibration and replays left/right mono files separately.
 - `StereoDepth` produces disparity, which [utils/disparity_to_dets.py](utils/disparity_to_dets.py) converts into pseudo-detections inside a fixed ROI.
 - `ObjectTracker` tracks those pseudo-detections, and [utils/annotation_node.py](utils/annotation_node.py) counts line crossings.

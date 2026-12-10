@@ -1,0 +1,16 @@
+schema_version = "1.0.0"
+summary = "Streams every connected image camera through H.264 to the visualizer."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]

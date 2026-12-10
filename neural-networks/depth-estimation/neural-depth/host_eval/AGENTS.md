@@ -18,14 +18,14 @@ This is the repository reference for offline NeuralDepth evaluation on stereo da
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/depth-estimation/neural-depth/host_eval`
 - `Shape:` `eval`
 - `Primary task:` evaluate NeuralDepth variants on stereo datasets
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` none
 - `Frontend:` none
-- `Runs on:` host mode only; requires a reachable device and a stereo dataset on disk
-- `Requires:` dataset scenes with `im0.png`, `im1.png`, and optional `disp0.pfm`
+- `Runtime prerequisites:` dataset scenes with `im0.png`, `im1.png`, and optional `disp0.pfm`
 - `Input:` host-loaded stereo image pairs
 - `Output:` saved `disparity.png` files plus printed metrics
 - `Models:` NeuralDepth device-zoo variants mapped in [main.py](main.py)
@@ -48,6 +48,7 @@ This is the repository reference for offline NeuralDepth evaluation on stereo da
 
 ## Constraints
 
+- Offline dataset evaluation still uses an RVC4 inference device; no onboard camera is needed.
 - This is not a Visualizer example; it writes files and prints metrics.
 - The CLI uses `--device_ip`, not the usual `--device`.
 - Dataset layout is opinionated and effectively Middlebury-style.

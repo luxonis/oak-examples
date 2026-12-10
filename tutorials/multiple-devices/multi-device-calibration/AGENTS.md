@@ -18,14 +18,14 @@ This is the repository reference for calibrating the relative poses of multiple 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/multiple-devices/multi-device-calibration`
 - `Shape:` `multi-device-host`
 - `Primary task:` estimate cross-device extrinsics with `dai.beta.node.MultiDeviceCalibration`
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` none
 - `Frontend:` none
-- `Runs on:` host mode only, with two or more DepthAI devices in one pipeline
-- `Requires:` a static textured scene visible to all devices; a stereo pair on at least one device or `--known-distance`
+- `Runtime prerequisites:` A static textured scene visible to all calibration cameras.
 - `Input:` full-resolution `CAM_B`/`CAM_C` per stereo device, otherwise `CAM_A`
 - `Output:` `calibration.json` written by `MultiDeviceCalibrationHandler` and camera previews in the Visualizer
 - `Models:` none
@@ -47,7 +47,9 @@ This is the repository reference for calibrating the relative poses of multiple 
 
 ## Constraints
 
-- At least two devices are required.
+- Describes initial calibration without --known-distance: at least one CAM_B/C stereo baseline supplies metric scale. Providing a known distance removes that stereo requirement.
+- Each other device uses CAM_B/C when both are connected, otherwise CAM_A. Schema v1 cannot express this per-device socket alternative.
+- Requires fixed cameras with overlapping views of a textured scene.
 - The metric scale comes from a `CAM_B`/`CAM_C` stereo pair or from `--known-distance`, which applies to the first two devices.
 - Poses are relative to an automatically selected origin device, not to a floor or world target.
 - Moving a device after calibration invalidates the file.

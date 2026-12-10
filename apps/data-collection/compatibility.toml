@@ -1,0 +1,16 @@
+schema_version = "1.0.0"
+summary = "Open-vocabulary detection with text/image prompts and conditional snap uploads."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]

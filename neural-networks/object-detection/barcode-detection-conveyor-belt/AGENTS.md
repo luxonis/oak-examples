@@ -18,14 +18,14 @@ This is the repository reference for barcode-region detection followed by host-s
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/object-detection/barcode-detection-conveyor-belt`
 - `Shape:` `script+standalone`
 - `Primary task:` detect barcode regions and decode them on the host
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging; most suited to OAK4-CS per the category overview
-- `Requires:` barcode-detection model and high-resolution camera or matching replay input
+- `Runtime prerequisites:` Barcode-detection model and high-resolution source frames or matching replay input.
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Barcode Overlay`
 - `Models:` barcode-detection YAMLs in [depthai_models/](depthai_models/)

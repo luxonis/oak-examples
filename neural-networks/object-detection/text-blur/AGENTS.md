@@ -18,14 +18,14 @@ This is the repository reference for text detection followed by selective blur. 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/object-detection/text-blur`
 - `Shape:` `script+standalone`
 - `Primary task:` detect text and blur the detected text regions
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` Paddle text-detection model
+- `Runtime prerequisites:` Paddle text-detection model
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video` and `Blur Text`
 - `Models:` Paddle text-detection YAMLs in [depthai_models/](depthai_models/)

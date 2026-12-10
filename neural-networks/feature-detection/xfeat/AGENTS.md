@@ -18,14 +18,14 @@ This is the repository reference for XFeat-based local feature extraction and ma
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/feature-detection/xfeat`
 - `Shape:` `script+standalone`
 - `Primary task:` feature extraction and matching in mono or stereo XFeat mode
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging; stereo mode requires `CAM_B/C`
-- `Requires:` XFeat mono or stereo model and matching camera topology
+- `Runtime prerequisites:` XFeat mono or stereo model; the camera topology changes with the selected model.
 - `Input:` live camera in mono mode or stereo pair in stereo mode
 - `Output:` mono `Matches`, or stereo `Left Camera`, `Right Camera`, and `Matches`
 - `Models:` XFeat mono/stereo YAMLs in [depthai_models/](depthai_models/)
@@ -48,9 +48,9 @@ This is the repository reference for XFeat-based local feature extraction and ma
 
 ## Constraints
 
+- The manifest describes the default single-camera model. The stereo-model variant requires images from CAM_B and CAM_C but does not compute stereo depth.
 - The default model is `luxonis/xfeat:mono-320x240`, so stereo mode is only reached when a stereo-parser model is selected.
 - Mono mode depends on the user pressing `s` to establish the reference frame.
-- Stereo mode requires at least two cameras and is hardwired to `CAM_B` and `CAM_C`.
 
 ## Related Examples
 

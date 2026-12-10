@@ -18,14 +18,14 @@ This is the repository reference for encoding video on the OAK device and muxing
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `streaming/on-device-encoding`
 - `Shape:` `script+standalone-service`
 - `Primary task:` encode live camera frames on-device and mux them into a file
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` `CAM_A`, PyAV on the runtime side, and filesystem access to the output path
+- `Runtime prerequisites:` PyAV on the runtime side and filesystem access to the output path.
 - `Input:` live `CAM_A` stream only
 - `Output:` encoded file at `--output` plus a `Video` topic for preview
 - `Models:` none

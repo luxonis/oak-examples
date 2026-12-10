@@ -1,0 +1,12 @@
+schema_version = "1.0.0"
+summary = "Compares raw/filtered ToF depth and point clouds with desktop filter controls."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2"]
+requires = ["tof", "calibrated_camera"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["tof", "calibrated_camera"] },
+]

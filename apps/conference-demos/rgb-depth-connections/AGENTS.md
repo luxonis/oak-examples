@@ -20,14 +20,13 @@ This is the best app-shaped reference for composing RGB, depth, and spatial dete
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/conference-demos/rgb-depth-connections`
 - `Shape:` `script+standalone`
 - `Primary task:` composed RGB + depth + spatial detections visualization
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` stereo-capable devices in peripheral mode; RVC4 standalone packaging also exists
-- `Requires:` color camera on `CAM_A`, mono stereo cameras on `CAM_B` and `CAM_C`
 - `Input:` RGB, unified depth, and YOLOv6 Nano spatial detections
 - `Output:` `Combined View` and `Detections`
 - `Models:` platform-specific YOLOv6 Nano descriptors in [depthai_models/](depthai_models/)
@@ -73,8 +72,6 @@ This is the best app-shaped reference for composing RGB, depth, and spatial dete
 
 ## Constraints
 
-- The code assumes `CAM_A`, `CAM_B`, and `CAM_C` are the correct sockets.
-- This example requires stereo hardware and stored calibration.
 - `cam.initialControl.setManualFocus(130)` is hardcoded for the RGB camera.
 - The host-side output is intentionally presentation-shaped rather than a generic reusable UI.
 

@@ -18,14 +18,14 @@ This is the repository reference for custom bidirectional TCP streaming between 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `streaming/poe-tcp-streaming`
 - `Shape:` `host+device-pair`
 - `Primary task:` stream MJPEG frames over TCP and send focus-control messages back
 - `Entrypoints:` [oak.py](oak.py) and [host.py](host.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml) runs [oak.py](oak.py) in `server` mode
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging, but always with a cooperating host script for viewing/control
-- `Requires:` TCP reachability on port `9876`, OpenCV on the host side, and either live camera input or replay media on the device side
+- `Runtime prerequisites:` TCP reachability on port `9876`, OpenCV on the host side, and a cooperating host script for viewing/control.
 - `Input:` live camera by default or `ReplayVideo` via `oak.py --media_path`
 - `Output:` raw TCP video stream consumed by [host.py](host.py)
 - `Models:` none
@@ -50,6 +50,8 @@ This is the repository reference for custom bidirectional TCP streaming between 
 
 ## Constraints
 
+- RVC2 must be a PoE/network-capable device; RVC4 needs device-side IP networking. Requires reachable TCP 9876 and the cooperating host.py endpoint. Schema v1 does not express device networking.
+- Optional focus control requires an actuator on CAM_A.
 - The TCP port is fixed at `9876`.
 - The control protocol is hardcoded around focus commands only: `AUT` for autofocus or a manual lens position value.
 - In standalone mode [oakapp.toml](oakapp.toml) always starts [oak.py](oak.py) as the server, so you still need `python3 host.py client <DEVICE_IP>` to view the stream.

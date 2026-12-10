@@ -20,14 +20,14 @@ This is the host-side spatial ROI measurement reference in the repo. Use it when
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `depth-measurement/calc-spatial-on-host`
 - `Shape:` `script+standalone`
 - `Primary task:` compute spatial coordinates for a host-controlled ROI using depth
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` stereo-capable devices with `CAM_B` and `CAM_C`
-- `Requires:` stereo mono pair, calibration, and host-side custom node support
+- `Runtime prerequisites:` Host-side custom node support.
 - `Input:` depth and a host-controlled ROI
 - `Output:` `Depth` plus `Spatial Calculations` overlay annotations
 - `Models:` none
@@ -76,7 +76,6 @@ This is the host-side spatial ROI measurement reference in the repo. Use it when
 ## Constraints
 
 - The README recommends using at least a `10x10` ROI for reasonable measurements.
-- The example assumes stereo cameras on `CAM_B` and `CAM_C`.
 - Spatial coordinates use each depth frame’s native inverse intrinsic matrix. Depth and XYZ are millimeters in optical coordinates: +X right, +Y down, +Z forward; the overlay displays meters.
 - Every movement or resize key sends a new ROI message to the measurement node.
 

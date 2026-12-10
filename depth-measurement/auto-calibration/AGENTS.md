@@ -18,14 +18,14 @@ Automatic runtime stereo calibration with on-start or continuous operation, live
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `depth-measurement/auto-calibration`
 - `Shape:` `script+standalone`
 - `Primary task:` automatic runtime stereo calibration
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral and RVC4 peripheral/standalone with a supported stereo pair
-- `Requires:` stored calibration, matching native 1280x800 or 640x400 modes on `CAM_B/C`, and scene texture/coverage
+- `Runtime prerequisites:` Matching native 1280x800 or 640x400 modes and a textured scene with sufficient common coverage.
 - `Input:` stereo camera ISP streams
 - `Output:` `Left`, `Right`, `Depth`, `AutoCalib HUD`, and console JSON results
 - `Models:` none

@@ -20,11 +20,11 @@ Standalone RVC4 starting point for visual decision-model apps: d3-lite applies V
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/visual-decision-model`
 - `Shape:` `frontend`
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
-- `Runs on:` RVC4 standalone only
 - `Input:` camera at 1920 × 1080 and 640 × 640 letterbox, up to 16 text classes (default `person`), confidence/IoU, 0.5–30 s capture interval, one to four typed questions
 - `Output:` validated Yes/No, choice, or score decisions with probabilities;
   H.264 `Video`, aligned boxes and masks in `Annotations`, track status, and a

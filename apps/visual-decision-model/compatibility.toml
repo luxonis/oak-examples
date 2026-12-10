@@ -1,0 +1,9 @@
+schema_version = "1.0.0"
+summary = "Evaluate typed visual questions about YOLO-E object crops using local d3-lite."
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "calibrated_camera"]

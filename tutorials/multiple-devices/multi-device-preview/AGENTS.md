@@ -18,14 +18,14 @@ This is the repository reference for the simplest multi-device pipeline patterns
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/multiple-devices/multi-device-preview`
 - `Shape:` `multi-entrypoint+multi-device-host`
 - `Primary task:` run one pipeline across multiple devices with a simple per-device branch
 - `Entrypoints:` [main.py](main.py), [multi-device-yolov6.py](multi-device-yolov6.py), and [multi-device-encoding.py](multi-device-encoding.py)
 - `Standalone path:` none
 - `Frontend:` none
-- `Runs on:` host mode only, with one or more DepthAI devices
-- `Requires:` multiple devices only if you want the full point of the tutorial; IP devices via `--devices` or `--include-ip`
+- `Runtime prerequisites:` Use `--devices` or `--include-ip` to select IP devices.
 - `Input:` live `CAM_A` from each configured device
 - `Output:` Visualizer topics per device
 - `Models:` YOLOv6 model-zoo slug in [multi-device-yolov6.py](multi-device-yolov6.py); none for the other entrypoints
@@ -49,8 +49,6 @@ This is the repository reference for the simplest multi-device pipeline patterns
 
 ## Constraints
 
-- These are host-only examples; there is no `oakapp.toml` path here.
-- Every entrypoint uses `CAM_A` only.
 - Discovery skips IP-only devices unless `--include-ip` is set; `--devices` selects devices explicitly.
 - [multi-device-encoding.py](multi-device-encoding.py) builds `H264_MAIN` streams.
 - [multi-device-yolov6.py](multi-device-yolov6.py) hardcodes the model slug `luxonis/yolov6-nano:r2-coco-512x288`.

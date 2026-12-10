@@ -17,14 +17,14 @@ This is the repository reference for tiling-based QR detection with host-side de
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/qr-with-tiling`
 - `Shape:` `script+standalone`
 - `Primary task:` detect small QR codes by tiling the image and decode them on the host side
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone
-- `Requires:` QRDet model assets, `pyzbar`/`zbar` for decoding labels, and host or packaged runtime support for `HostNode` processing
+- `Runtime prerequisites:` QRDet model assets, `pyzbar`/`zbar` for decoding labels, and host or packaged runtime support for `HostNode` processing
 - `Input:` live camera by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video`, `Visualizations`, and `Tiling grid`
 - `Models:` QRDet YAMLs in [depthai_models/](depthai_models/)
@@ -48,7 +48,7 @@ This is the repository reference for tiling-based QR detection with host-side de
 
 ## Constraints
 
-- Both platforms support the tiling/cropping pipeline with the pinned dependencies; RVC2 runs host-side processing on the connected computer.
+- RVC2 runs the tiling/cropping host nodes on the connected computer.
 - If `pyzbar` is unavailable, detections still exist but decoded labels remain empty in [utils/host_qr_scanner.py](utils/host_qr_scanner.py).
 - Tiling lowers throughput by design; this is the accuracy-for-speed tradeoff the tutorial is demonstrating.
 

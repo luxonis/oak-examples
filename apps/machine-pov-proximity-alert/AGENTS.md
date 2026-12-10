@@ -18,14 +18,14 @@ Machine-Mounted Person Proximity Alert is an RVC4 example. Camera-relative zones
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/machine-pov-proximity-alert`
 - `Shape:` `frontend`
 - `Primary task:` machine-mounted, camera-relative person proximity alerts with optional generic obstacle detection
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
-- `Runs on:` RVC4 peripheral and standalone
-- `Requires:` RGB, stereo, and IMU sensors; a built static frontend; bundled person segmentation model
+- `Runtime prerequisites:` A built static frontend and bundled person segmentation model.
 - `Input:` RGB preview, depth selected by the Depth node, 50 Hz raw accelerometer, and frontend settings
 - `Output:` H.264 `Video` preview and its `Annotations` overlay; optional `Occupancy Grid`, `Support Plane Status`, and `Point Cloud` topics
 - `Models:` bundled Zoo `luxonis/yolov8-instance-segmentation-nano:coco-512x288`, filtered to person class
@@ -76,7 +76,7 @@ Machine-Mounted Person Proximity Alert is an RVC4 example. Camera-relative zones
 
 ## Constraints
 
-- This app supports RVC4 peripheral and standalone modes with RGB, stereo, and IMU hardware. On any other platform, `init_pipeline()` raises `RuntimeError` at startup, before it creates any node.
+- Requires accelerometer reports at 50 Hz, including when generic obstacle detection is disabled.
 - Preserve alignment between segmentation masks and depth, and preserve sequence and timestamp metadata passed between host nodes.
 - RVC4 permits at most three outputs per camera. With generic object detection enabled, CAM_A already uses three: the 1080p model and tracker input, the NV12 preview for the H.264 encoder, and the RGB output for the point cloud. Reuse one of them rather than adding another `Camera.requestOutput()`.
 - Settings are process-local; alerts and video are not recorded.

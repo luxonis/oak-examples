@@ -1,0 +1,18 @@
+schema_version = "1.0.0"
+summary = "Logs available cameras, detections, depth, IMU and system telemetry."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera", "calibrated_camera"]
+optional = ["stereo", "color_camera", "imu"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "calibrated_camera"]
+optional = ["stereo", "color_camera", "imu"]

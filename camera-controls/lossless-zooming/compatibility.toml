@@ -1,0 +1,18 @@
+schema_version = "1.0.0"
+summary = "Tracks a face with a moving crop of a high-resolution source."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera"]
+optional = ["color_camera"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]
+optional = ["color_camera"]

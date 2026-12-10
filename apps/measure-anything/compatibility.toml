@@ -1,0 +1,28 @@
+schema_version = "1.0.0"
+summary = "Segment objects from a calibrated point cloud, measure their dimensions and save 3D results against a selected support plane."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "calibrated_camera", "imu", "stereo", "color_camera", "mono_camera"]
+optional = ["ir"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["color_camera", "calibrated_camera"] },
+    { socket = "CAM_B", requires = ["mono_camera", "calibrated_camera"] },
+    { socket = "CAM_C", requires = ["mono_camera", "calibrated_camera"] },
+]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "calibrated_camera", "imu", "stereo", "color_camera", "mono_camera"]
+optional = ["ir"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["color_camera", "calibrated_camera"] },
+    { socket = "CAM_B", requires = ["mono_camera", "calibrated_camera"] },
+    { socket = "CAM_C", requires = ["mono_camera", "calibrated_camera"] },
+]
