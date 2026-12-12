@@ -347,7 +347,7 @@ def connect_to_device(device: str, device_password: str):
     return False
 
 
-def get_app_status(app_id: str, args: Dict, device: str):
+def get_app_status(app_id: str, args: Dict, device: str, retries: int = 2):
     try:
         result = subprocess.run(
             [
@@ -378,6 +378,8 @@ def get_app_status(app_id: str, args: Dict, device: str):
             e.stderr or "<empty>",
         )
         log_device_list()
+        if retries > 0:
+            return get_app_status(app_id, args, device, retries - 1)
         return None
     except Exception as e:
         logger.warning(f"Failed to query app status: {e}")
