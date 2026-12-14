@@ -348,6 +348,12 @@ class MeasurementController(dai.node.ThreadedHostNode):
 
     def _scene(self, group):
         frame = read_scene(group, self.session.generation)
+        if (
+            self.latest_scene is not None
+            and frame.sequence <= self.latest_scene.sequence
+        ):
+            self.ledger.counts["pre_admission_stale"] += 1
+            return
         first = self.latest_scene is None
         self.latest_scene = frame
         self.calibration_cloud.send(frame.cloud)
@@ -393,7 +399,6 @@ class MeasurementController(dai.node.ThreadedHostNode):
             )
         else:
             self._offer_scene(frame)
-            self._advance_admission()
 
     def _offer_scene(self, frame):
         newest = max(
@@ -617,7 +622,6 @@ class MeasurementController(dai.node.ThreadedHostNode):
                 record.halves["measurements"],
                 record.frame,
             )
-        self._advance_admission()
 
     def _apply_pair(self, sequence, detected, measured, reference):
         self.last_result_sequence = sequence
@@ -764,6 +768,8 @@ class MeasurementController(dai.node.ThreadedHostNode):
                 for name, handler in handlers.items():
                     if name in events:
                         handler(events[name])
+                # A completion and a newer scene can share this batch. Refill
+                # once, after the newest scene has replaced any waiting frame.
                 self._advance_admission()
                 self._watchdog()
                 self._publish_state()

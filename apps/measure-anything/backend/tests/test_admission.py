@@ -271,6 +271,7 @@ def test_newest_pending_group_survives_stale_capture_and_drains_without_more_inp
         for sequence in (1, 2):
             c._detections(batch(sequence))
             c._measurements(batch(sequence, "measurements"))
+            c._advance_admission()
         c._submit.assert_called_once()
         assert c._submit.call_args.args[0].sequence == 9
         assert c.pending_scene is None
@@ -313,3 +314,123 @@ def test_completed_pairs_and_benchmark_rates(monkeypatch):
     assert stats["failed_messages"] == 1
     assert stats["source_to_output_latency_ms"] == pytest.approx(150)
     assert window.report(20)["fps"] == 0
+
+
+def ready_controller(p, monkeypatch, active):
+    from depthai_pipeline import nodes
+
+    controller = p.create(MeasurementController, profile={}, workers=2)
+    controller.session.generation = 1
+    controller.session.phase = CalibrationPhase.READY
+    controller.session.plane = PLANE
+    controller.calibration_cloud = Mock()
+    controller._apply_pair = Mock()
+    controller._submit = lambda value, plane: controller.ledger.admit(
+        value, plane, sources(value.sequence)
+    )
+    for seq in active:
+        controller.ledger.admit(frame(seq), PLANE, sources(seq))
+
+    def capture(seq, generation):
+        value = frame(seq, generation)
+        value.cloud = seq
+        value.color = Mock()
+        value.color.getSequenceNum.return_value = seq
+        value.color.getTimestampDevice.return_value = timedelta(seconds=seq)
+        return value
+
+    monkeypatch.setattr(nodes, "read_scene", capture)
+    return controller
+
+
+def test_completion_and_scene_share_one_batch(monkeypatch):
+    from depthai_pipeline import nodes
+
+    with dai.Pipeline(False) as p:
+        c = ready_controller(p, monkeypatch, (1, 2))
+        c._scene(3)
+        c._detections(batch(1))
+        events = {"measurements": batch(1, "measurements"), "scene": 4}
+        c.isRunning = Mock(side_effect=[True, False])
+        c._watchdog = Mock()
+        monkeypatch.setattr(
+            nodes,
+            "dai",
+            SimpleNamespace(
+                MessageQueue=SimpleNamespace(getAny=Mock(return_value=events))
+            ),
+        )
+        c.run()
+        assert list(c.inflight) == [2, 4]
+        assert c.pending_scene is None
+        assert c.ledger.counts["pre_admission_replaced"] == 1
+
+
+def test_stale_scene_cannot_advance_saved_update(monkeypatch):
+    import time
+    import numpy as np
+    from depthai_pipeline.nodes import Command
+    from measurement.history import SaveRequest
+
+    with dai.Pipeline(False) as p:
+        c = ready_controller(p, monkeypatch, (8, 9))
+        obj = {"bbox": (0, 0, 20, 20), "center_mm": (0, 0, 800)}
+        for _ in range(10):
+            track = c.tracker.update([dict(obj)], time.monotonic())[0]["track_id"]
+        c.scheduler.known_saved.add(track)
+        c._scene(10)
+        c._scene(7)
+        c._command(Command("update_measurement", {"track_id": track}))
+
+        def choose(seq):
+            return c.scheduler.choose(
+                seq,
+                {
+                    track: SaveRequest(
+                        track, seq, None, np.empty((0, 3)), {}, c.tracker.next_id
+                    )
+                },
+            )
+
+        assert choose(8) is None
+        assert choose(10) is None
+        assert choose(11).sequence == 11
+        assert c.latest_scene.sequence == 10
+        assert list(c.frames) == [10]
+        assert len(c.capture_samples) == 1
+        c.calibration_cloud.send.assert_called_once_with(10)
+        assert c.ledger.counts["pre_admission_stale"] == 1
+
+
+def test_quarter_fps_expires_each_track_before_confirmation():
+    tracker = ObjectTracker()
+    ids = set()
+    for i in range(12):
+        obj = {"bbox": (0, 0, 20, 20), "center_mm": (0, 0, 800)}
+        track = tracker.update([obj], i * 4.0)[0]["track_id"]
+        assert not tracker.is_confirmed(track)
+        ids.add(track)
+    assert len(ids) == 12
+
+
+def test_host_benchmark_uses_source_host_timestamp():
+    from depthai_pipeline.init_pipeline import _host_benchmark
+
+    with dai.Pipeline(False) as p:
+        sink = _host_benchmark(p)
+        assert sink.runOnHost()
+        queue = sink.input.createInputQueue()
+        reports = sink.report.createOutputQueue()
+        p.start()
+        try:
+            for i in range(4):
+                message = batch(i + 1)
+                message.setTimestamp(dai.Clock.now() - timedelta(milliseconds=350))
+                message.setTimestampDevice(dai.Clock.now() - timedelta(milliseconds=20))
+                queue.send(message)
+            report = reports.get(timedelta(seconds=3))
+            assert report is not None
+            assert report.numMessagesReceived > 0
+            assert report.averageLatency >= 0.34
+        finally:
+            p.stop()

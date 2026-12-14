@@ -22,6 +22,14 @@ MONO_SIZE = (1280, 800)
 DEFAULT_FPS = 10
 
 
+def _host_benchmark(pipeline):
+    benchmark = pipeline.create(dai.node.BenchmarkIn)
+    benchmark.setRunOnHost(True)
+    benchmark.sendReportEveryNMessages(1)
+    benchmark.logReportsAsWarnings(False)
+    return benchmark
+
+
 def init_pipeline(pipeline, fps, evidence, store, workers=1):
     replay_calibration = load_replay_calibration(os.environ.get("DEPTHAI_REPLAY"))
     profile = {
@@ -132,9 +140,7 @@ def init_pipeline(pipeline, fps, evidence, store, workers=1):
         ("detector", detector.out),
         ("dimensioner", dimensioner.out),
     ):
-        benchmark = pipeline.create(dai.node.BenchmarkIn)
-        benchmark.sendReportEveryNMessages(1)
-        benchmark.logReportsAsWarnings(False)
+        benchmark = _host_benchmark(pipeline)
         output.link(benchmark.input)
         output.link(logger.events[prefix + "_message"])
         benchmark.report.link(logger.events[prefix + "_report"])

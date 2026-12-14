@@ -17,6 +17,8 @@ Automatically segment point-cloud objects and measure length, width, and height 
 - You need RVC2, click-selected object segmentation, or point-to-point measurement.
 - You need guaranteed measurement accuracy without a scene-specific evaluation.
 
+Track confirmation needs ten consecutive observations with gaps of at most two seconds. At 0.25 FPS a track expires between captures.
+
 ## Quick Facts
 
 - `Category:` `apps/measure-anything`
@@ -65,7 +67,7 @@ Recalibration and failed verification stop admission and retire outstanding reco
 
 The controller sends preview jobs to `PreviewRendererNode`, whose size-one nonblocking queue keeps the latest waiting frame. The worker emits paired native NV12 RGB and `ImgAnnotations`, retaining the color sequence, timestamps, and transformation. It drops stale-generation work before and after rendering. RGB decoding is lazy; normal RGB preview passes the original NV12 frame directly to the H.264 encoder. Candidate previews are separate JPEG still images, fetched once per candidate generation. Depth stays internal.
 
-`BenchmarkLogger` is a host node with a timed blocking wait. It counts actual detector and dimensioner outputs and consumes the two host `BenchmarkIn` report streams. The latest completed window per node is returned by `getMeasurementState` in `benchmarks`. It emits ten-second DEBUG summaries even while the detector waits for its first plane. Successful support-plane verification details also use DEBUG; rejected verification remains a warning. Enable these diagnostics with `--log-level DEBUG` or `MEASURE_ANYTHING_LOG_LEVEL=DEBUG`.
+`BenchmarkLogger` is a host node with a timed blocking wait. It counts actual detector and dimensioner outputs and consumes the two host `BenchmarkIn` report streams. Latency spans the source point cloud timestamp to receipt by that host sink. An SDK latency sample is independent of the output count. The latest completed window per node is returned by `getMeasurementState` in `benchmarks`. It emits ten-second DEBUG summaries even while the detector waits for its first plane. Successful support-plane verification details also use DEBUG; rejected verification remains a warning. Enable these diagnostics with `--log-level DEBUG` or `MEASURE_ANYTHING_LOG_LEVEL=DEBUG`.
 
 The React frontend uses the same Luxonis viewer, service hooks, static build pattern, and shared `AppShell` as the other apps. Keep `AppShell.tsx` and the shared `index.css` synchronized with `custom-frontend/raw-stream`; app-specific layout lives in `App.css`. Processing and tab navigation stay outside the scrolling panel content. Failed-frame explanations use `frame.failure_code` and `frame.message` in a fixed-height area shared with the healthy-frame help text. Healthy or idle frames clear the failure code. Never restore ordinary detection-count text above the tabs. `getMeasurementState` returns state without preview images. `calibrateSupportPlane` starts calibration, `selectSupportPlane` accepts `{generation, index}`, and `getSupportPlanePreview` accepts the same candidate key and returns `{jpeg}`. The base image serves the compiled frontend and proxies `/dai` to `RemoteConnection` on port 8765 in standalone mode; the peripheral frontend connects to the backend WebSocket on port 8765 directly.
 

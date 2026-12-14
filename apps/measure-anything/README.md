@@ -146,7 +146,9 @@ oakctl app run . --env MEASURE_ANYTHING_FPS=10 --env MEASURE_ANYTHING_WORKERS=3 
 
 ## Diagnostics
 
-The `getMeasurementState` service returns the latest completed benchmark window per node in `benchmarks`. Each window reports message and failure counts, FPS, and mean source-to-output latency in milliseconds with its sample count. A missing latency means no report arrived in that window.
+Tracking requires ten consecutive observations. A track expires after a gap longer than two seconds. At 0.25 FPS, consecutive captures are four seconds apart, so a stationary object cannot reach confirmation at that cadence. Leave headroom above 0.5 FPS for processing delays and dropped frames.
+
+The `getMeasurementState` service returns the latest completed benchmark window per node in `benchmarks`. Each window reports message and failure counts, FPS, and mean source-to-output latency in milliseconds with its sample count. Each host `BenchmarkIn` measures from the point cloud’s host-clock timestamp carried by the output to receipt at the host sink. This includes queueing and processing up to that sink. Preview rendering, display and storage are outside this interval. SDK reports may sample fewer messages than the output count. A missing latency means no report arrived in that window.
 
 INFO logs report startup and operational changes. DEBUG logs include periodic measurement benchmarks and successful support-plane verification details. A rejected plane remains visible as a warning. The published topics are **Color stream** and **Object annotations**. Depth remains internal.
 
