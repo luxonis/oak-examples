@@ -15,9 +15,9 @@ flowchart LR
     UI["Frontend<br/>Calibration, Measurements, Configuration"]
 
     subgraph Capture["OAK4 capture"]
-        RGB["RGB camera<br/>2000 × 1500 · 2/10 FPS"]
+        RGB["RGB camera<br/>2000 × 1500 · 2/12 FPS"]
         Target["Undistorted RGB branch<br/>768 × 480"]
-        Stereo["Stereo cameras<br/>1280 × 800 · 2/10 FPS"]
+        Stereo["Stereo cameras<br/>1280 × 800 · 2/12 FPS"]
         IMU["Accelerometer"]
         Depth["Depth<br/>SDK default algorithm and configuration"]
         Align["ImageAlign<br/>RGB-aligned depth"]
@@ -66,7 +66,7 @@ Object segmentation and dimensioning use the selected support plane and the scen
 
 ImageAlign supplies RGB-aligned depth directly to PointCloud.
 
-The **Processing** section reports capture and measurement rates separately. Capture defaults to 10 FPS in standalone mode and 2 FPS in peripheral mode; measurement throughput depends on the scene and the backend CPU.
+The **Processing** section reports capture and measurement rates separately. Capture defaults to 12 FPS in standalone mode and 2 FPS in peripheral mode. Measurement throughput depends on the scene and the backend CPU.
 
 ## Usage
 
@@ -134,11 +134,11 @@ Command-line options override environment variables in both modes.
 
 | Option        | Environment variable         | Values                                                               |
 | ------------- | ---------------------------- | -------------------------------------------------------------------- |
-| `--fps`       | `MEASURE_ANYTHING_FPS`       | Above 0 and at most 30. Defaults to 2 on the host and 10 standalone. |
+| `--fps`       | `MEASURE_ANYTHING_FPS`       | Above 0 and at most 30. Defaults to 2 on the host and 12 standalone. |
 | `--workers`   | `MEASURE_ANYTHING_WORKERS`   | 1 runs inline. 2 to 4 use separate processes.                        |
 | `--log-level` | `MEASURE_ANYTHING_LOG_LEVEL` | DEBUG, INFO, WARNING or ERROR. Defaults to INFO.                     |
 
-For a standalone run with debug logs, use the following command.
+To override the standalone default and capture at 10 FPS with debug logs, run the following command.
 
 ```bash
 oakctl app run . --env MEASURE_ANYTHING_FPS=10 --env MEASURE_ANYTHING_WORKERS=3 --env MEASURE_ANYTHING_LOG_LEVEL=DEBUG

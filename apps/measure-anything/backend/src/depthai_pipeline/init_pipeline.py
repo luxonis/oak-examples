@@ -19,7 +19,7 @@ from depthai_pipeline.preview import PreviewRendererNode
 
 RGB_SIZE = (2000, 1500)
 MONO_SIZE = (1280, 800)
-DEFAULT_FPS = 10
+DEFAULT_FPS = 12
 
 
 def _host_benchmark(pipeline):

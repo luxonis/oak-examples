@@ -34,7 +34,7 @@ Track confirmation needs ten consecutive observations with gaps of at most two s
 - `Frontend hosting:` `depthai_nodes.runtime.serve_frontend` serves the static build in peripheral mode; [oakapp.toml](oakapp.toml) uses the base image's HTTPS proxy in standalone mode
 - `Runs on:` RVC4 peripheral and standalone
 - `Requires:` OAK4 RGB, stereo, processed accelerometer reports, Python 3.12, and Node.js 24 for the frontend build
-- `Capture:` `--fps` overrides `MEASURE_ANYTHING_FPS` (0 \< FPS ≤ 30). Defaults to 2 FPS peripheral and 10 FPS standalone, with unrectified RGB 2000 × 1500 NV12 and left and right 1280 × 800 GRAY8
+- `Capture:` `--fps` overrides `MEASURE_ANYTHING_FPS` (0 \< FPS ≤ 30). Defaults to 2 FPS peripheral and 12 FPS standalone, with unrectified RGB 2000 × 1500 NV12 and left and right 1280 × 800 GRAY8
 - `Depth:` unified `Depth.build(fps=fps)` with SDK defaults, ImageAlign to an undistorted 768 × 480 RGB branch, then native organized PointCloud
 - `Topics:` `Color stream` as H.264 and `Object annotations` as native `ImgAnnotations`, in the `preview` group
 - `Replay calibration:` [backend/src/util/replay.py](backend/src/util/replay.py), recorded device reference and PointCloud calibration

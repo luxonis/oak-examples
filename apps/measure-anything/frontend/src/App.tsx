@@ -223,11 +223,11 @@ function App() {
 							<Label text={rate(state?.rates.measurement_fps)} />
 						</div>
 						<div className="processing-frame-note">
-							{!frameError ? (
+							{!frameError && state ? (
 								<SubLabel
 									color="label"
 									className="processing-frame-status"
-									text={`Capture is configured at ${state?.capture.configured_fps ?? 10} FPS. Measurement speed depends on the scene and CPU.`}
+									text={`Capture is configured at ${state.capture.configured_fps} FPS. Measurement speed depends on the scene and CPU.`}
 								/>
 							) : null}
 							<SubLabel

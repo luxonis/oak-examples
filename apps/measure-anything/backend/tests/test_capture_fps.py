@@ -9,10 +9,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from main import parse_args
 
 
-@pytest.mark.parametrize("standalone, default", [(True, 10), (False, 2)])
+@pytest.mark.parametrize("standalone, default", [(True, 12), (False, 2)])
 def test_capture_fps(monkeypatch, standalone, default):
     monkeypatch.delenv("MEASURE_ANYTHING_FPS", raising=False)
     assert parse_args(standalone, []).fps == default
+    monkeypatch.setenv("MEASURE_ANYTHING_FPS", "10")
+    assert parse_args(standalone, []).fps == 10
     monkeypatch.setenv("MEASURE_ANYTHING_FPS", "20")
     assert parse_args(standalone, []).fps == 20
     monkeypatch.setenv("MEASURE_ANYTHING_FPS", "12.5")

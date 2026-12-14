@@ -28,7 +28,7 @@ def parse_args(standalone, argv=None):
         default=os.environ.get(
             "MEASURE_ANYTHING_FPS", DEFAULT_FPS if standalone else 2
         ),
-        help="Capture rate in FPS (overrides MEASURE_ANYTHING_FPS, default 2 peripheral, 10 standalone).",
+        help=f"Capture rate in FPS (overrides MEASURE_ANYTHING_FPS, default 2 peripheral, {DEFAULT_FPS} standalone).",
     )
     parser.add_argument(
         "--workers",
