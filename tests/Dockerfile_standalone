@@ -53,6 +53,8 @@ ENTRYPOINT ["sh", "-c", "\
     fi && \
     echo 'Installing dependencies...' && \
     pip install --no-cache-dir -r tests/requirements.txt && \
+    echo 'oakctl version:' && \
+    (oakctl version || echo 'Could not determine oakctl version.') && \
     echo 'Running tests...' && \
     pytest -v -r a --log-cli-level=${LOG_LEVEL} --log-file=out.log --color=yes \
         --depthai-version=${DAI_VERSION} \

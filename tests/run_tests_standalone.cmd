@@ -39,24 +39,25 @@ echo   DAI_VERSION         = %DAI_VERSION%
 echo   DAI_NODES_VERSION   = %DAI_NODES_VERSION%
 echo ==========================================
 
-REM ==============================================================================
-REM oakctl self-update (best-effort)
-REM ==============================================================================
-
-if not "%EXTERNALLY_MANAGED_OAK_ARTIFACTS%"=="true" (
-    echo Updating oakctl if available...
-    where oakctl >nul 2>&1
-    if not errorlevel 1 (
-        for /f "delims=" %%v in ('oakctl version') do set "OAK_VER=%%v"
-        if defined OAK_VER (
-            call oakctl self-update -v %%OAK_VER%%
+where oakctl >nul 2>&1
+if errorlevel 1 (
+    echo oakctl not found.
+    if not "%EXTERNALLY_MANAGED_OAK_ARTIFACTS%"=="true" if defined OAKCTL_VERSION exit /b 1
+) else (
+    if not "%EXTERNALLY_MANAGED_OAK_ARTIFACTS%"=="true" (
+        if defined OAKCTL_VERSION (
+            oakctl self-update --version "%OAKCTL_VERSION%" --skip-usbd
+            if errorlevel 1 exit /b 1
         ) else (
-            echo Could not determine oakctl version, skipping self-update.
+            oakctl self-update --skip-usbd
+            if errorlevel 1 echo Warning: oakctl update failed. Using the installed version.
         )
-    ) else (
-        echo oakctl not found, skipping self-update.
     )
+    echo oakctl version:
+    oakctl version
+    if errorlevel 1 echo Could not determine oakctl version.
 )
+
 echo Creating virtual environment...
 py -%PYTHON_VERSION_ENV% -m venv .venv
 
