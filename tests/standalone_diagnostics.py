@@ -109,7 +109,7 @@ journalctl -u oak-agent --since '@{started}' --no-pager -o short-precise |
             timeout=30,
         )
         logger.warning(
-            "Device requirements snapshot (adb exit %d):\\n%s%s",
+            "Device requirements snapshot (adb exit %d):\n%s%s",
             result.returncode,
             result.stdout,
             result.stderr,
