@@ -1,4 +1,5 @@
 @echo off
+setlocal
 
 REM ==============================================================================
 REM EXPECTED ARGUMENTS:
@@ -39,6 +40,10 @@ echo   DAI_VERSION         = %DAI_VERSION%
 echo   DAI_NODES_VERSION   = %DAI_NODES_VERSION%
 echo ==========================================
 
+if not "%EXTERNALLY_MANAGED_OAK_ARTIFACTS%"=="true" (
+    set "OAKCTL_DATA_DIR=%CD%\.venv\oakctl"
+    set "PATH=%CD%\.venv\oakctl;%PATH%"
+)
 py -%PYTHON_VERSION_ENV% "%~dp0ensure_oakctl.py"
 if errorlevel 1 exit /b 1
 
