@@ -61,7 +61,9 @@ You can also pass other custom options to the pytest command. Here is a list of 
 
 **Note:** The platform and Python values are only used for filtering examples that are known to fail on some combinations when run locally. When run through GitHub workflow on a HIL setup these are taken into account (we build an image with a specific Python version and take a device from the specified platform).
 
-For Linux standalone tests, both test workflows accept an optional `oakctl_version` input. Leave it empty to install the latest release, or set a specific version. Direct Docker builds support the same override with `--build-arg OAKCTL_VERSION=<version>`.
+The full test workflow accepts an optional `oakctl_version` for standalone tests on Linux, Windows and macOS. Leave it empty for the latest release, or specify a version to require it. Windows and macOS continue with the installed version if an update to latest fails. With `externally_managed_oak_artifacts=true`, all three platforms use the supplied installation and ignore `oakctl_version`.
+
+The changed-examples workflow runs standalone tests on Linux and accepts the same version input. Direct Docker builds support `--build-arg OAKCTL_VERSION=<version>`.
 
 **Note:** If you want to run only peripheral or only standalone tests then set full path to those tests in pytest command. Eg. to only test peripheral:
 
