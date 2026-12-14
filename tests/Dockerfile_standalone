@@ -28,8 +28,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install at startup so a cached layer cannot pin an earlier release.
-RUN if [ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" != "true" ]; then curl -fsSL https://oakctl-releases.luxonis.com/oakctl-installer.sh -o /tmp/oakctl-installer.sh; fi
+# HIL mounts the host's /tmp over the container's /tmp. Keep the installer in /opt.
+RUN if [ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" != "true" ]; then curl -fsSL https://oakctl-releases.luxonis.com/oakctl-installer.sh -o /opt/oakctl-installer.sh; fi
 
 # Copy your project files into the container
 # If running inside GH Actions/HIL syncs, files are mounted; otherwise copy.
@@ -52,7 +52,7 @@ ENTRYPOINT ["sh", "-c", "\
     if [ -z \"$PLATFORM\" ]; then \
         echo 'Error: PLATFORM environment variable is required' && exit 1; \
     fi && \
-    python tests/ensure_oakctl.py --installer /tmp/oakctl-installer.sh && \
+    python tests/ensure_oakctl.py --installer /opt/oakctl-installer.sh && \
     echo 'Installing dependencies...' && \
     pip install --no-cache-dir -r tests/requirements.txt && \
     echo 'Running tests...' && \
