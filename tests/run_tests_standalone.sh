@@ -31,18 +31,15 @@ echo "=========================================="
 # ==============================================================================
 # oakctl self-update (best-effort)
 # ==============================================================================
-if [[ "${EXTERNALLY_MANAGED_OAK_ARTIFACTS:-false}" != true ]]; then
-  echo "Updating oakctl if available..."
-  if command -v oakctl >/dev/null 2>&1; then
-    OAK_VER="$(oakctl version 2>/dev/null || true)"
-    if [[ -n "${OAK_VER}" ]]; then
-      oakctl self-update -v "${OAK_VER}" || true
-    else
-      echo "Could not determine oakctl version, skipping self-update."
-    fi
-  else
-    echo "oakctl not found, skipping self-update."
+if command -v oakctl >/dev/null 2>&1; then
+  if [[ "${EXTERNALLY_MANAGED_OAK_ARTIFACTS:-false}" != true ]]; then
+    echo "Updating oakctl to the latest release..."
+    oakctl self-update --skip-usbd || echo "Warning: oakctl update failed, continuing with the installed version."
   fi
+  echo "Testing with oakctl version:"
+  oakctl version || echo "Could not determine oakctl version."
+else
+  echo "oakctl not found, skipping self-update."
 fi
 
 echo "Creating virtual environment..."
