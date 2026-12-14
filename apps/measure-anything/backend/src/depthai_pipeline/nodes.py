@@ -1,12 +1,12 @@
-from collections import OrderedDict, deque
-from copy import deepcopy
-from datetime import timedelta
 import json
 import logging
-from pathlib import Path
 import sqlite3
 import threading
 import time
+from collections import OrderedDict, deque
+from copy import deepcopy
+from datetime import timedelta
+from pathlib import Path
 
 import cv2
 import depthai as dai
@@ -14,13 +14,17 @@ import numpy as np
 from depthai_nodes.message import (
     MeasureAnythingDetectorConfig,
     MeasureAnythingMeasurements,
+    SupportPlane,
     SupportPlaneCalibrationControl,
 )
-
-from depthai_pipeline.benchmarks import BenchmarkWindow
 from measurement.domain import CalibrationPhase, CalibrationSession, ObjectTracker
-from depthai_pipeline.geometry import transformed_imu
 from measurement.history import SaveScheduler
+from measurement.snapshot import measurement_snapshot
+from measurement.storage_node import SaveMessage
+
+from depthai_pipeline.admission import Ledger
+from depthai_pipeline.benchmarks import BenchmarkWindow
+from depthai_pipeline.geometry import transformed_imu
 from depthai_pipeline.preview import PreviewRequest
 from depthai_pipeline.rendering import (
     annotated_image,
@@ -31,9 +35,6 @@ from depthai_pipeline.rendering import (
     read_scene,
     stamp,
 )
-from measurement.snapshot import measurement_snapshot
-from measurement.storage_node import SaveMessage
-
 
 logger = logging.getLogger(__name__)
 
@@ -45,15 +46,24 @@ class Command(dai.Buffer):
 
 
 class MeasurementController(dai.node.ThreadedHostNode):
-    def __init__(self, profile, evidence=None, store=None):
+    def __init__(self, profile, evidence=None, store=None, workers=1):
         super().__init__()
+        self.budget = 2 if workers == 1 else workers
+        self.ledger = Ledger(self.budget)
+        self.pending_scene = None
+        self.config_delivery = None
+        self.detector_config_input = None
         self.profile = profile
         self.store = store
         self.evidence = Path(evidence) if evidence else None
         if self.evidence:
             self.evidence.mkdir(parents=True, exist_ok=True)
         self.events = {
-            name: self.createInput(name, blocking=name == "commands", queueSize=size)
+            name: self.createInput(
+                name,
+                blocking=name in ("commands", "detections", "measurements"),
+                queueSize=size,
+            )
             for name, size in (
                 ("commands", 16),
                 ("calibration", 4),
@@ -93,9 +103,7 @@ class MeasurementController(dai.node.ThreadedHostNode):
         self.candidates = []
         self.previews = {}
         self.frames = OrderedDict()
-        self.pending_detections = {}
-        self.pending_measurements = {}
-        self.inflight = OrderedDict()
+        self.inflight = self.ledger.records
         self.last_result_sequence = -1
         self.latest_scene = None
         self.last_frame = None
@@ -109,6 +117,7 @@ class MeasurementController(dai.node.ThreadedHostNode):
         self.rates = {"source_fps": None, "measurement_fps": None}
         self.lock = threading.Lock()
         self._snapshot = {}
+        self._benchmarks = {}
         self._preview_snapshot = {}
         self._started_at = None
         self._publish_state()
@@ -129,6 +138,7 @@ class MeasurementController(dai.node.ThreadedHostNode):
             "frame_sequence": self.last_frame["sequence"] if self.last_frame else None,
             "capture": self.profile,
             "rates": self.rates,
+            "admission": dict(self.ledger.counts),
             "frame": self.last_frame,
             "overlays": dict(self.overlays),
         }
@@ -250,9 +260,13 @@ class MeasurementController(dai.node.ThreadedHostNode):
             return {"error": "depth and support_plane must be booleans."}
         return self._enqueue("preview_options", payload)
 
+    def record_benchmark(self, name, stats):
+        with self.lock:
+            self._benchmarks[name] = stats
+
     def get_state(self, _payload):
         with self.lock:
-            return deepcopy(self._snapshot)
+            return deepcopy({**self._snapshot, "benchmarks": self._benchmarks})
 
     def calibrate(self, payload):
         if not isinstance(payload, dict):
@@ -286,9 +300,14 @@ class MeasurementController(dai.node.ThreadedHostNode):
         return {"ok": True}
 
     def _discard_inflight(self):
-        self.inflight.clear()
-        self.pending_detections.clear()
-        self.pending_measurements.clear()
+        self.pending_scene = None
+        self.ledger.retire()
+        if self.config_delivery is not None:
+            # Delivery may already have occurred. Stop rather than leaking an
+            # unconsumed config into a newer calibration generation.
+            raise RuntimeError(
+                "Recalibration superseded an in-transit configuration; restart the app"
+            )
 
     def _command(self, message):
         try:
@@ -372,33 +391,108 @@ class MeasurementController(dai.node.ThreadedHostNode):
                 [],
                 "Select a calibrated support plane to enable object measurements.",
             )
-        elif len(self.inflight) < 2:
-            finite = frame.points[
-                np.isfinite(frame.points).all(axis=1)
-                & (np.linalg.norm(frame.points, axis=1) > 0)
-            ]
-            cloud = stamp(dai.PointCloudData(), frame.cloud)
-            cloud.setPoints(finite)
-            cloud.setTransformation(frame.cloud.getTransformation())
-            if self.config_dirty:
-                self.config.send(
-                    MeasureAnythingDetectorConfig(supportPlane=self.session.plane)
+        else:
+            self._offer_scene(frame)
+            self._advance_admission()
+
+    def _offer_scene(self, frame):
+        newest = max(
+            self.ledger.last_admitted,
+            self.pending_scene.sequence if self.pending_scene is not None else -1,
+            self.config_delivery[0].sequence
+            if self.config_delivery is not None
+            else -1,
+        )
+        if frame.sequence <= newest:
+            self.ledger.counts["pre_admission_stale"] += 1
+            return
+        if self.pending_scene is not None:
+            self.ledger.counts["pre_admission_replaced"] += 1
+        self.pending_scene = frame
+
+    @staticmethod
+    def _canonical_plane(plane):
+        if plane.offset_mm < 0:
+            return SupportPlane(
+                normal=tuple(-v for v in plane.normal), offset_mm=-plane.offset_mm
+            )
+        return plane
+
+    def _advance_admission(self):
+        now = time.monotonic()
+        if self.config_delivery is not None:
+            frame, plane, generation, started = self.config_delivery
+            if generation != self.session.generation:
+                raise RuntimeError(
+                    "Configuration delivery generation changed; restart the app"
                 )
+            size = self.detector_config_input.getSize()
+            if size == 1:
+                self.config_delivery = None
                 self.config_dirty = False
-            self.inflight[frame.sequence] = time.monotonic(), frame
-            # The detector's internal Sync accepts 10 ms; this scene already
-            # paired the cameras within half a frame period.
-            color_for_detector = frame.color.clone()
-            detector_timestamp = frame.cloud.getTimestampDevice()
-            for image in (color_for_detector, frame.left, frame.right):
-                image.setTimestampDevice(detector_timestamp)
-            for name, message in (
-                ("color", color_for_detector),
-                ("left", frame.left),
-                ("right", frame.right),
-                ("cloud", cloud),
-            ):
-                self.detector_streams[name].send(message)
+                self._submit(frame, plane)
+            elif size != 0 or now - started > 5:
+                raise RuntimeError(
+                    "Detector configuration delivery failed; restart the app"
+                )
+            return
+        if (
+            self.session.phase is not CalibrationPhase.READY
+            or self.pending_scene is None
+            or len(self.inflight) >= self.budget
+        ):
+            return
+        # All retired credits must drain before any new-generation admission.
+        if any(record.retired for record in self.inflight.values()):
+            return
+        frame = self.pending_scene
+        if frame.sequence <= self.ledger.last_admitted:
+            self.ledger.counts["pre_admission_stale"] += 1
+            self.pending_scene = None
+            return
+        plane = self._canonical_plane(self.session.plane)
+        if self.config_dirty:
+            if self.inflight:
+                return
+            if self.detector_config_input.getSize() != 0:
+                raise RuntimeError(
+                    "Detector config queue was not empty at the calibration barrier"
+                )
+            self.pending_scene = None
+            self.config_delivery = frame, plane, self.session.generation, now
+            self.config.send(
+                MeasureAnythingDetectorConfig(supportPlane=self.session.plane)
+            )
+        else:
+            self.pending_scene = None
+            self._submit(frame, plane)
+
+    def _submit(self, frame, plane):
+        finite = frame.points[
+            np.isfinite(frame.points).all(axis=1)
+            & (np.linalg.norm(frame.points, axis=1) > 0)
+        ]
+        cloud = stamp(dai.PointCloudData(), frame.cloud)
+        cloud.setPoints(finite)
+        # Row filtering changes the cloud layout. Retain the calibrated depth
+        # rectangle independently for the detector's visibility checks.
+        cloud.setTransformation(frame.depth.getTransformation())
+        images = [image.clone() for image in (frame.color, frame.left, frame.right)]
+        for image in images:
+            image.setTimestampDevice(frame.cloud.getTimestampDevice())
+        messages = (cloud, *images)
+        sources = tuple(
+            (
+                name,
+                message.getSequenceNum(),
+                message.getTimestamp(),
+                message.getTimestampDevice(),
+            )
+            for name, message in zip(("pointCloud", "color", "left", "right"), messages)
+        )
+        self.ledger.admit(frame, plane, sources)
+        for name, message in zip(("cloud", "color", "left", "right"), messages):
+            self.detector_streams[name].send(message)
 
     def _imu(self, message):
         if self.latest_scene is not None:
@@ -438,8 +532,8 @@ class MeasurementController(dai.node.ThreadedHostNode):
         )
 
     def _detections(self, batch):
-        self.pending_detections[batch.getSequenceNum()] = batch
-        self._complete(batch.getSequenceNum())
+        self.ledger.accept("detections", batch)
+        self._complete()
 
     def _verify_due(self, now):
         if (
@@ -504,26 +598,28 @@ class MeasurementController(dai.node.ThreadedHostNode):
         self.overlays["support_plane"] = False
 
     def _measurements(self, batch):
-        self.pending_measurements[batch.getSequenceNum()] = batch
-        self._complete(batch.getSequenceNum())
+        self.ledger.accept("measurements", batch)
+        self._complete()
 
-    def _complete(self, sequence):
-        if (
-            sequence not in self.pending_detections
-            or sequence not in self.pending_measurements
-        ):
-            return
-        detected = self.pending_detections.pop(sequence)
-        measured = self.pending_measurements.pop(sequence)
-        if sequence not in self.inflight:
-            return
-        _, reference = self.inflight.pop(sequence)
-        if (
-            reference.generation != self.session.generation
-            or self.session.phase is not CalibrationPhase.READY
-            or sequence <= self.last_result_sequence
-        ):
-            return
+    def _complete(self):
+        for sequence, record in self.ledger.drain():
+            if (
+                record.retired
+                or record.frame.generation != self.session.generation
+                or self.session.phase is not CalibrationPhase.READY
+            ):
+                continue
+            if sequence <= self.last_result_sequence:
+                raise RuntimeError("Result sequence regressed")
+            self._apply_pair(
+                sequence,
+                record.halves["detections"],
+                record.halves["measurements"],
+                record.frame,
+            )
+        self._advance_admission()
+
+    def _apply_pair(self, sequence, detected, measured, reference):
         self.last_result_sequence = sequence
         self.measurement_samples.append(time.monotonic())
         if len(self.measurement_samples) > 1:
@@ -642,7 +738,7 @@ class MeasurementController(dai.node.ThreadedHostNode):
             )
         if (
             self.inflight
-            and time.monotonic() - next(iter(self.inflight.values()))[0] > 30
+            and time.monotonic() - next(iter(self.inflight.values())).started > 30
         ):
             raise RuntimeError(
                 "Object processing did not return a result within 30 seconds."
@@ -662,10 +758,13 @@ class MeasurementController(dai.node.ThreadedHostNode):
         }
         try:
             while self.isRunning():
-                events = dai.MessageQueue.getAny(self.events, timedelta(seconds=1))
+                events = dai.MessageQueue.getAny(
+                    self.events, timedelta(milliseconds=20)
+                )
                 for name, handler in handlers.items():
                     if name in events:
                         handler(events[name])
+                self._advance_admission()
                 self._watchdog()
                 self._publish_state()
         except Exception as exception:
@@ -676,8 +775,9 @@ class MeasurementController(dai.node.ThreadedHostNode):
 
 
 class BenchmarkLogger(dai.node.ThreadedHostNode):
-    def __init__(self):
+    def __init__(self, record_benchmark):
         super().__init__()
+        self.record_benchmark = record_benchmark
         self.events = {
             name: self.createInput(name, queueSize=256)
             for name in (
@@ -719,6 +819,7 @@ class BenchmarkLogger(dai.node.ThreadedHostNode):
                     )
                 stats = windows[name].report(time.monotonic())
                 if stats is not None:
+                    self.record_benchmark(name, stats)
                     logger.debug(
                         "%s", json.dumps({"measurement_benchmark": name, **stats})
                     )

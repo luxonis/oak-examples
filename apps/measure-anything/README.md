@@ -90,7 +90,7 @@ Open **Measurements** and click an object's card to view its RGB thumbnail, segm
 
 Click **Update Measurement** to replace the saved snapshot with a fresh observation of the same tracking ID. Temporary tracking loss keeps a pending update through the two-second tracking grace period. After a track expires, recalibration, or an app restart, the object needs a new tracking ID. The app does not recognize physical objects across restarts.
 
-History retains the latest 20 saved measurements and survives app restarts. In standalone mode, the database is stored in `OAKAGENT_STORAGE_APP/measure-anything.sqlite3`. In peripheral mode, it defaults to `data/measure-anything.sqlite3` in this example directory. Use `--storage` to choose another location.
+History retains the latest 20 saved measurements and survives app restarts. In standalone mode, the database is stored in `OAKAGENT_STORAGE_APP/measure-anything.sqlite3`. In peripheral mode, it defaults to `data/measure-anything.sqlite3` in this example directory. Use `MEASURE_ANYTHING_STORAGE_DIR` to change the database directory. The `--storage` option takes precedence and sets the full database path.
 
 A failed first save retries automatically while its track remains active. If updating an existing record fails, click **Update Measurement** again. Records saved before thumbnail support show **No preview** until updated.
 
@@ -124,7 +124,29 @@ oakctl app run .
 
 The OAK App base image serves the frontend. The backend does not start a second frontend server in standalone mode.
 
+## Capture and processing
+
+The host runs one detector inline by default. Standalone mode runs three persistent detector processes. Use one to four workers. Each spawned worker needs 15 MiB of shared memory plus memory for its calculations. Leave at least 4 MiB of additional shared memory available.
+
+The controller keeps only the newest waiting scene when all workers are busy. It joins detection and measurement results in source order before updating tracks, previews and saved measurements. Recalibration discards pending observations from the previous plane.
+
+Command-line options override environment variables in both modes.
+
+| Option        | Environment variable         | Values                                                               |
+| ------------- | ---------------------------- | -------------------------------------------------------------------- |
+| `--fps`       | `MEASURE_ANYTHING_FPS`       | Above 0 and at most 30. Defaults to 2 on the host and 10 standalone. |
+| `--workers`   | `MEASURE_ANYTHING_WORKERS`   | 1 runs inline. 2 to 4 use separate processes.                        |
+| `--log-level` | `MEASURE_ANYTHING_LOG_LEVEL` | DEBUG, INFO, WARNING or ERROR. Defaults to INFO.                     |
+
+For a standalone run with debug logs, use the following command.
+
+```bash
+oakctl app run . --env MEASURE_ANYTHING_FPS=10 --env MEASURE_ANYTHING_WORKERS=3 --env MEASURE_ANYTHING_LOG_LEVEL=DEBUG
+```
+
 ## Diagnostics
+
+The `getMeasurementState` service returns the latest completed benchmark window per node in `benchmarks`. Each window reports message and failure counts, FPS, and mean source-to-output latency in milliseconds with its sample count. A missing latency means no report arrived in that window.
 
 INFO logs report startup and operational changes. DEBUG logs include periodic measurement benchmarks and successful support-plane verification details. A rejected plane remains visible as a warning. The published topics are **Color stream** and **Object annotations**. Depth remains internal.
 

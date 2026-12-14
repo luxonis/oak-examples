@@ -95,6 +95,13 @@ def read_scene(group, generation):
         raise RuntimeError(
             f"RGB-aligned depth returned {(depth.getWidth(), depth.getHeight())}, expected {DEPTH_SIZE}."
         )
+    if (
+        reference_key(depth) != reference_key(cloud)
+        or depth.getTransformation().getSize() != DEPTH_SIZE
+    ):
+        raise RuntimeError(
+            "Aligned depth calibration must match the cloud reference and depth grid."
+        )
     points = np.array(cloud.getPoints(), dtype=np.float32, copy=True)
     if points.shape != (DEPTH_SIZE[0] * DEPTH_SIZE[1], 3):
         raise RuntimeError(
