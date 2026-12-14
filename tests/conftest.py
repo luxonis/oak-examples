@@ -5,6 +5,7 @@ import logging
 
 from constants import STARTUP_TIMEOUT_SECONDS
 from example_layout import resolve_example
+from standalone_diagnostics import enabled as diagnostics_enabled, requirements_copies
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -152,6 +153,17 @@ def pytest_generate_tests(metafunc):
                 ]
                 example_dir = Path(dirpath)
                 layout = resolve_example(example_dir)
+                if (
+                    not layout
+                    and metafunc.module.__name__ == "test_examples_standalone"
+                    and diagnostics_enabled()
+                    and any(
+                        not (example_dir / path).is_file()
+                        for path in requirements_copies(example_dir)
+                    )
+                ):
+                    # An app missing a COPY source must not silently disappear from collection.
+                    exp_dirs.add(example_dir)
                 if layout:
                     exp_dirs.add(example_dir)
                     if layout.main != example_dir / "main.py" and "backend" in dirnames:

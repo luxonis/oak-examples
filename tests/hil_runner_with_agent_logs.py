@@ -167,7 +167,18 @@ def main():
 
             def ssh(*args, **kwargs):
                 commands = kwargs.get("commands", args[0] if args else None)
-                if test_commands[0] is None or commands is not test_commands[0]:
+                # HiL can rebuild the SSH command list before passing it to the host.
+                command_list = (
+                    [commands] if isinstance(commands, str) else commands or []
+                )
+                matches_diagnostics_run = any(
+                    "OAK_STANDALONE_DIAGNOSTICS=1" in command
+                    and "tests/run_tests_standalone.sh" in command
+                    for command in command_list
+                )
+                if commands is None or (
+                    commands != test_commands[0] and not matches_diagnostics_run
+                ):
                     return run_ssh(*args, **kwargs)
                 try:
                     result = run_ssh(*args, **kwargs)

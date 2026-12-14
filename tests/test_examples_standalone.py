@@ -21,6 +21,12 @@ from utils import (
 )
 from constants import KNOWN_FAILING
 from example_layout import resolve_example
+from standalone_diagnostics import (
+    check_host_requirements,
+    dump_device_state,
+    enabled as diagnostics_enabled,
+    requirements_copies,
+)
 
 logger = logging.getLogger()
 logging.basicConfig(level=logging.INFO)
@@ -79,6 +85,10 @@ def test_example_runs_in_standalone(example_dir, example_test_args, device):
     """Tests if the example runs in standalone mode for at least N seconds without errors."""
     example_dir = example_dir.resolve()
 
+    copies = requirements_copies(example_dir) if diagnostics_enabled() else {}
+    if copies:
+        check_host_requirements(example_dir, copies, "after workspace sync")
+
     success, reason = is_valid(
         example_dir=example_dir,
         known_failing_examples=KNOWN_FAILING,
@@ -100,6 +110,11 @@ def test_example_runs_in_standalone(example_dir, example_test_args, device):
             f"Skipping {example_dir}, no compatible standalone app layout found."
         )
 
+    sources = set(copies)
+    if diagnostics_enabled():
+        sources.add(layout.requirements.relative_to(example_dir))
+        check_host_requirements(example_dir, sources, "before setup")
+
     setup_env(
         base_dir=example_dir,
         requirements_path=layout.requirements,
@@ -111,9 +126,17 @@ def test_example_runs_in_standalone(example_dir, example_test_args, device):
 
     with change_and_restore_dir(example_dir):
         time.sleep(10)  # to stabilize device
+        if diagnostics_enabled():
+            sources.add(Path("requirements.txt"))
+            check_host_requirements(example_dir, sources, "before oakctl")
+        started = int(time.time())
         success = run_example(
             example_dir=example_dir, args=example_test_args, device=device
         )
+        if not success and diagnostics_enabled():
+            targets = set(copies.values())
+            targets.update(Path("/app") / path for path in sources)
+            dump_device_state(device, sources, targets, started)
         teardown(device)
 
     assert success, f"Test failed for {example_dir}"
