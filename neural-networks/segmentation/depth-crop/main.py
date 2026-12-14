@@ -82,28 +82,21 @@ with dai.Pipeline(device) as pipeline:
         mask=nn.out,
     )
 
-    output_segmentation_encoder = pipeline.create(dai.node.VideoEncoder).build(
-        input=annotation_node.output_segmentation,
-        frameRate=args.fps_limit,
-        profile=dai.VideoEncoderProperties.Profile.H264_MAIN,
-    )
-
-    output_cutout_encoder = pipeline.create(dai.node.VideoEncoder).build(
-        input=annotation_node.output_cutout,
-        frameRate=args.fps_limit,
-        profile=dai.VideoEncoderProperties.Profile.H264_MAIN,
-    )
-
-    output_depth_encoder = pipeline.create(dai.node.VideoEncoder).build(
-        input=annotation_node.output_depth,
-        frameRate=args.fps_limit,
-        profile=dai.VideoEncoderProperties.Profile.H264_MAIN,
-    )
-
-    # visualization
-    visualizer.addTopic("Segmentation", output_segmentation_encoder.out)
-    visualizer.addTopic("Cutout", output_cutout_encoder.out)
-    visualizer.addTopic("Depth", output_depth_encoder.out)
+    # On RVC2 the frames are already on the host. Avoid sending all three
+    # streams back to the device for encoding and then back to the host.
+    for topic, output in (
+        ("Segmentation", annotation_node.output_segmentation),
+        ("Cutout", annotation_node.output_cutout),
+        ("Depth", annotation_node.output_depth),
+    ):
+        if platform != "RVC2":
+            encoder = pipeline.create(dai.node.VideoEncoder).build(
+                input=output,
+                frameRate=args.fps_limit,
+                profile=dai.VideoEncoderProperties.Profile.H264_MAIN,
+            )
+            output = encoder.out
+        visualizer.addTopic(topic, output)
 
     logger.info("Pipeline created.")
     pipeline.start()
