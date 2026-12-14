@@ -28,26 +28,21 @@ echo "  DAI_VERSION           = ${DAI_VERSION}"
 echo "  DAI_NODES_VERSION     = ${DAI_NODES_VERSION}"
 echo "=========================================="
 
-# ==============================================================================
-# A requested version is required. Updating to latest is best-effort.
-# ==============================================================================
-if command -v oakctl >/dev/null 2>&1; then
+if ! command -v oakctl >/dev/null 2>&1; then
+  echo "oakctl not found." >&2
+  if [[ "${EXTERNALLY_MANAGED_OAK_ARTIFACTS:-false}" != true && -n "${OAKCTL_VERSION:-}" ]]; then
+    exit 1
+  fi
+else
   if [[ "${EXTERNALLY_MANAGED_OAK_ARTIFACTS:-false}" != true ]]; then
     if [[ -n "${OAKCTL_VERSION:-}" ]]; then
-      echo "Installing oakctl $OAKCTL_VERSION..."
       oakctl self-update --version "$OAKCTL_VERSION" --skip-usbd
     else
-      echo "Updating oakctl to the latest release..."
-      oakctl self-update --skip-usbd || echo "Warning: oakctl update failed, continuing with the installed version."
+      oakctl self-update --skip-usbd || echo "Warning: oakctl update failed. Using the installed version."
     fi
   fi
-  echo "Testing with oakctl version:"
+  echo "oakctl version:"
   oakctl version || echo "Could not determine oakctl version."
-elif [[ "${EXTERNALLY_MANAGED_OAK_ARTIFACTS:-false}" != true && -n "${OAKCTL_VERSION:-}" ]]; then
-  echo "oakctl not found, cannot install $OAKCTL_VERSION." >&2
-  exit 1
-else
-  echo "oakctl not found, skipping self-update."
 fi
 
 echo "Creating virtual environment..."

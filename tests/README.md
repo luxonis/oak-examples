@@ -18,6 +18,14 @@ Custom frontend tests require Node.js 22+ and npm. The peripheral Docker image i
 
 Both workflows default to **Python 3.12**. Set `python_version` to `3.10`, `3.12`, `3.14`, or `all` for Linux peripheral tests. PR tests, Windows/macOS jobs, and standalone runners use 3.12; standalone app runtimes are defined in `oakapp.toml`.
 
+## oakctl version for standalone tests
+
+Set `oakctl_version` to pin a version in [the full workflow](../.github/workflows/tests.yml) or [the Linux-only changed-examples workflow](../.github/workflows/tests_diff.yml). If the runner can't install that version, the job fails.
+
+Leave the input blank for the latest release. Windows and macOS fall back to the installed version if the update fails. With `externally_managed_oak_artifacts=true`, the runner uses the testbed's version and ignores `oakctl_version`.
+
+For local Docker builds, pass `--build-arg OAKCTL_VERSION=<version>`.
+
 ## Usage
 
 If you want to run the tests locally we recommend you navigate to the root directory and then run the same command that is running in the Dockerfile:
@@ -60,10 +68,6 @@ You can also pass other custom options to the pytest command. Here is a list of 
 ```
 
 **Note:** The platform and Python values are only used for filtering examples that are known to fail on some combinations when run locally. When run through GitHub workflow on a HIL setup these are taken into account (we build an image with a specific Python version and take a device from the specified platform).
-
-The full test workflow accepts an optional `oakctl_version` for standalone tests on Linux, Windows and macOS. Leave it empty for the latest release, or specify a version to require it. Windows and macOS continue with the installed version if an update to latest fails. With `externally_managed_oak_artifacts=true`, all three platforms use the supplied installation and ignore `oakctl_version`.
-
-The changed-examples workflow runs standalone tests on Linux and accepts the same version input. Direct Docker builds support `--build-arg OAKCTL_VERSION=<version>`.
 
 **Note:** If you want to run only peripheral or only standalone tests then set full path to those tests in pytest command. Eg. to only test peripheral:
 

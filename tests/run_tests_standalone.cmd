@@ -39,32 +39,23 @@ echo   DAI_VERSION         = %DAI_VERSION%
 echo   DAI_NODES_VERSION   = %DAI_NODES_VERSION%
 echo ==========================================
 
-REM ==============================================================================
-REM A requested version is required. Updating to latest is best-effort.
-REM ==============================================================================
-
 where oakctl >nul 2>&1
-if not errorlevel 1 (
+if errorlevel 1 (
+    echo oakctl not found.
+    if not "%EXTERNALLY_MANAGED_OAK_ARTIFACTS%"=="true" if defined OAKCTL_VERSION exit /b 1
+) else (
     if not "%EXTERNALLY_MANAGED_OAK_ARTIFACTS%"=="true" (
         if defined OAKCTL_VERSION (
-            echo Installing oakctl %OAKCTL_VERSION%...
             oakctl self-update --version "%OAKCTL_VERSION%" --skip-usbd
             if errorlevel 1 exit /b 1
         ) else (
-            echo Updating oakctl to the latest release...
             oakctl self-update --skip-usbd
-            if errorlevel 1 echo Warning: oakctl update failed, continuing with the installed version.
+            if errorlevel 1 echo Warning: oakctl update failed. Using the installed version.
         )
     )
-    echo Testing with oakctl version:
+    echo oakctl version:
     oakctl version
     if errorlevel 1 echo Could not determine oakctl version.
-) else (
-    if not "%EXTERNALLY_MANAGED_OAK_ARTIFACTS%"=="true" if defined OAKCTL_VERSION (
-        echo oakctl not found, cannot install %OAKCTL_VERSION%.
-        exit /b 1
-    )
-    echo oakctl not found, skipping self-update.
 )
 
 echo Creating virtual environment...
