@@ -1,5 +1,4 @@
 depthai==3.12.2
 depthai-nodes==0.7.0
 numpy>=1.22
-opencv-python==4.10.0.84
 opencv-contrib-python==4.10.0.84
