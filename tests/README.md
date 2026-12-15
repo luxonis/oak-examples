@@ -20,9 +20,9 @@ Both workflows default to **Python 3.12**. Set `python_version` to `3.10`, `3.12
 
 ## oakctl version for standalone tests
 
-Set `oakctl_version` to pin a version in [the full workflow](../.github/workflows/tests.yml) or [the Linux-only changed-examples workflow](../.github/workflows/tests_diff.yml). If the runner can't install that version, the job fails.
+Standalone tests use the [latest public oakctl release](https://oakctl-releases.luxonis.com/version) by default. To pin a version, set `oakctl_version` in the [full workflow](../.github/workflows/tests.yml) or the [changed-examples workflow](../.github/workflows/tests_diff.yml). The job fails if the runner can't verify the requested version.
 
-Leave the input blank for the latest release. Windows and macOS fall back to the installed version if the update fails. With `externally_managed_oak_artifacts=true`, the runner uses the testbed's version and ignores `oakctl_version`.
+With `externally_managed_oak_artifacts=true`, the runner uses the testbed's version and ignores `oakctl_version`.
 
 For local Docker builds, pass `--build-arg OAKCTL_VERSION=<version>`.
 

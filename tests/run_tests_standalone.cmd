@@ -1,4 +1,5 @@
 @echo off
+setlocal
 
 REM ==============================================================================
 REM EXPECTED ARGUMENTS:
@@ -39,24 +40,12 @@ echo   DAI_VERSION         = %DAI_VERSION%
 echo   DAI_NODES_VERSION   = %DAI_NODES_VERSION%
 echo ==========================================
 
-where oakctl >nul 2>&1
-if errorlevel 1 (
-    echo oakctl not found.
-    if not "%EXTERNALLY_MANAGED_OAK_ARTIFACTS%"=="true" if defined OAKCTL_VERSION exit /b 1
-) else (
-    if not "%EXTERNALLY_MANAGED_OAK_ARTIFACTS%"=="true" (
-        if defined OAKCTL_VERSION (
-            oakctl self-update --version "%OAKCTL_VERSION%" --skip-usbd
-            if errorlevel 1 exit /b 1
-        ) else (
-            oakctl self-update --skip-usbd
-            if errorlevel 1 echo Warning: oakctl update failed. Using the installed version.
-        )
-    )
-    echo oakctl version:
-    oakctl version
-    if errorlevel 1 echo Could not determine oakctl version.
+if not "%EXTERNALLY_MANAGED_OAK_ARTIFACTS%"=="true" (
+    set "OAKCTL_DATA_DIR=%CD%\.venv\oakctl"
+    set "PATH=%CD%\.venv\oakctl;%PATH%"
 )
+py -%PYTHON_VERSION_ENV% "%~dp0ensure_oakctl.py"
+if errorlevel 1 exit /b 1
 
 echo Creating virtual environment...
 py -%PYTHON_VERSION_ENV% -m venv .venv

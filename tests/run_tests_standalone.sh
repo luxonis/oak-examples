@@ -28,22 +28,7 @@ echo "  DAI_VERSION           = ${DAI_VERSION}"
 echo "  DAI_NODES_VERSION     = ${DAI_NODES_VERSION}"
 echo "=========================================="
 
-if ! command -v oakctl >/dev/null 2>&1; then
-  echo "oakctl not found." >&2
-  if [[ "${EXTERNALLY_MANAGED_OAK_ARTIFACTS:-false}" != true && -n "${OAKCTL_VERSION:-}" ]]; then
-    exit 1
-  fi
-else
-  if [[ "${EXTERNALLY_MANAGED_OAK_ARTIFACTS:-false}" != true ]]; then
-    if [[ -n "${OAKCTL_VERSION:-}" ]]; then
-      oakctl self-update --version "$OAKCTL_VERSION" --skip-usbd
-    else
-      oakctl self-update --skip-usbd || echo "Warning: oakctl update failed. Using the installed version."
-    fi
-  fi
-  echo "oakctl version:"
-  oakctl version || echo "Could not determine oakctl version."
-fi
+"python${PYTHON_VERSION_ENV}" "$(dirname "$0")/ensure_oakctl.py"
 
 echo "Creating virtual environment..."
 "python${PYTHON_VERSION_ENV}" -m venv .venv
