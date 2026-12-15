@@ -384,7 +384,7 @@ jobs:
             --env DEVICE_PASSWORD=${{ secrets.DEVICE_PASSWORD }}\
             --env LOCAL_STATIC_REGISTRY=${{ secrets.LOCAL_STATIC_REGISTRY }}"
 
-          USBD_OPTIONS=(--before-docker-run 'sudo -n "$(command -v oakctl)" usbd disable || exit 1')
+          USBD_OPTIONS=(--before-docker-run 'sudo -n "$HOME/.local/bin/oakctl" usbd disable || exit 1')
           if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then
             USBD_OPTIONS=()
             ENV_VARS="$ENV_VARS \
