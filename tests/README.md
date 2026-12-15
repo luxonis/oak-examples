@@ -26,6 +26,8 @@ With `externally_managed_oak_artifacts=true`, the runner uses the testbed's vers
 
 For local Docker builds, pass `--build-arg OAKCTL_VERSION=<version>`.
 
+Standalone CI temporarily disables `oakctl-usbd` because oakctl can prefer an unreachable USB address over working Ethernet.
+
 ## Usage
 
 If you want to run the tests locally we recommend you navigate to the root directory and then run the same command that is running in the Dockerfile:

@@ -257,6 +257,7 @@ jobs:
 
           exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" $RESERVATION_OPTION $HOLD_RESERVATION --wait --oakctl --sync-workspace \
               --dockerfile ./tests/Dockerfile_standalone \
+              --before-docker-run "sudo -n oakctl usbd disable || exit 1" \
               --docker-build-args "--build-arg PYTHON_VERSION=3.12 --build-arg OAKCTL_VERSION=$OAKCTL_VERSION" \
               --docker-run-args "$ENV_VARS"
 

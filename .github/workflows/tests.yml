@@ -384,7 +384,9 @@ jobs:
             --env DEVICE_PASSWORD=${{ secrets.DEVICE_PASSWORD }}\
             --env LOCAL_STATIC_REGISTRY=${{ secrets.LOCAL_STATIC_REGISTRY }}"
 
+          USBD_OPTIONS=(--before-docker-run "sudo -n oakctl usbd disable || exit 1")
           if [[ "$EXTERNALLY_MANAGED_OAK_ARTIFACTS" == true ]]; then
+            USBD_OPTIONS=()
             ENV_VARS="$ENV_VARS \
               -v \$HOME/.local/bin/oakctl:/root/.local/bin/oakctl:ro \
               -v \$HOME/.local/share/oakctl/data:/opt/oakctl/data:ro"
@@ -401,6 +403,7 @@ jobs:
 
           exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS $OAKCTL_OPTION --sync-workspace \
               --dockerfile ./tests/Dockerfile_standalone \
+              "${USBD_OPTIONS[@]}" \
               --docker-build-args "--build-arg PYTHON_VERSION=3.12 --build-arg OAKCTL_VERSION=$OAKCTL_VERSION --build-arg EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS" \
               --docker-run-args "$ENV_VARS"
 
