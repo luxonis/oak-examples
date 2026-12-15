@@ -18,14 +18,13 @@ This example runs native Luxonis `NeuralDepth` or Model Zoo Lite Any Stereo V2 o
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/depth-estimation/neural-depth`
 - `Shape:` `script+standalone`
 - `Primary task:` run Luxonis NeuralDepth live on device
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC4 only
-- `Requires:` stereo mono pair on `CAM_B/C`
 - `Input:` full-resolution stereo camera pair
 - `Output:` colorized `Depth` and `Disparity`; native-only `Confidence`, `Edge`, `Controls`
 - `Models:` `--backend native|las2`, with backend-specific `--model`; native defaults to `LARGE`, LAS2 to `l-fp16-1280x800`
@@ -51,7 +50,6 @@ This example runs native Luxonis `NeuralDepth` or Model Zoo Lite Any Stereo V2 o
 
 ## Constraints
 
-- [main.py](main.py) explicitly raises on non-RVC4 platforms.
 - This example is live-camera only; there is no replay input path.
 - Native runtime behavior depends on [utils/manual_camera_control.py](utils/manual_camera_control.py).
 - Native model choices are derived from `DeviceModelZoo.__members__`; retain legacy aliases. LAS2 choices are the published variants in [utils/arguments.py](utils/arguments.py).

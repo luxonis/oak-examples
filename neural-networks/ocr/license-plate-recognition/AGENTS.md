@@ -18,14 +18,14 @@ This is the repository reference for three-stage ALPR: vehicle detection, licens
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/ocr/license-plate-recognition`
 - `Shape:` `script+standalone`
 - `Primary task:` detect vehicles, detect plates, and OCR the plates
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC4 only
-- `Requires:` vehicle detector, license-plate detector, OCR model, and large source frames
+- `Runtime prerequisites:` vehicle detector, license-plate detector, OCR model, and large source frames
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `License Plates`
 - `Models:` YOLOv6, license-plate-detection, and Paddle text-recognition YAMLs in [depthai_models/](depthai_models/)
@@ -50,7 +50,6 @@ This is the repository reference for three-stage ALPR: vehicle detection, licens
 ## Constraints
 
 - Use `setOuterBoundingBox()` for plate trimming; remapping reads the native rectangle rather than legacy coordinate fields.
-- [main.py](main.py) explicitly raises on non-RVC4 platforms.
 - `REQ_WIDTH` and `REQ_HEIGHT` are set to doubled `1920x1080`, which makes this much heavier than most examples; a separate `ImageManip` resizes the display to 1280×720 before it reaches the host visualizer.
 - The OCR parser ignores a long list of token indexes in code, so blindly swapping OCR models is risky.
 - Match OCR results to individual crops; source-frame timestamps are shared by multiple crops.

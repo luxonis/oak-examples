@@ -18,14 +18,13 @@ This is the repository reference for the most minimal unified-depth tutorial in 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/camera-depth`
 - `Shape:` `script+standalone-service`
 - `Primary task:` build a minimal unified-depth pipeline with visual outputs
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` devices with `CAM_A`, `CAM_B`, and `CAM_C`; RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` stereo-capable hardware and calibration
 - `Input:` live color plus stereo pair
 - `Output:` `Color`, `Depth`, `Left`, and `Right`
 - `Models:` none

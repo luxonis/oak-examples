@@ -18,14 +18,14 @@ This is the repository reference for real-time face blurring. Use it when you ne
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/face-detection/blur-faces`
 - `Shape:` `script+standalone`
 - `Primary task:` detect faces and blur the detected regions
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` YuNet face detector
+- `Runtime prerequisites:` YuNet face detector
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `FaceBlur`
 - `Models:` YuNet YAMLs in [depthai_models/](depthai_models/)

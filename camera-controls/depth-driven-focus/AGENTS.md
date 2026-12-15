@@ -20,14 +20,13 @@ This is the best reference in the repo for autofocus driven by metric face dista
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `camera-controls/depth-driven-focus`
 - `Shape:` `script+standalone`
 - `Primary task:` automatic face focus from depth
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` stereo-capable RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` autofocus color camera on `CAM_A`, stereo mono cameras on `CAM_B` and `CAM_C`, and calibration
 - `Input:` RGB frames for face detection and depth for face distance
 - `Output:` `Video`, `Visualizations`, `Depth`, and `Focus distance`
 - `Models:` platform-specific YuNet descriptors in [depthai_models/](depthai_models/)
@@ -75,8 +74,6 @@ This is the best reference in the repo for autofocus driven by metric face dista
 
 ## Constraints
 
-- The example needs a stereo pair and an autofocus RGB camera.
-- Camera sockets are fixed to `CAM_A`, `CAM_B`, and `CAM_C`.
 - `Depth` uses `AUTO` backend selection. Keep `Depth.setAlignTo(...)` on the same camera output that feeds the face detector.
 - `DepthDrivenFocus` ignores lens position `255`, so that edge case is intentionally not sent to the camera.
 

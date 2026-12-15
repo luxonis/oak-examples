@@ -18,14 +18,14 @@ This is the repository reference for two-stage face detection plus head-pose est
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/face-detection/head-posture-detection`
 - `Shape:` `script+standalone`
 - `Primary task:` face detection plus head-pose estimation
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` YuNet and head-pose-estimation models
+- `Runtime prerequisites:` YuNet and head-pose-estimation models
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video`, `Detections`, and `Pose`
 - `Models:` YuNet and head-pose-estimation YAMLs in [depthai_models/](depthai_models/)

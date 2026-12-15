@@ -19,6 +19,7 @@ Automatically segment point-cloud objects and measure length, width, and height 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/measure-anything`
 - `Shape:` `frontend`
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py), pipeline lifetime, services, and topic publication
@@ -30,8 +31,7 @@ Automatically segment point-cloud objects and measure length, width, and height 
 - `Measurement history:` [backend/src/measurement/history.py](backend/src/measurement/history.py), durable snapshots and scheduling; [backend/src/measurement/storage_node.py](backend/src/measurement/storage_node.py), asynchronous writer; [backend/src/measurement/snapshot.py](backend/src/measurement/snapshot.py), public message extraction
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx), React and Luxonis `DepthAIContext` and `Streams`
 - `Frontend hosting:` `depthai_nodes.runtime.serve_frontend` serves the static build in peripheral mode; [oakapp.toml](oakapp.toml) uses the base image's HTTPS proxy in standalone mode
-- `Runs on:` RVC4 peripheral and standalone
-- `Requires:` OAK4 RGB, stereo, processed accelerometer reports, Python 3.12, and Node.js 24 for the frontend build
+- `Runtime prerequisites:` Python 3.12 and Node.js 24 for the frontend build.
 - `Capture:` defaults to 2 FPS peripheral and 10 FPS standalone, with unrectified RGB 2000 × 1500 NV12 and left and right 1280 × 800 GRAY8
 - `Depth:` unified `Depth.build(fps=10)` with SDK defaults, ImageAlign to an undistorted 768 × 480 RGB branch, then native organized PointCloud
 - `Topics:` `Color stream` as H.264 and `Object annotations` as native `ImgAnnotations`, in the `preview` group
@@ -73,8 +73,9 @@ The React frontend uses the same Luxonis viewer, service hooks, static build pat
 
 ## Constraints
 
+- The IMU must supply ACCELEROMETER_UNCALIBRATED at 100 Hz. Depth must be calibrated to the CAM_A image frame.
 - Use public `depthai_nodes.node` and `depthai_nodes.message` APIs with compatible dependency pins. Detection messages stay in one process; publish encoded video and native annotations.
-- Support RVC4 peripheral and standalone mode. Keep Python 3.12, the Quay base image, `/entrypoint.sh`, `static_frontend`, `libgfortran5`, and `libegl1`.
+- Keep Python 3.12, the Quay base image, `/entrypoint.sh`, `static_frontend`, `libgfortran5`, and `libegl1`.
 - Keep the peripheral default at a rate supported by the host link; higher rates can delay synchronized scenes and trigger the controller watchdog. The scene sync threshold is half the configured frame period.
 - Preserve CAM_A coordinates, millimeter units, calibrated transforms, and frame metadata. Keep calibration clouds organized and detector XYZ finite and nonzero. Use `measured.plane.normal` for cuboid axes.
 - Keep detector images raw and unrectified. Align depth to a separate undistorted RGB branch and feed `outputAligned` directly to PointCloud.

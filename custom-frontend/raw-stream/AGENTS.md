@@ -18,7 +18,7 @@ Minimal custom frontend/backend example with a live raw camera stream and one fr
 
 ## Quick Facts
 
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Entrypoint:` [main.py](main.py)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
 - `Message service:` [frontend/src/MessageInput.tsx](frontend/src/MessageInput.tsx) \<-> [main.py](main.py)

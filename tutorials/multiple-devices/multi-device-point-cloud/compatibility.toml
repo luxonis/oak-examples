@@ -1,0 +1,14 @@
+schema_version = "1.0.0"
+summary = "Calibrates multiple devices then merges their aligned depth/image streams."
+
+[[profiles]]
+mode = "peripheral"
+platform_mixing = true
+
+[[profiles.devices]]
+count = { min = 2 }
+platforms = ["rvc2", "rvc4"]
+requires = ["camera", "calibrated_camera", "stereo"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera", "calibrated_camera"] },
+]

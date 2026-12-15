@@ -1,0 +1,28 @@
+schema_version = "1.0.0"
+summary = "Compose camera, depth, spatial detections and bird’s-eye visualization."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera", "stereo", "calibrated_camera"]
+optional = ["ir", "autofocus"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera", "calibrated_camera"] },
+    { socket = "CAM_B", requires = ["camera", "calibrated_camera"] },
+    { socket = "CAM_C", requires = ["camera", "calibrated_camera"] },
+]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "stereo", "calibrated_camera"]
+optional = ["ir", "autofocus"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera", "calibrated_camera"] },
+    { socket = "CAM_B", requires = ["camera", "calibrated_camera"] },
+    { socket = "CAM_C", requires = ["camera", "calibrated_camera"] },
+]

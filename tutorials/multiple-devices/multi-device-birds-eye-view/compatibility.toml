@@ -1,0 +1,24 @@
+schema_version = "1.0.0"
+summary = "Finds ground using origin depth+gravity and projects all camera views onto it."
+
+[[profiles]]
+mode = "peripheral"
+platform_mixing = true
+
+[[profiles.devices]]
+role = "main"
+count = 1
+platforms = ["rvc2", "rvc4"]
+requires = ["camera", "calibrated_camera", "stereo", "imu"]
+socket_requirements = [
+    { socket = "CAM_B", requires = ["camera", "calibrated_camera"] },
+]
+
+[[profiles.devices]]
+role = "other"
+count = { min = 1 }
+platforms = ["rvc2", "rvc4"]
+requires = ["camera", "calibrated_camera"]
+socket_requirements = [
+    { socket = "CAM_B", requires = ["camera", "calibrated_camera"] },
+]

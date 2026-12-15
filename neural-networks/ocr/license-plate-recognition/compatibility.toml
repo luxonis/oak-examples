@@ -1,0 +1,16 @@
+schema_version = "1.0.0"
+summary = "Detects vehicles, localizes plates and reads their characters."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]

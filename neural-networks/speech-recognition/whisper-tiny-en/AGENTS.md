@@ -18,14 +18,14 @@ This is the repository reference for short-audio Whisper transcription on OAK4 w
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/speech-recognition/whisper-tiny-en`
 - `Shape:` `script+standalone`
 - `Primary task:` short audio capture or audio-file transcription with LED/color feedback
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC4 only
-- `Requires:` OAK4, Whisper encoder/decoder model assets, and host audio prerequisites for recording mode
+- `Runtime prerequisites:` Whisper encoder/decoder model assets and host audio prerequisites for recording mode.
 - `Input:` host-recorded audio triggered by keypress or `--audio_file`, plus a live camera stream for visual feedback
 - `Output:` `Camera` and `Decoded Audio Message`
 - `Models:` Whisper encoder/decoder YAMLs in [depthai_models/](depthai_models/)
@@ -51,8 +51,7 @@ This is the repository reference for short-audio Whisper transcription on OAK4 w
 
 ## Constraints
 
-- [main.py](main.py) explicitly raises on non-RVC4 platforms.
-- The README notes that host recording crashes in standalone mode; standalone is effectively for pre-recorded audio only.
+- Peripheral recording uses the host microphone/PortAudio. Standalone supports prerecorded audio only, as supplied by oakapp.toml. LED feedback additionally requires /dev/status_led.
 
 ## Related Examples
 

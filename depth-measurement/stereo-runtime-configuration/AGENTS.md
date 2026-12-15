@@ -20,14 +20,13 @@ This is the simplest runtime stereo-parameter tuning example in the repo. Use it
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `depth-measurement/stereo-runtime-configuration`
 - `Shape:` `script+standalone`
 - `Primary task:` live host-driven reconfiguration of `StereoDepth`
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` devices with `CAM_A`, `CAM_B`, and `CAM_C`
-- `Requires:` stereo mono pair plus RGB preview camera
 - `Input:` RGB preview from `CAM_A`, stereo pair from `CAM_B/C`, and keyboard commands
 - `Output:` `Color`, `Depth`, and `Stereo config`
 - `Models:` none
@@ -76,7 +75,6 @@ This is the simplest runtime stereo-parameter tuning example in the repo. Use it
 ## Constraints
 
 - The current controller only exposes confidence threshold, median filter, and left-right check.
-- The example assumes `CAM_A` for preview and `CAM_B/C` for stereo.
 - The stereo overlay is annotation-only; there is no persisted configuration UI beyond key presses.
 
 ## Non-Obvious Repo Conventions

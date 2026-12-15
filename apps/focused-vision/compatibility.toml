@@ -1,0 +1,16 @@
+schema_version = "1.0.0"
+summary = "Compare naive, person-crop and tiled face detection on a high-resolution image."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]

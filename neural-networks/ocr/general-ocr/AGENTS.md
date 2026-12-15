@@ -18,14 +18,14 @@ This is the repository reference for a two-stage OCR pipeline: text detection fo
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/ocr/general-ocr`
 - `Shape:` `script+standalone`
 - `Primary task:` general text detection and recognition
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` Paddle text-detection and text-recognition models
+- `Runtime prerequisites:` Paddle text-detection and text-recognition models
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video` and `Text`
 - `Models:` Paddle text-detection and text-recognition YAMLs in [depthai_models/](depthai_models/)

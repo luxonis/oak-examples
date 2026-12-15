@@ -20,14 +20,14 @@ This is the repo reference for stereo neural inference followed by host-side 3D 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `depth-measurement/triangulation`
 - `Shape:` `script+standalone`
 - `Primary task:` run face detection on both stereo cameras and estimate 3D coordinates by triangulation
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` stereo-capable devices with `CAM_B` and `CAM_C`
-- `Requires:` stereo mono pair, calibration, and the platform-specific YuNet model bundle
+- `Runtime prerequisites:` The platform-specific YuNet model bundle.
 - `Input:` left and right mono camera streams plus platform-specific YuNet inference
 - `Output:` left/right face views, per-side detection and keypoint overlays, combined overlay view, disparity line, and measurement text
 - `Models:` `yunet.<platform>.yaml` in [depthai_models/](depthai_models/)
@@ -88,7 +88,6 @@ This is the repo reference for stereo neural inference followed by host-side 3D 
 - Only one face on each side is accepted; multiple faces suppress measurements. This does not guarantee identity association, so use a single-face scene.
 - [utils/stereo_inference.py](utils/stereo_inference.py) uses signed horizontal disparity, calibrated baseline in mm and rectified-left intrinsics. It rejects disparity `<= 0.5` px, non-finite points and vertical errors > 3 px. XYZ is in mm in the rectified-left camera frame: X right, Y down, Z forward.
 - It assumes a horizontal stereo pair and corresponding YuNet keypoint indices. Rectification cannot fix incorrect detection association.
-- The example assumes stereo cameras on `CAM_B` and `CAM_C`.
 
 ## Non-Obvious Repo Conventions
 

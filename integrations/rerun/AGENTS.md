@@ -20,14 +20,14 @@ This is the repository reference for streaming DepthAI data into Rerun Viewer. U
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `integrations/rerun`
 - `Shape:` `script+standalone`
 - `Primary task:` log video, depth, detections, IMU, and device health into Rerun
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none in-repo; external Rerun Viewer
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` Rerun dependency/runtime; a color camera for detections, and a stereo pair or ToF sensor for depth and 3D detections
+- `Runtime prerequisites:` Rerun SDK/viewer or server and compatible model assets for optional detections.
 - `Input:` every color and mono camera, `dai.node.Depth`, `IMU`, and `SystemLogger`
 - `Output:` Rerun entities under `oak/`, `imu/`, and `device/` (see Data Flow)
 - `Models:` YOLOv6-nano COCO from the model zoo ([depthai_models](depthai_models))
@@ -46,7 +46,7 @@ This is the repository reference for streaming DepthAI data into Rerun Viewer. U
 
 - `main.py` streams every color and mono camera as on-device H.264. ToF and thermal sensors are placed on the rig but not streamed.
 - Detections run on `CAM_A` when it is color, otherwise on the first color camera.
-- With a stereo pair or ToF sensor, `dai.node.Depth` feeds a `SpatialDetectionNetwork`, whose `passthroughDepth` is the logged depth. Without depth, a `DetectionNetwork` logs 2D boxes only.
+- When depth is available, `dai.node.Depth` feeds a `SpatialDetectionNetwork`, whose `passthroughDepth` is the logged depth. Without depth, a `DetectionNetwork` logs 2D boxes only. See the manifest for the declared depth setup.
 - Viewer startup and the calibrated rig are logged before the pipeline runs, with `rr.script_setup(...)` choosing spawn, serve, connect, or save from the CLI.
 - One host loop waits on all output queues with `dai.MessageQueue.getAny(...)` and passes each message to its log function.
 
@@ -72,9 +72,10 @@ This is the repository reference for streaming DepthAI data into Rerun Viewer. U
 
 ## Constraints
 
+- Every streamed image camera must have valid calibration for undistortion. The device-wide calibrated_camera token only checks that at least one camera is calibrated. Color-camera detections, stereo depth and IMU logging are optional; unsupported IMU reports may be skipped.
 - Calibration comes from `Device.getCalibration()`, which corrects IMU extrinsics that some BNO08x EEPROMs store as identity; uncalibrated boards fall back to `readCalibration()`.
 - Calibrated IMU readings are already rotated into the axes of the camera the IMU extrinsics point to, so the IMU frame carries only a translation.
-- `SpatialDetectionNetwork` doesn't accept a `ToF` node as its depth source; going through `dai.node.Depth` avoids that.
+- Feed `SpatialDetectionNetwork` through `dai.node.Depth`; this declaration covers its stereo setup.
 - On RVC2 the detection network uses 7 shaves, as in the spatial-detections example (4 on OAK-D Lite). Its input is non-blocking with one slot, so it always runs on the newest frame.
 - The housing mesh is found by `Device.getDeviceName()`, anchored to the product's reference camera, downloaded once from `luxonis/depthai-ros`, and cached in `~/.cache/oak-examples/meshes`.
 - DepthAI spatial coordinates are already in Rerun's RDF camera convention, in millimetres.

@@ -18,14 +18,14 @@ This is the repository reference for comparing CREStereo neural stereo matching 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/depth-estimation/crestereo-depth-matching`
 - `Shape:` `script+standalone`
 - `Primary task:` compare CREStereo-derived depth with classical stereo depth
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` stereo-capable RVC2 and RVC4 devices with platform-specific supported model variants
-- `Requires:` `CAM_B/C` stereo pair and supported CREStereo model slug for the platform
+- `Runtime prerequisites:` A supported CREStereo model slug for the selected platform.
 - `Input:` stereo camera pair only
 - `Output:` `Depth`, `CREStereo Depth`, `Rectified Left`, `Rectified Right`
 - `Models:` default CREStereo YAMLs in [depthai_models/](depthai_models/)

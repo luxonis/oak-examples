@@ -20,14 +20,14 @@ This is the best reference in the repo for lossless digital zoom implemented as 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `camera-controls/lossless-zooming`
 - `Shape:` `script+standalone`
 - `Primary task:` face-centered crop control for lossless digital zoom
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` a Luxonis device or replay media file; high-resolution source frames; YuNet model assets
+- `Runtime prerequisites:` High-resolution source frames and YuNet model assets; replay media can replace live capture.
 - `Input:` live camera by default or `ReplayVideo` when `--media_path` is used
 - `Output:` `Video`, `Visualizations`, and `Cropped Face`
 - `Models:` platform-specific YuNet descriptors in [depthai_models/](depthai_models/)
@@ -73,6 +73,7 @@ This is the best reference in the repo for lossless digital zoom implemented as 
 
 ## Constraints
 
+- Requests 3840x2880 capture and 1920x1088 crops; adequate native sensor detail is needed for lossless zoom.
 - The crop uses actual source dimensions and outputs `1920x1088`; smaller sources require upscaling.
 - Only the first detected face is used for zooming.
 - When no face is detected, `CropFace` sends `setSkipCurrentImage(True)` and the crop branch intentionally skips that frame.

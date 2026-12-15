@@ -20,14 +20,14 @@ This is the host-side WLS disparity post-processing reference in the repo. Use i
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `depth-measurement/wls-filter`
 - `Shape:` `script+standalone`
 - `Primary task:` apply host-side WLS filtering to stereo disparity and inspect the effect live
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` stereo-capable devices with `CAM_B` and `CAM_C`
-- `Requires:` stereo mono pair, calibration, and OpenCV contrib `ximgproc`
+- `Runtime prerequisites:` OpenCV contrib `ximgproc`.
 - `Input:` device disparity plus `rectifiedRight`
 - `Output:` `Rectified Right`, `Disparity`, `WLS Raw Depth`, `WLS Filtered Disparity`, `WLS Colored Disparity`, and `WLS Annotations`
 - `Models:` none
@@ -76,7 +76,6 @@ This is the host-side WLS disparity post-processing reference in the repo. Use i
 - `WLS Raw Depth` is a host-generated BGR visualization derived from filtered disparity, not a raw depth topic.
 - Metric conversion uses the produced disparity frame’s focal length and calibrated baseline in millimeters for the configured `CAM_C` alignment. Rectified-right metadata doesn't match disparity (different grid after RVC2 decimation/alignment, different timestamps on RVC4), so take output metadata from `disparity`. Changing alignment or using unaligned decimated disparity requires revisiting the relationship between matcher pixel units and output intrinsics.
 - [utils/disparity_units.py](utils/disparity_units.py) includes RVC2 post-processing normalization in the encoded units per pixel. The scale is derived from the stereo config (enabled filters, filtering order, disparity range). Companded disparity is unsupported. Update the conversion scale if changing stereo configuration at runtime.
-- The example assumes stereo cameras on `CAM_B` and `CAM_C`.
 
 ## Non-Obvious Repo Conventions
 

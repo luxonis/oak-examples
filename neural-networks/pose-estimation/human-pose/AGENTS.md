@@ -18,14 +18,14 @@ This is the repository reference for person detection plus human pose estimation
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/pose-estimation/human-pose`
 - `Shape:` `script+standalone`
 - `Primary task:` person detection plus human pose estimation
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` person detector and Lite-HRNet-style pose model
+- `Runtime prerequisites:` person detector and Lite-HRNet-style pose model
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video`, `Detections`, and `Pose`
 - `Models:` YOLOv6 and Lite-HRNet YAMLs in [depthai_models/](depthai_models/)

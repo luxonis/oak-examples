@@ -1,0 +1,14 @@
+schema_version = "1.0.0"
+summary = "Compares host-run Foundation Stereo with device stereo disparity."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera", "stereo", "calibrated_camera"]
+optional = ["ir"]
+socket_requirements = [
+    { socket = "CAM_B", requires = ["camera", "calibrated_camera"] },
+    { socket = "CAM_C", requires = ["camera", "calibrated_camera"] },
+]

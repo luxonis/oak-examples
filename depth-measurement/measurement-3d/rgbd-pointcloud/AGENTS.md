@@ -20,14 +20,13 @@ This is the minimal colored point-cloud reference in the repo. Use it when you n
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `depth-measurement/measurement-3d/rgbd-pointcloud`
 - `Shape:` `script+standalone`
 - `Primary task:` align unified depth to a color source and publish a point cloud
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` stereo-capable devices with `CAM_B/C` and either `CAM_A` or the right mono camera
-- `Requires:` stereo mono pair, calibration, and optionally RGB camera if `--mono` is not used
 - `Input:` unified depth from `dai.node.Depth`; color from `CAM_A` by default or right mono with `--mono`
 - `Output:` `preview` and `pointcloud`
 - `Models:` none
@@ -77,8 +76,7 @@ This is the minimal colored point-cloud reference in the repo. Use it when you n
 
 ## Constraints
 
-- This example assumes a stereo mono pair on `CAM_B` and `CAM_C`.
-- RGB mode assumes the color camera is on `CAM_A`.
+- Describes the default CAM_A image source. --mono instead selects CAM_C and requires calibrated alignment to that camera.
 - The IR dot projector is optional. The script skips it when no IR driver is detected and reports a failed enable attempt without stopping the point-cloud pipeline.
 - The point cloud is published directly from `PointCloud.outputPointCloud`; there is no host-side filtering or resampling layer here.
 - The color input must be `RGB888i` with the same size as the depth frame; other types fall back to an uncolored cloud.

@@ -18,14 +18,14 @@ This is the repository reference for Kalman-filtered spatial tracking. Use it wh
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/object-tracking/kalman`
 - `Shape:` `script+standalone`
 - `Primary task:` smooth tracked person detections and spatial coordinates
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` devices with `CAM_A`, `CAM_B`, and `CAM_C`; RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` depth, calibration, and person detections
+- `Runtime prerequisites:` Person detection model assets.
 - `Input:` live color plus stereo pair
 - `Output:` `Video` and `Tracklets`
 - `Models:` YOLOv6 YAMLs in [depthai_models/](depthai_models/)

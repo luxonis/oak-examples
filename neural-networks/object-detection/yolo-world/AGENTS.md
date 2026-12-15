@@ -18,14 +18,14 @@ This is the repository reference for open-vocabulary YOLO-World inference with s
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/object-detection/yolo-world`
 - `Shape:` `script+standalone`
 - `Primary task:` open-vocabulary object detection with text embeddings
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC4 peripheral and RVC4 standalone packaging
-- `Requires:` RVC4 device running Luxonis OS 1.40 or newer; YOLO-World model; text embeddings generated from class names; and RVC4 `snpe` backend support for the detector
+- `Runtime prerequisites:` Luxonis OS 1.40 or newer for the device NPU runtime, YOLO-World model, class-name text embeddings, and the `snpe` backend.
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Detections` and `Video`
 - `Models:` [depthai_models/yolo_world_l.RVC4.yaml](depthai_models/yolo_world_l.RVC4.yaml)
@@ -50,7 +50,7 @@ This is the repository reference for open-vocabulary YOLO-World inference with s
 ## Constraints
 
 - [main.py](main.py) enforces `MAX_NUM_CLASSES = 80`.
-- This example is effectively RVC4-only and uses the `snpe` DSP backend explicitly.
+- The detector uses the `snpe` DSP backend explicitly.
 - Luxonis OS 1.40 or newer is required for the device NPU runtime.
 - Text prompts are static for the lifetime of the run; there is no service/UI layer to update them dynamically.
 

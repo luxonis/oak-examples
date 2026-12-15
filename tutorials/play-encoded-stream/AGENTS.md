@@ -18,14 +18,14 @@ This is the repository reference for comparing three host-side ways to view enco
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/play-encoded-stream`
 - `Shape:` `multi-entrypoint+standalone-service`
 - `Primary task:` play encoded camera or replay streams through different host decode paths
 - `Entrypoints:` [main.py](main.py), [pyav.py](pyav.py), and [opencv.py](opencv.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml), running [main.py](main.py)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` camera or replay media, and for the alternate paths, PyAV or OpenCV decode support
+- `Runtime prerequisites:` For the alternate decoding scripts, PyAV or OpenCV decode support; replay media can replace live capture.
 - `Input:` live camera by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video` topic in the Visualizer
 - `Models:` none

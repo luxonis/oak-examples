@@ -1,24 +1,15 @@
 # AGENTS.md
 
-This repository is a reference corpus for building DepthAI and OAK applications.
+This repository contains OAK and DepthAI examples. Read [ESSENTIAL_KNOWLEDGE.md](ESSENTIAL_KNOWLEDGE.md) for shared terminology.
 
-## Start Here
+## Using examples
 
-1. Read [ESSENTIAL_KNOWLEDGE.md](ESSENTIAL_KNOWLEDGE.md) once for shared vocabulary and platform concepts.
+1. Find the closest example in [INDEX.md](INDEX.md).
+2. Read its `AGENTS.md` and `compatibility.toml`, then inspect the relevant code and runtime configuration.
+3. Before running, use the [compatibility checker](docs/compatibility.md#commands) with the intended devices and mode. Resolve `unknown` requirements and check the guide's runtime caveats.
 
-### If Using This Repo As A Reference
+Reuse the closest example's pipeline. Use the `bootstrap-example` skill when creating a copy for customization outside this repository.
 
-Use this path when you are finding an example to read, copy from, adapt in another project, or use as inspiration for a DepthAI/OAK solution.
+## Changing examples
 
-1. Read [INDEX.md](INDEX.md) and shortlist the closest examples by task, modality, and example shape.
-2. Read the guide linked by the selected index entry. Prefer `AGENTS.md`; treat `README.md` as fallback context only when agent guidance does not exist.
-3. Inspect the selected example's entrypoint, runtime config, support code, and frontend/backend files as needed.
-4. Reuse the closest task and pipeline logic first, then adapt it for your target project.
-
-If the user is likely to customize an example for their own use case, bootstrap a standalone copy with the `bootstrap-example` skill before making changes.
-
-### If Maintaining This Repository
-
-Use this path only when you are adding, removing, moving, or materially changing examples in this repository.
-
-Follow the [Making changes](CONTRIBUTING.md#making-changes) guidance in `CONTRIBUTING.md` for example selection, implementation, documentation, and validation.
+Follow [CONTRIBUTING.md](CONTRIBUTING.md#making-changes), including the requirements for maintaining each example's guide and compatibility declaration.

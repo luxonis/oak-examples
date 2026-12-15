@@ -18,14 +18,14 @@ This is the repository reference for person detection on thermal imagery. Use it
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/object-detection/thermal-detection`
 - `Shape:` `script`
 - `Primary task:` person detection on thermal-camera imagery
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` none
 - `Frontend:` none
-- `Runs on:` effectively RVC2/OAK Thermal host mode; replay input is also supported
-- `Requires:` Luxonis Thermal hardware for live mode, or compatible replay media
+- `Runtime prerequisites:` Compatible thermal model assets; replay media can bypass the live thermal sensor.
 - `Input:` live `dai.node.Thermal` output or replay video
 - `Output:` `Video` and `Visualizations`
 - `Models:` [depthai_models/thermal_person_detection.RVC2.yaml](depthai_models/thermal_person_detection.RVC2.yaml) when present, or a compatible CLI model slug
@@ -47,9 +47,7 @@ This is the repository reference for person detection on thermal imagery. Use it
 
 ## Constraints
 
-- The category overview marks this as a thermal/RVC2-only example in practice.
-- There is no `oakapp.toml`; this is not the standalone packaging reference.
-- Live mode assumes thermal hardware and a compatible output path from `dai.node.Thermal`.
+- Replay must preserve the image format expected by the thermal detection model.
 
 ## Related Examples
 

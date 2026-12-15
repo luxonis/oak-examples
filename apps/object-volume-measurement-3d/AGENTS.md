@@ -19,14 +19,14 @@ This is the strongest frontend/backend reference for interactive 3D object measu
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/object-volume-measurement-3d`
 - `Shape:` `frontend`
 - `Primary task:` interactive 3D dimensions and volume estimation from segmented point clouds
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
-- `Runs on:` RVC4 peripheral and standalone
-- `Requires:` RVC4 device with RGB, stereo, and IMU; static frontend build; bundled YOLOE model
+- `Runtime prerequisites:` Static frontend build and bundled YOLOE model.
 - `Input:` RGB camera, unified depth, IMU, frontend object clicks, class labels, confidence threshold, and measurement-method selection
 - `Output:` `Video`, `Detections`, `Pointclouds`, `Measurement Overlay`, and `Plane Status`
 - `Models:` [yoloe_v8_l.RVC4.yaml](backend/src/depthai_models/yoloe_v8_l.RVC4.yaml)
@@ -88,8 +88,8 @@ This is the strongest frontend/backend reference for interactive 3D object measu
 
 ## Constraints
 
+- The IMU must supply accelerometer reports at 100 Hz.
 - Selection masks and aligned depth must share the undistorted RGB pixel grid.
-- This example is intentionally RVC4 peripheral and standalone.
 - The Open3D ARM64 wheel needs `libgfortran5` and `libegl1` installed by [oakapp.toml](oakapp.toml); the current base image already provides `libgl1` and `libgomp1`. Keep the Python-dependent SciPy pins when changing backend dependencies.
 - The backend defaults to `8` FPS when no limit is provided.
 - Height-grid measurement depends on a valid support-plane capture and IMU-assisted plane validation.

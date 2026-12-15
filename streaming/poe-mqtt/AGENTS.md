@@ -18,14 +18,14 @@ This is the repository reference for publishing detection telemetry to MQTT dire
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `streaming/poe-mqtt`
 - `Shape:` `script+standalone`
 - `Primary task:` publish rolling detection-count averages to MQTT
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` network-reachable devices; intended for PoE deployment, with RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging supported by the example layout
-- `Requires:` reachable MQTT broker, YOLOv6 model assets, and script-node network access
+- `Runtime prerequisites:` reachable MQTT broker, YOLOv6 model assets, and script-node network access
 - `Input:` live camera by default or `ReplayVideo` via `--media_path`
 - `Output:` MQTT publishes plus `Video` and `Detections` visualizer topics
 - `Models:` YOLOv6 YAMLs in [depthai_models/](depthai_models/)
@@ -48,6 +48,7 @@ This is the repository reference for publishing detection telemetry to MQTT dire
 
 ## Constraints
 
+- RVC2 must be a PoE/network-capable device; a USB host connection cannot supply networking to the Script node. RVC4 also needs device-side IP networking and access to the MQTT broker. Schema v1 does not express device networking.
 - The payload is only the average detection count over the last `10` seconds, not raw detections or class-level summaries.
 - The default broker/topic pair is public test infrastructure: `test.mosquitto.org:1883` and `test_topic/detections`.
 - MQTT credentials are passed into the generated script body in [main.py](main.py), so treat this as a simple example rather than a hardened secret-management pattern.

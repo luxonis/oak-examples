@@ -18,14 +18,14 @@ This is the repository reference for merging the depth of multiple calibrated OA
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/multiple-devices/multi-device-point-cloud`
 - `Shape:` `multi-device-host`
 - `Primary task:` calibrate multiple devices and merge their depth into one colored point cloud
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` none
 - `Frontend:` none
-- `Runs on:` host mode only, with two or more DepthAI devices in one pipeline
-- `Requires:` two or more stereo-capable devices that see a shared textured scene
+- `Runtime prerequisites:` A shared textured scene for initial calibration, or an existing valid calibration file.
 - `Input:` live `CAM_A` color and stereo depth per device
 - `Output:` `Color - <device id>` topics and a `Merged point cloud` 3D topic
 - `Models:` none
@@ -47,10 +47,10 @@ This is the repository reference for merging the depth of multiple calibrated OA
 
 ## Constraints
 
-- At least two devices are required; moving a device invalidates `calibration.json` until `--calibrate` is run.
+- Requires valid cross-device calibration and depth-to-CAM_A alignment on every device. Initial calibration uses CAM_B/C when available, otherwise CAM_A; keep the rig fixed.
+- Moving a device invalidates `calibration.json` until `--calibrate` is run.
 - The metric scale comes from a `CAM_B`/`CAM_C` stereo pair or from `--known-distance`.
 - The devices are not hardware-synchronized; frames are grouped within one frame period.
-- Every device needs a stereo pair for depth.
 - The multi-device pipeline and calibration APIs require `depthai>=3.12`.
 
 ## Related Examples

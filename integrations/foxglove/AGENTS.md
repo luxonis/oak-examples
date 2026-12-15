@@ -20,14 +20,14 @@ This is the repository reference for streaming DepthAI data into Foxglove Studio
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `integrations/foxglove`
 - `Shape:` `script+standalone`
 - `Primary task:` stream selected DepthAI topics to Foxglove Studio over websocket
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none in-repo; external Foxglove Studio client
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging; point-cloud mode needs a stereo pair
-- `Requires:` Foxglove Studio, websocket access to port `8765`, and Open3D for point-cloud preprocessing
+- `Runtime prerequisites:` Foxglove Studio, websocket access to port `8765`, and Open3D for point-cloud preprocessing
 - `Input:` optional color from `CAM_A`, optional mono streams from `CAM_B/C`, optional stereo-derived point cloud
 - `Output:` Foxglove websocket channels `colorImage`, `leftImage`, `rightImage`, and `pointCloud`
 - `Models:` none
@@ -74,6 +74,7 @@ This is the repository reference for streaming DepthAI data into Foxglove Studio
 
 ## Constraints
 
+- Describes the default CAM_A stream. --no-color removes it; --left and --right additionally require CAM_B and CAM_C respectively. --pointcloud requires stereo and calibrated alignment to the enabled color camera.
 - This example does not use `dai.RemoteConnection`; there is no built-in Visualizer fallback.
 - Keep the RGB alignment reference undistorted when point-cloud mode is enabled.
 - Point-cloud preprocessing depends on Open3D even though the final viewer is Foxglove.

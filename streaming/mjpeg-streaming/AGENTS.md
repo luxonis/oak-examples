@@ -18,14 +18,14 @@ This is the repository reference for HTTP MJPEG streaming with inline YOLOv6 ove
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `streaming/mjpeg-streaming`
 - `Shape:` `script+standalone`
 - `Primary task:` serve detected frames as an MJPEG stream over HTTP
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` camera input or replay media, HTTP access to the runtime, and YOLOv6 model assets
+- `Runtime prerequisites:` HTTP access to the runtime and YOLOv6 model assets; replay media can replace live capture.
 - `Input:` live camera by default or `ReplayVideo` via `--media_path`
 - `Output:` HTTP MJPEG stream on `http://<host-or-device>:8083`
 - `Models:` YOLOv6 YAMLs in [depthai_models/](depthai_models/)

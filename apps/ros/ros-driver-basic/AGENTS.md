@@ -20,14 +20,14 @@ This is the smallest ROS app wrapper in the repository. It is the best starting 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/ros/ros-driver-basic`
 - `Shape:` `ros`
 - `Primary task:` standalone ROS driver app for RGB, stereo, and IMU publishing
 - `Entrypoint:` [oakapp.toml](oakapp.toml)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC4 standalone only
-- `Requires:` RVC4 device; host ROS 2 environment to subscribe; `rviz2` for visualization
+- `Runtime prerequisites:` host ROS 2 environment to subscribe; `rviz2` for visualization
 - `Input:` on-device RGB, stereo, and IMU sensors
 - `Output:` ROS topics such as `/oak/rgb/image_raw`, `/oak/stereo/image_raw`, and `/oak/imu/data`
 - `Models:` none defined locally in this repo
@@ -67,7 +67,7 @@ This is the smallest ROS app wrapper in the repository. It is the best starting 
 
 ## Constraints
 
-- This example is RVC4 standalone only.
+- The default driver pipeline uses CAM_B/C stereo aligned to CAM_A; depth-to-CAM_A extrinsics must be valid.
 - There is no local ROS package source in this example directory; the real runtime behavior comes from the installed `depthai_ros_driver`.
 - Host-side ROS setup is still required to inspect or visualize the published topics.
 

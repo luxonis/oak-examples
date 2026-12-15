@@ -16,11 +16,11 @@ Standalone RVC4 llama.cpp VLM example using Qwen3.5-0.8B for visual question ans
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/llamacpp-vlm`
 - `Shape:` `frontend`
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
-- `Runs on:` RVC4 standalone only
 - `Input:` 1920 × 1080 color camera at 20 FPS, prompt, optional normalized region, output-token limit, temperature
 - `Output:` H264 Video topic, streamed answer, submitted image, first/last-token milliseconds, three-request history
 - `Models:` Qwen3.5-0.8B Q4_0 and F16 projector; pinned Apache-2.0 assets

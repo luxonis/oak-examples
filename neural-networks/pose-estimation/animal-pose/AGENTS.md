@@ -18,14 +18,14 @@ This is the repository reference for two-stage animal pose estimation. Use it wh
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/pose-estimation/animal-pose`
 - `Shape:` `script+standalone`
 - `Primary task:` animal detection plus pose estimation
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` wildlife megadetector and superanimal landmarker models
+- `Runtime prerequisites:` wildlife megadetector and superanimal landmarker models
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video`, `Detections`, and `Pose`
 - `Models:` wildlife and superanimal YAMLs in [depthai_models/](depthai_models/)

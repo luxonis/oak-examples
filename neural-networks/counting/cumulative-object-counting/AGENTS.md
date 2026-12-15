@@ -18,14 +18,14 @@ This example counts each track ID once, on its first line crossing. It reports d
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/counting/cumulative-object-counting`
 - `Shape:` `script+standalone`
 - `Primary task:` cumulative line-crossing counts with object tracking
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` object detector, tracker support, and optional media input
+- `Runtime prerequisites:` object detector, tracker support, and optional media input
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video` and `Count` with tracked boxes; optional raw `Detections` via `--show_raw_detections`
 - `Video:` 1920x1080 H.264 stream; inference stays at model resolution

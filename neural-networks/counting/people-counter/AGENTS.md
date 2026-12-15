@@ -18,14 +18,14 @@ This is the simplest person-counting reference in the repository. Use it when yo
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/counting/people-counter`
 - `Shape:` `script+standalone`
 - `Primary task:` per-frame person counting from detections
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` SCRFD person detector or compatible model
+- `Runtime prerequisites:` SCRFD person detector or compatible model
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video`, `PersonDetections`, and `PersonCount`
 - `Models:` default SCRFD person-detection YAMLs in [depthai_models/](depthai_models/)

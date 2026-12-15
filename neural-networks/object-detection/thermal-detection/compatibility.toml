@@ -1,0 +1,9 @@
+schema_version = "1.0.0"
+summary = "Detects people in thermal images."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2"]
+requires = ["thermal"]

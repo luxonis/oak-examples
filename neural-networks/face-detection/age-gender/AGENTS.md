@@ -18,14 +18,14 @@ This is the repository reference for two-stage face analytics with age and gende
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/face-detection/age-gender`
 - `Shape:` `script+standalone`
 - `Primary task:` face detection plus age/gender recognition
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` YuNet face detector and age/gender recognition models
+- `Runtime prerequisites:` YuNet face detector and age/gender recognition models
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video` and `AgeGender`
 - `Models:` YuNet and age/gender YAMLs in [depthai_models/](depthai_models/)

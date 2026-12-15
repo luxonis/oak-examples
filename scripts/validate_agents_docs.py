@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Validate per-example AGENTS.md coverage and structure.
+"""Validate per-example guide/manifest coverage, links, and guide structure.
 
-This validator intentionally checks only per-example AGENTS.md files for
-discovered example roots. The repository-root AGENTS.md follows a different
-purpose and is not validated against the per-example template.
+This validator checks discovered examples. The repository-root AGENTS.md follows
+a different purpose and is not validated against the per-example template.
+Manifest schema validation is handled by scripts/check_compatibility.py.
 """
 
 from __future__ import annotations
@@ -128,6 +128,10 @@ def validate_agents_file(path: Path) -> list[str]:
     errors: list[str] = []
     text = path.read_text(encoding="utf-8", errors="ignore")
     relative_path = rel(path)
+    if not re.search(r"\[[^\]\n]+\]\((?:\./)?compatibility\.toml\)", text):
+        errors.append(
+            f"{relative_path}: link to the local [compatibility.toml](compatibility.toml) declaration"
+        )
     non_empty_lines = [line.strip() for line in text.splitlines() if line.strip()]
     if not non_empty_lines:
         return [f"{relative_path}: file is empty"]
@@ -206,6 +210,8 @@ def main() -> int:
 
     errors: list[str] = []
     for example_root in example_roots:
+        if not (example_root / "compatibility.toml").is_file():
+            errors.append(f"{rel(example_root)}: missing compatibility.toml")
         agents_path = example_root / "AGENTS.md"
         if agents_path.exists():
             errors.extend(validate_agents_file(agents_path))
@@ -223,7 +229,7 @@ def main() -> int:
         return 1
 
     print(
-        f"Validated AGENTS.md coverage and structure for {len(example_roots)} discovered examples."
+        f"Validated AGENTS.md/compatibility.toml coverage, links, and guide structure for {len(example_roots)} discovered examples."
     )
     return 0
 

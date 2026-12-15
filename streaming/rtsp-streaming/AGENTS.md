@@ -18,14 +18,14 @@ This is the repository reference for serving a live H265 RTSP stream from an OAK
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `streaming/rtsp-streaming`
 - `Shape:` `script+standalone-service`
 - `Primary task:` expose a live camera feed as `rtsp://.../preview`
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` GStreamer RTSP server dependencies and live `CAM_A` input
+- `Runtime prerequisites:` GStreamer RTSP server dependencies.
 - `Input:` live camera only
 - `Output:` RTSP stream on `rtsp://<host-or-device>:8554/preview` plus `Video` preview topic
 - `Models:` none

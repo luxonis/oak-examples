@@ -1,33 +1,20 @@
 # Contributing to oak-examples
 
-Thanks for your interest in contributing to `oak-examples`! We welcome contributions of all kinds — from bug fixes and small tweaks to full-featured examples demonstrating new or advanced uses of OAK devices.
+`main` contains DepthAI v3 examples; `master` contains legacy DepthAI v2 examples.
 
-## What’s in this repository
+## Setup
 
-`oak-examples` contains a broad collection of demonstrations, tutorials, and application code for running inference, depth measurement, streaming, custom front-ends, integrations, camera control, and more on OAK / DepthAI devices. Generally, each example lives in its own directory, and similar examples are grouped together under higher-level categories (e.g., `apps`, `tutorials`, etc.).
+Clone the repository or your fork, then create a branch for your change. Use `--depth 1` for a smaller clone:
 
-The `main` branch contains examples using `DepthAIv3` (and all the new components that come with it), whereas the `master` branch contains legacy examples built on `DepthAIV2`.
+```bash
+git clone --depth 1 --branch main https://github.com/luxonis/oak-examples.git
+```
 
-## How to contribute
+Use a descriptive branch name such as `feat/...`, `fix/...`, or `test/...`. Install development tools:
 
-We follow a standard GitHub workflow: fork the repository, create a new branch for your changes, then submit a pull request. This avoids disrupting stable code and ensures maintainers can review changes before merging.
-
-### Setup
-
-- Clone the repository locally.
-  - Consider using the `--depth 1` flag to create a lightweight clone, as the full repo is quite large.\
-    Example:
-    ```bash
-    git clone --depth 1 --branch main https://github.com/luxonis/oak-examples.git
-    ```
-- Create a new branch describing your change. Common branch prefixes:
-  - `feat/...` for new features
-  - `fix/...` for fixes
-  - `test/...` for tests
-- Install development tools, including pre-commit:
-  ```bash
-  pip install -r requirements-dev.txt
-  ```
+```bash
+pip install -r requirements-dev.txt
+```
 
 ## Making changes
 
@@ -52,30 +39,33 @@ We follow a standard GitHub workflow: fork the repository, create a new branch f
 
 ### Agent documentation
 
-- Add or update the example's `AGENTS.md` whenever creating a new example or materially changing an existing one.
-- Keep per-example `AGENTS.md` focused on example-specific purpose, architecture, constraints, safe modifications, and validation.
-- Start every per-example guide with `# AGENTS.md` as the only H1 heading in the file.
-- Use these required H2 sections exactly once and in this order:
-  `## Summary`, `## Use This Example When`, `## Do Not Use This Example When`, `## Quick Facts`, `## Read First`, `## Architecture`, `## Constraints`, `## Related Examples`, `## Validation`
-- The following H2 sections are optional, but when present they must appear in these positions:
-  `## Data Flow` after `## Architecture`
-  `## Modification Guide` after `## Data Flow` or `## Architecture`
-  `## Common Adaptations` after `## Modification Guide` or `## Architecture`
-  `## Non-Obvious Repo Conventions` after `## Constraints`
-- Do not add any other H1 or H2 sections. If you need extra structure, use bullets or H3 headings under the allowed sections.
-- Start the body with a `## Summary` section. Its first paragraph is used by the generated [INDEX.md](INDEX.md), so keep it to one or two short sentences.
-- Do not repeat shared vocabulary from [ESSENTIAL_KNOWLEDGE.md](ESSENTIAL_KNOWLEDGE.md) unless the example has an exception.
-- Treat `README.md` as human-facing documentation. Agent-critical details should live in `AGENTS.md`.
-- It is OK for `AGENTS.md` to duplicate important details from `README.md`; prefer duplication over forcing agents to read noisy human-facing docs.
-- Derive platform support, dependencies, commands, and constraints from current runtime files. Do not repeat pinned package versions or temporary migration notes in `AGENTS.md` unless the exact version changes how an agent should work.
+Every example must have `AGENTS.md` and `compatibility.toml`. Keep both current when changing the example.
 
-Validate per-example `AGENTS.md` coverage and structure locally from the repository root:
+- Declare platforms, modes, device counts, capabilities, sockets, and runtime restrictions in `compatibility.toml`. Keep it comment-free. See [the schema and checker reference](docs/compatibility.md).
+- Link `[compatibility.toml](compatibility.toml)` from the guide's `Quick Facts`; do not repeat its requirements in prose.
+- Use `AGENTS.md` for architecture, runtime setup, safe modifications, and validation. Put non-obvious requirements the schema cannot express in `Constraints`, such as resource limits, calibration relationships, external services, and alternate input paths.
+- Derive both files from current code and runtime configuration. Mention package versions only when they affect how an agent should work.
+- Keep agent-critical details in the guide, even if they also appear in the human-facing `README.md`. Refer to [ESSENTIAL_KNOWLEDGE.md](ESSENTIAL_KNOWLEDGE.md) for shared concepts.
+
+Start the guide with `# AGENTS.md` as its only H1. Use these H2 sections once, in order:
+
+`Summary`, `Use This Example When`, `Do Not Use This Example When`, `Quick Facts`, `Read First`, `Architecture`, `Constraints`, `Related Examples`, `Validation`.
+
+Optional H2 sections, in order:
+
+- After `Architecture`: `Data Flow`, `Modification Guide`, `Common Adaptations`.
+- After `Constraints`: `Non-Obvious Repo Conventions`.
+
+Use H3 headings for any further structure. Keep the first `Summary` paragraph to one or two sentences; it supplies the generated [INDEX.md](INDEX.md) entry.
+
+Install the [schema dependencies](docs/compatibility.md#commands), then validate from the repository root:
 
 ```bash
 python3 scripts/validate_agents_docs.py
+python3 scripts/check_compatibility.py --validate-all
 ```
 
-CI runs the same validation on pull requests.
+CI checks file coverage, local manifest links, guide structure, and schema validity. These checks do not prove that an example runs on hardware.
 
 ### Testing
 
@@ -83,11 +73,9 @@ The runnability tests discover both `main.py`/`requirements.txt` scripts and fro
 
 #### Required startup log
 
-Every application used in OAK4 standalone tests or custom frontend peripheral tests must emit the exact message `Pipeline started.` after `pipeline.start()` returns successfully (or after the equivalent pipeline startup call in another language).
+OAK4 standalone apps and custom frontend peripheral apps must log exactly `Pipeline started.` after successful pipeline startup. The test runners wait for this message before timing the run; oakctl's `App output:` header does not count.
 
-The [standalone test runner](tests/test_examples_standalone.py) and [custom frontend peripheral runner](tests/test_examples_peripheral.py) wait for this application log before starting their run-duration timers. The `App output:` header from `oakctl` does not satisfy this requirement: it indicates log attachment, not successful pipeline startup. Without `Pipeline started.`, the test keeps waiting for startup and cannot begin monitoring the application's required run duration.
-
-For Python applications, configure logging in the entrypoint and log the message after successful startup:
+Configure Python logging in the entrypoint:
 
 ```python
 import logging
@@ -99,7 +87,7 @@ pipeline.start()
 logger.info("Pipeline started.")
 ```
 
-INFO logging must be enabled and reach stdout or stderr in the output captured by `oakctl app run`. Helper modules should use `logging.getLogger(__name__)` and leave logging configuration to the entrypoint. Use warning and error levels for problems, and the ROS node logger for ROS examples. Do not emit the startup message before startup succeeds. Applications using a blocking `pipeline.run()` must use explicit startup followed by their processing loop so they can emit the message while the pipeline is running.
+The message must reach stdout or stderr captured by `oakctl app run`. Helpers should use `logging.getLogger(__name__)` without configuring logging; ROS examples should use the ROS node logger. With a blocking `pipeline.run()`, use explicit startup and a processing loop so the message can be logged after startup succeeds.
 
 #### Running tests
 
@@ -158,26 +146,11 @@ CI runs the same check on pull requests.
 
 ## Making the PR
 
-When submitting the PR:
+- Describe the problem, change, and validation. Link the related issue. For bug fixes, include reproduction steps, device/platform details, and relevant logs.
+- Mark unfinished work as a draft and list open questions.
+- Request review from the relevant issue participant or team lead. If unsure, assign `klemen1999` to route it.
 
-- Provide a clear and concise description of the change.
-  - For bug reports: include steps to reproduce, environment details, error logs, and device information (e.g., OAK-D, OAK-4).
-- Link the related issue if applicable.
-- Make sure the PR is focused, atomic, and well-documented.
-- Respond to review feedback — maintainers may request adjustments before merging.
-- If the PR is not ready for review, mark it as a **Draft** and list your open questions.
+## CI/CD requirements before merge
 
-Choose appropriate reviewers:
-
-- If the PR relates to an issue, assign the main issue participant.
-- If the PR involves Luxonis developers, add your lead or the relevant team member.
-- If unsure, assign **`klemen1999 (Klemen Skrlj)`** who will route the review appropriately.
-
-## CI/CD Requirements Before Merge
-
-A PR targeting `main` must satisfy the CI/CD checks:
-
-- **pre-commit must pass**
-  - If it fails, run `pre-commit` locally (see the [Setup](#setup) section), commit the fixes, and push again.
-- **Tests must pass**
-  - Add the `testable` label to the PR to trigger tests for only the examples modified in the PR.
+- Pre-commit must pass. Run it locally and push fixes if it fails.
+- Tests must pass. Add the `testable` label to run tests for changed examples.

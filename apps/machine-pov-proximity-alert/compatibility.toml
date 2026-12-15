@@ -1,0 +1,22 @@
+schema_version = "1.0.0"
+summary = "Detect nearby people relative to gravity, optionally adding generic 3D obstacle detection."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "calibrated_camera", "imu", "stereo"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera", "calibrated_camera"] },
+]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "calibrated_camera", "imu", "stereo"]
+socket_requirements = [
+    { socket = "CAM_A", requires = ["camera", "calibrated_camera"] },
+]

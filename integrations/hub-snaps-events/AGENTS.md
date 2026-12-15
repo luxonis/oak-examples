@@ -20,14 +20,14 @@ This is the repository reference for sending Hub snaps from detection-driven con
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `integrations/hub-snaps-events`
 - `Shape:` `script+standalone`
 - `Primary task:` upload Hub snaps when filtered detections are present
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` Hub API key, Luxonis device or replay media, and the bundled YOLOv6 Nano model
+- `Runtime prerequisites:` Hub API key and the bundled YOLOv6 Nano model; replay media can replace live capture.
 - `Input:` live camera frames by default or `ReplayVideo` input via `--media_path`
 - `Output:` `Video`, `Visualizations`, and Hub snap uploads as a side effect
 - `Models:` `yolov6_nano_r2_coco.<platform>.yaml` in [depthai_models/](depthai_models/)

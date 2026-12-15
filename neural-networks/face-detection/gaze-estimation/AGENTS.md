@@ -18,14 +18,14 @@ This is the repository reference for a multi-input, three-stage gaze estimation 
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/face-detection/gaze-estimation`
 - `Shape:` `script+standalone`
 - `Primary task:` face detection plus head-pose and gaze estimation
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` YuNet, head-pose-estimation, and gaze-estimation models
+- `Runtime prerequisites:` YuNet, head-pose-estimation, and gaze-estimation models
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video` and `Gaze`
 - `Models:` YuNet, head-pose-estimation, and gaze-estimation YAMLs in [depthai_models/](depthai_models/)

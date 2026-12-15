@@ -19,14 +19,14 @@ This example is the best RVC4 reference for preserving detail when the target ob
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/focused-vision`
 - `Shape:` `frontend`
 - `Primary task:` detail-preserving face detection via high-res cropping and tiling
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` static frontend packaged from [frontend/src/App.tsx](frontend/src/App.tsx)
-- `Runs on:` RVC4 peripheral and standalone
-- `Requires:` RVC4 device with RGB camera; high-resolution RGB throughput; bundled models in [backend/src/depthai_models/](backend/src/depthai_models/)
+- `Runtime prerequisites:` High-resolution source throughput; bundled models in [backend/src/depthai_models/](backend/src/depthai_models/).
 - `Input:` one RGB camera stream split into high-resolution and low-resolution branches
 - `Output:` `640x640 RGB`, `NN detections`, `Non-Focus Head Crops`, `Focused Vision Head Crops`, and `Focused with Tiling`
 - `Models:` [scrfd-person-detection.yaml](backend/src/depthai_models/scrfd-person-detection.yaml) and [yunet.yaml](backend/src/depthai_models/yunet.yaml)
@@ -80,7 +80,7 @@ This example is the best RVC4 reference for preserving detail when the target ob
 
 ## Constraints
 
-- The backend exits on RVC2; this is intentionally RVC4-only.
+- The camera must provide the requested 2000x2000 analysis stream.
 - The default FPS is `3` in peripheral mode and `13` under oakapp; higher peripheral rates can overrun the five-tile branch and its gather deadline.
 - [backend/src/arguments.py](backend/src/arguments.py) defines `--media_path` and `--api_key`, but the current backend does not use either argument.
 - [frontend/src/MessageInput.tsx](frontend/src/MessageInput.tsx) still references a `Custom Service` that the backend does not register.

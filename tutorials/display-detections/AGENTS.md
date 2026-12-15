@@ -18,14 +18,14 @@ This is the repository reference for three different strategies for drawing dete
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/display-detections`
 - `Shape:` `multi-entrypoint+standalone`
 - `Primary task:` show how to align detections with different display-frame choices
 - `Entrypoints:` [passthrough.py](passthrough.py), [crop_highres.py](crop_highres.py), and [stretch_before_inferencing.py](stretch_before_inferencing.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml) packages [passthrough.py](passthrough.py)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` YOLOv6 model assets in [depthai_models/](depthai_models/)
+- `Runtime prerequisites:` YOLOv6 model assets in [depthai_models/](depthai_models/)
 - `Input:` live `CAM_A`
 - `Output:` Visualizer topics that vary by script
 - `Models:` YOLOv6 YAMLs in [depthai_models/](depthai_models/)

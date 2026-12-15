@@ -1,0 +1,16 @@
+schema_version = "1.0.0"
+summary = "Detect and decode small QR codes using high-resolution tiling."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]

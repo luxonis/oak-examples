@@ -18,14 +18,14 @@ This is the repository reference for directional people flow counting with track
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/object-tracking/people-tracker`
 - `Shape:` `script+standalone`
 - `Primary task:` directional people flow counting from tracked detections
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` person detector, object tracker, and optional replay input
+- `Runtime prerequisites:` person detector, object tracker, and optional replay input
 - `Input:` camera frames by default or `ReplayVideo` via `--media_path`
 - `Output:` `Video`, `Tracklets`, and `People count`
 - `Models:` SCRFD person-detection YAMLs in [depthai_models/](depthai_models/)

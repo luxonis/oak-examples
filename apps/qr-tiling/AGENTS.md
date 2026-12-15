@@ -20,14 +20,14 @@ This is the reference for high-resolution tiled QR detection with runtime tiling
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `apps/qr-tiling`
 - `Shape:` `frontend`
 - `Primary task:` high-resolution tiled QR detection with live tiling controls
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
-- `Runs on:` RVC4 peripheral and standalone
-- `Requires:` RVC4 device; static frontend build; bundled QR detector; `libzbar` for decode support
+- `Runtime prerequisites:` Static frontend build; bundled QR detector; `libzbar` for decode support.
 - `Input:` high-resolution RGB camera frames and frontend tiling/decode controls
 - `Output:` `Video` and `Visualizations`
 - `Models:` [qrdet_nano.RVC4.yaml](backend/src/depthai_models/qrdet_nano.RVC4.yaml)
@@ -93,7 +93,7 @@ This is the reference for high-resolution tiled QR detection with runtime tiling
 
 ## Constraints
 
-- This example is RVC4 peripheral and standalone.
+- Requests 3840x2160 analysis and 1920x1080 display streams. Decoding QR contents also needs zbar.
 - `libzbar-dev` is installed in [oakapp.toml](oakapp.toml) because QR decoding depends on it.
 - Tile count directly affects throughput, so the frontend may change FPS behavior when configuration changes.
 - The frontend displays only the `Video` topic by default even though the backend also publishes `Visualizations`.

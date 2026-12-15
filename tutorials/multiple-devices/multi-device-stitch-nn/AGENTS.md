@@ -18,14 +18,14 @@ Calibrate OAK devices with the `MultiDeviceCalibration` node, run YOLO on each d
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/multiple-devices/multi-device-stitch-nn`
 - `Shape:` `multi-device-host`
 - `Primary task:` calibrate devices, detect on each camera, stitch a calibrated panorama and merge the detections into it
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` none
 - `Frontend:` none
-- `Runs on:` host mode only, with at least two devices (RVC2, RVC4 or mixed)
-- `Requires:` overlapping fields of view, a fixed rig, a textured scene during calibration, metric scale from a factory stereo pair on one device or `--known-distance`, factory intrinsics for the cameras used
+- `Runtime prerequisites:` Overlapping fields of view, a fixed rig, and a textured scene during initial calibration.
 - `Input:` live `CAM_A` of every selected device (first factory-calibrated camera when `CAM_A` is not calibrated, e.g. FFC boards); the calibration uses `CAM_B`/`CAM_C` where both are calibrated
 - `Output:` `Stitched` and `PanoramaDetections` topics in the `Panorama` group; `Input-N` and `Detections-N` with `--show-inputs`
 - `Models:` YOLOv6-nano YAMLs in [depthai_models/](depthai_models/)
@@ -52,7 +52,10 @@ Calibrate OAK devices with the `MultiDeviceCalibration` node, run YOLO on each d
 
 ## Constraints
 
-- Host-only; the networks run on the devices, everything else on the host. `createImplicitDevice=False`; devices are added explicitly from `--devices` and camera/network nodes are bound to them.
+- Describes first-run calibration without --known-distance or an existing calibration file: at least one calibrated CAM_B/C stereo pair supplies metric scale.
+- Other devices need CAM_B/C for initial calibration, or CAM_A as fallback. Stitching selects calibrated CAM_A when available, otherwise the lowest calibrated socket. Schema v1 cannot express these per-device socket alternatives.
+- Requires overlapping views and valid cross-device calibration; keep the rig fixed.
+- The networks run on the devices, everything else on the host. `createImplicitDevice=False`; devices are added explicitly from `--devices` and camera/network nodes are bound to them.
 - Keep `pipeline.setMultiDeviceCalibration()` before `pipeline.start()`; calibration and panorama cannot share one pipeline because the calibration node is one-shot and host-only.
 - Device order does not matter for the panorama; the calibration graph defines the geometry. All selected devices must appear in the calibration JSON, otherwise redo it with `--calibrate`.
 - Detection inputs must stay synchronized upstream: the filter consumes one message per linked key and does not compare timestamps itself. Keep `--sync-threshold-ms` within one frame period.

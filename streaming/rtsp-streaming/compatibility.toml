@@ -1,0 +1,16 @@
+schema_version = "1.0.0"
+summary = "Serves an H.265 camera stream through a standard RTSP endpoint."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc2", "rvc4"]
+requires = ["camera"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera"]

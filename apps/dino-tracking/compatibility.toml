@@ -1,0 +1,16 @@
+schema_version = "1.0.0"
+summary = "Select a segmented object and track its appearance using DINO embeddings."
+
+[[profiles]]
+mode = "peripheral"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "calibrated_camera", "color_camera"]
+
+[[profiles]]
+mode = "standalone"
+
+[[profiles.devices]]
+platforms = ["rvc4"]
+requires = ["camera", "calibrated_camera", "color_camera"]

@@ -18,14 +18,14 @@ This is the repository reference for running simple custom converted models pack
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `tutorials/custom-models`
 - `Shape:` `multi-entrypoint+standalone`
 - `Primary task:` run local custom `NNArchive` models for blur, edge, concat, and frame-diff operations
 - `Entrypoints:` [main.py](main.py), [blur.py](blur.py), [edge.py](edge.py), [concat.py](concat.py), and [diff.py](diff.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml) packages [main.py](main.py)
 - `Frontend:` none
-- `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` local archives in [models/](models/) and, for concat or the combined demo, `CAM_A`, `CAM_B`, and `CAM_C`
+- `Runtime prerequisites:` Local archives in [models/](models/).
 - `Input:` live camera streams only
 - `Output:` Visualizer topics such as `Blur`, `Edge`, `Concat`, `Diff`, and `Passthrough`
 - `Models:` local archives in [models/](models/)
@@ -52,6 +52,7 @@ This is the repository reference for running simple custom converted models pack
 
 ## Constraints
 
+- Describes main.py and concat.py, which use all three cameras. blur.py, edge.py and diff.py require only CAM_A. Frame concatenation does not require stereo calibration.
 - Use Python 3.12 for the separate `generate_model/` environment; Python 3.10 and 3.14 are also supported. Generation requires Docker and writes final archives to `generate_model/out/models/` when run from that directory.
 - [oakapp.toml](oakapp.toml) always runs [main.py](main.py); it does not expose the smaller per-model scripts.
 - The combined demo in [main.py](main.py) requires three cameras because it includes the concat model path.

@@ -18,14 +18,14 @@ This is the repository reference for combining segmentation with unified depth a
 
 ## Quick Facts
 
+- `Compatibility:` [compatibility.toml](compatibility.toml). Check device and mode requirements before running; update the declaration when changing them.
 - `Category:` `neural-networks/segmentation/depth-crop`
 - `Shape:` `script+standalone`
 - `Primary task:` crop depth by semantic segmentation mask
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` devices with `CAM_A`, `CAM_B`, and `CAM_C`; RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` depth, calibration, and DeepLabV3+ segmentation model
+- `Runtime prerequisites:` DeepLabV3+ segmentation model.
 - `Input:` live color plus stereo pair
 - `Output:` `Segmentation`, `Cutout`, and `Depth`
 - `Models:` DeepLabV3+ YAMLs in [depthai_models/](depthai_models/)
@@ -47,8 +47,8 @@ This is the repository reference for combining segmentation with unified depth a
 
 ## Constraints
 
+- The startup guard requires at least three connected cameras. CAM_A needs calibrated alignment to the selected stereo depth source; the schema cannot express an arbitrary sensor count.
 - Depth and masks must use the undistorted preview's pixel grid.
-- The example requires three cameras and aligned depth.
 - Output streams are encoded views, not raw tensors.
 - This is semantic segmentation plus depth masking, not object-instance-aware 3D measurement.
 
