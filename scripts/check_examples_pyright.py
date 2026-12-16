@@ -16,9 +16,10 @@ from example_layout import resolve_example  # noqa: E402
 
 DEFAULT_PYTHON = "3.12"  # Same default as the peripheral runnability tests.
 
-# Caching both sets of CUDA wheels can exhaust the runner's disk.
+# Caching CUDA wheels can exhaust the runner's disk.
 LARGE_ENVIRONMENTS = {
     "integrations/roboflow-workflow",
+    "neural-networks/speech-recognition/whisper-tiny-en",
     "tutorials/custom-models/generate_model",
 }
 
