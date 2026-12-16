@@ -30,7 +30,7 @@ Automatically segment point-cloud objects and measure length, width, and height 
 - `Measurement history:` [backend/src/measurement/history.py](backend/src/measurement/history.py), durable snapshots and scheduling; [backend/src/measurement/storage_node.py](backend/src/measurement/storage_node.py), asynchronous writer; [backend/src/measurement/snapshot.py](backend/src/measurement/snapshot.py), public message extraction
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx), React and Luxonis `DepthAIContext` and `Streams`
 - `Frontend hosting:` `depthai_nodes.runtime.serve_frontend` serves the static build in peripheral mode; [oakapp.toml](oakapp.toml) uses the base image's HTTPS proxy in standalone mode
-- `Mode:` RVC4 peripheral and standalone
+- `Runs on:` RVC4 peripheral and standalone
 - `Requires:` OAK4 RGB, stereo, processed accelerometer reports, Python 3.12, and Node.js 24 for the frontend build
 - `Capture:` defaults to 2 FPS peripheral and 10 FPS standalone, with unrectified RGB 2000 × 1500 NV12 and left and right 1280 × 800 GRAY8
 - `Depth:` unified `Depth.build(fps=10)` with SDK defaults, ImageAlign to an undistorted 768 × 480 RGB branch, then native organized PointCloud

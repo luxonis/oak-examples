@@ -48,6 +48,16 @@ Optional `requirements-typing.txt` files supply type stubs without changing runt
 dependencies. `pyright-environment.json` can name packages supplied by an OAK base
 image; Docker copies their sources from that image without executing ARM code.
 
+## oakctl version for standalone tests
+
+Standalone tests use the [latest public oakctl release](https://oakctl-releases.luxonis.com/version) by default. To pin a version, set `oakctl_version` in the [full workflow](../.github/workflows/tests.yml) or the [changed-examples workflow](../.github/workflows/tests_diff.yml). The job fails if the runner can't verify the requested version.
+
+With `externally_managed_oak_artifacts=true`, the runner uses the testbed's version and ignores `oakctl_version`.
+
+For local Docker builds, pass `--build-arg OAKCTL_VERSION=<version>`.
+
+Standalone CI temporarily disables `oakctl-usbd` because oakctl can prefer an unreachable USB address over working Ethernet.
+
 ## Usage
 
 If you want to run the tests locally we recommend you navigate to the root directory and then run the same command that is running in the Dockerfile:
@@ -90,8 +100,6 @@ You can also pass other custom options to the pytest command. Here is a list of 
 ```
 
 **Note:** The platform and Python values are only used for filtering examples that are known to fail on some combinations when run locally. When run through GitHub workflow on a HIL setup these are taken into account (we build an image with a specific Python version and take a device from the specified platform).
-
-For Linux standalone tests, both test workflows accept an optional `oakctl_version` input. Leave it empty to install the latest release, or set a specific version. Direct Docker builds support the same override with `--build-arg OAKCTL_VERSION=<version>`.
 
 **Note:** If you want to run only peripheral or only standalone tests then set full path to those tests in pytest command. Eg. to only test peripheral:
 

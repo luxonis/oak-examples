@@ -32,3 +32,20 @@ jobs:
 
     - name: Run pre-commit
       uses: pre-commit/action@v3.0.1
+
+  compatibility-schema:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Install schema dependencies
+      run: python -m pip install 'packaging>=24,<27' 'pydantic>=2.12,<3'
+
+    - name: Validate example declarations
+      run: python scripts/check_compatibility.py --validate-all
