@@ -1,13 +1,12 @@
 """Run Pyright in each example's declared Python environment."""
 
 import argparse
-import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -16,6 +15,12 @@ sys.path.insert(0, str(REPO / "tests"))
 from example_layout import resolve_example  # noqa: E402
 
 DEFAULT_PYTHON = "3.12"  # Same default as the peripheral runnability tests.
+
+# Caching both sets of CUDA wheels can exhaust the runner's disk.
+LARGE_ENVIRONMENTS = {
+    "integrations/roboflow-workflow",
+    "tutorials/custom-models/generate_model",
+}
 
 
 def git_files(repo):
@@ -62,24 +67,22 @@ def discover(repo):
                 break
         environments.append(
             {
-                "id": hashlib.sha256(str(requirements).encode()).hexdigest()[:12],
                 "root": root.as_posix(),
                 "requirements": requirements.as_posix(),
                 "python": python_version(repo, requirements.parent),
+                "files": [],
             }
         )
     owners = sorted(
         environments, key=lambda env: len(Path(env["root"]).parts), reverse=True
     )
-    sources = {env["id"]: [] for env in environments}
     for path in files:
         if path.suffix != ".py":
             continue
         owner = next((env for env in owners if path.is_relative_to(env["root"])), None)
         if owner:
-            sources[owner["id"]].append(path.relative_to(owner["root"]).as_posix())
+            owner["files"].append(path.relative_to(owner["root"]).as_posix())
     for env in environments:
-        env["files"] = sources[env["id"]]
         if not env["files"]:
             raise ValueError(f"No Python source found for {env['requirements']}")
     return environments
@@ -150,7 +153,7 @@ SCRIPT_INPUTS = {
 }
 
 
-def image_imports(root, output):
+def image_imports(root, output, workspace):
     """Read package source from the declared image without running ARM code or replacing it."""
     settings = root / "pyright-environment.json"
     if not settings.is_file():
@@ -158,9 +161,8 @@ def image_imports(root, output):
     settings = json.loads(settings.read_text())
     base = tomllib.loads((root / "oakapp.toml").read_text())["base_image"]
     image = f"{base['service']}/{base['image_name']}:{base['image_tag']}"
-    destination = (output / "image-packages").resolve()
-    shutil.rmtree(destination, ignore_errors=True)
-    destination.mkdir(parents=True, exist_ok=True)
+    destination = workspace / "image-packages"
+    destination.mkdir()
     container = subprocess.check_output(
         [
             "docker",
@@ -204,7 +206,6 @@ def image_imports(root, output):
 
 def run_pyright(env, output, python, repo=REPO):
     output = output.resolve()
-    env = dict(env, image_paths=image_imports(repo / env["root"], output))
     scripts = {
         name: SCRIPT_INPUTS[str(Path(env["root"]) / name)]
         for name in env["files"]
@@ -314,17 +315,20 @@ def _run_pyright(env, output, python, repo=REPO, stubs=None):
     return analysis
 
 
-def run_check(env, output, repo=REPO):
+def run_check(env, output, workspace, repo=REPO):
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     report = {"environment": env, "status": "error", "stage": "setup", "error": None}
     child_env = dict(os.environ, DEPTHAI_TELEMETRY="0", PYTHONNOUSERSITE="1")
+    if env["root"] in LARGE_ENVIRONMENTS:
+        child_env["UV_NO_CACHE"] = "1"
     # Never inherit a developer's alternate Python module search path.
     child_env.pop("PYTHONPATH", None)
     child_env.pop("PYTHONHOME", None)
-    python = output / "venv" / "bin" / "python"
+    venv = workspace / "venv"
+    python = venv / "bin" / "python"
 
-    def command(args, stage, timeout=1200):
+    def command(args, stage, timeout=1200, stdout=None):
         report["stage"] = stage
         with (output / "setup.log").open("a") as log:
             log.write(f"\n{args!r}\n")
@@ -333,19 +337,15 @@ def run_check(env, output, repo=REPO):
                 args,
                 cwd=repo / env["root"],
                 env=child_env,
-                stdout=log,
-                stderr=subprocess.STDOUT,
+                stdout=stdout or log,
+                stderr=log,
                 check=True,
                 timeout=timeout,
             )
 
     try:
-        if python.parent.parent.exists():
-            raise ValueError(
-                f"Use a fresh output directory; environment already exists: {python.parent.parent}"
-            )
         command(
-            ["uv", "venv", "--python", env["python"], str(python.parent.parent)],
+            ["uv", "venv", "--python", env["python"], str(venv)],
             "create environment",
         )
         command(
@@ -381,15 +381,16 @@ def run_check(env, output, repo=REPO):
             ["uv", "pip", "check", "--python", str(python)], "dependency consistency"
         )
         with (output / "freeze.txt").open("w") as freeze:
-            subprocess.run(
+            command(
                 ["uv", "pip", "freeze", "--python", str(python)],
+                "record package versions",
                 stdout=freeze,
-                check=True,
-                env=child_env,
                 timeout=60,
             )
+        report["stage"] = "image imports"
+        paths = image_imports(repo / env["root"], output, workspace)
         report["stage"] = "Pyright analysis"
-        analysis = run_pyright(env, output, python, repo)
+        analysis = run_pyright(dict(env, image_paths=paths), output, python, repo)
         report["analysis"] = analysis
         report["status"] = "failed" if analysis["summary"]["errorCount"] else "passed"
         for problem in analysis["generalDiagnostics"]:
@@ -410,26 +411,62 @@ def run_check(env, output, repo=REPO):
         subprocess.SubprocessError,
     ) as error:
         report["error"] = str(error)
-        annotation(
-            f"{env['root']}: {report['stage']} failed: {error}. See the uploaded logs."
-        )
+        annotation(f"{env['root']}: {report['stage']} failed: {error}")
     (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-    print(f"{env['root']}: {report['status']} ({len(env['files'])} Python files)")
-    return 0 if report["status"] == "passed" else 1
+    print(f"{env['root']}: {report['status']}", flush=True)
+    return report
+
+
+def summary(reports):
+    failed = sum(r["status"] != "passed" for r in reports)
+    if not reports:
+        return "No examples selected for Pyright.\n"
+    lines = [
+        "## Example Pyright checks",
+        "",
+        f"**{len(reports) - failed} passed, {failed} failed**",
+        "",
+        "| Example | Result | Errors | Warnings |",
+        "| --- | --- | ---: | ---: |",
+    ]
+    for report in sorted(
+        reports, key=lambda r: (r["status"] == "passed", r["environment"]["root"])
+    ):
+        root = report["environment"]["root"].replace("|", r"\|")
+        counts = report.get("analysis", {}).get("summary", {})
+        result = "✅ Passed" if report["status"] == "passed" else "❌ Failed"
+        if report["status"] == "error":
+            result += f" ({report['stage']})"
+        lines.append(
+            f"| `{root}` | {result} | {counts.get('errorCount', '-')} | {counts.get('warningCount', '-')} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def run_checks(environments, output):
+    reports = []
+    for env in sorted(environments, key=lambda e: e["root"] not in LARGE_ENVIRONMENTS):
+        print(f"Checking {env['root']}", flush=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            reports.append(run_check(env, output / env["root"], Path(tmp)))
+    text = summary(reports)
+    print(text)
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a") as stream:
+            stream.write(text)
+    return int(any(r["status"] != "passed" for r in reports))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    plan = commands.add_parser(
-        "plan", help="Print the CI matrix; defaults to all examples"
-    )
+    plan = commands.add_parser("plan", help="List selected examples")
     plan.add_argument("--base", help="Compare this Git revision with HEAD")
-    run = commands.add_parser(
-        "run", help="Install requirements and run Pyright for one example"
-    )
-    run.add_argument(
-        "--example", required=True, help="Example root, relative to the repository"
+    run = commands.add_parser("run", help="Run Pyright for all or selected examples")
+    selection = run.add_mutually_exclusive_group()
+    selection.add_argument("--example", help="Example root, relative to the repository")
+    selection.add_argument(
+        "--plan", type=Path, help="File produced by the plan command"
     )
     run.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -447,23 +484,19 @@ def main():
             changed = [path for path in changed if path]
         validate_removed_requirements(REPO, environments, changed)
         environments = select(environments, changed)
-        matrix = {
-            "include": [{"id": env["id"], "root": env["root"]} for env in environments]
-        }
-        if output := os.environ.get("GITHUB_OUTPUT"):
-            with open(output, "a") as stream:
-                stream.write(
-                    f"matrix={json.dumps(matrix)}\ncount={len(environments)}\n"
-                )
-        print(json.dumps(matrix))
+        for env in environments:
+            print(env["root"])
         return 0
-    root = Path(args.example).as_posix()
-    env = next((env for env in environments if env["root"] == root), None)
-    if env is None:
-        parser.error(
-            f"No requirements environment found at {args.example}; use plan to list roots"
+    if args.example or args.plan:
+        roots = (
+            {Path(args.example).as_posix()}
+            if args.example
+            else set(args.plan.read_text().splitlines())
         )
-    return run_check(env, args.output)
+        environments = [env for env in environments if env["root"] in roots]
+        if missing := roots - {env["root"] for env in environments}:
+            parser.error(f"No requirements environment found for {sorted(missing)}")
+    return run_checks(environments, args.output)
 
 
 if __name__ == "__main__":

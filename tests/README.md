@@ -20,17 +20,14 @@ Both workflows default to **Python 3.12**. Set `python_version` to `3.10`, `3.12
 
 ## Per-example Pyright checks
 
-The **Example Pyright** workflow checks changed examples on PRs to `main`, without
-hardware or a `testable` label. Changes to the runner, test tooling or workflow check
-all examples; manual runs also check all examples. **Example Pyright checks** is the
-aggregate status for branch protection.
+Open **Example Pyright checks** to see which examples passed or failed. The run
+summary lists failures first, with error and warning counts for each example.
+Download `pyright-report` for diagnostics, logs and resolved package versions.
 
-Each requirements file gets its own fresh uv environment with no SDK overrides.
-Python comes from the nearest `.python-version`, defaulting to 3.12. Pyright runs
-outside that environment and checks all its Python files without executing them.
-[scripts/pyrightconfig.json](../scripts/pyrightconfig.json) enables missing attributes,
-imports, undefined names and invalid type expressions; argument and call checks are
-currently off. This complements the runtime tests below.
+PRs to `main` check changed examples without hardware or a `testable` label.
+Manual runs and changes to `scripts/`, `tests/`, `.python-version` or the workflow
+check all examples. Each check uses a fresh uv environment with the example's
+requirements and nearest `.python-version` (default 3.12).
 
 On Linux, with uv and Python 3.12 installed, run from the repository root:
 
@@ -39,9 +36,9 @@ python -m pip install -r tests/requirements-pyright.txt
 python scripts/check_examples_pyright.py run --example apps/data-collection --output /tmp/pyright-data-collection
 ```
 
-Use a fresh output directory for each run. `plan` lists every environment;
-`plan --base origin/main` selects committed changes through `HEAD`. Reports include
-Pyright diagnostics, setup logs and resolved package versions; CI also annotates errors.
+Omit `--example` to check all examples. Use `plan --base origin/main` to list
+examples affected by committed changes. See [pyrightconfig.json](../scripts/pyrightconfig.json)
+for the enabled rules.
 
 Device Script files receive scoped declarations for their injected `node` global.
 Optional `requirements-typing.txt` files supply type stubs without changing runtime
