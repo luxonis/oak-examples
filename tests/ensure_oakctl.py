@@ -62,9 +62,7 @@ def ensure_oakctl(installer: str | None = None) -> None:
         env["VERSION"] = expected
         command = ["bash", installer, "--no-modify-path", "--skip-usbd", "--skip-udev"]
         subprocess.run(command, check=True, env=env)
-    else:
-        if installed_version() == expected:
-            return
+    elif installed_version() != expected:
         # A shared testbed may have a nightly build. Request the exact release.
         command = ["oakctl", "self-update", "--version", expected, "--skip-usbd"]
         subprocess.run(command, check=True, env=env)
@@ -72,6 +70,14 @@ def ensure_oakctl(installer: str | None = None) -> None:
     actual = installed_version()
     if actual != expected:
         raise ValueError(f"Expected oakctl {expected} after update, found {actual}")
+
+    if not installer:
+        # --skip-usbd does not stop an existing service.
+        logger.info("Disabling oakctl USB internet sharing on the test host")
+        command = ["oakctl", "usbd", "disable"]
+        if sys.platform != "win32":
+            command = ["sudo", "-n", *command]
+        subprocess.run(command, check=True, timeout=120)
 
 
 if __name__ == "__main__":
@@ -81,5 +87,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         ensure_oakctl(args.installer)
-    except (OSError, BadZipFile, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, BadZipFile, ValueError, subprocess.SubprocessError) as error:
         sys.exit(f"oakctl setup failed: {error}")
