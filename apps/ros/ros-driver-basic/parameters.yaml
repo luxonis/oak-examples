@@ -4,3 +4,7 @@
       i_enable_ir: true
     pipeline_gen:
       i_pipeline_type: RGBD
+    imu:
+      # Orientation rate in Hz. The Kilted driver (3.3.0) defaults to 400, but
+      # OAK4 supports at most 200, and a higher rate can stop all IMU data.
+      i_rot_freq: 200
