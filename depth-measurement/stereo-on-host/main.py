@@ -1,9 +1,14 @@
+import logging
+
 import cv2
 import depthai as dai
 from depthai_nodes.node import ApplyDepthColormap
 from utils.arguments import initialize_argparser
 from utils.host_ssim import SSIM
 from utils.host_stereo_sgbm import StereoSGBM
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 RESOLUTION_SIZE = (640, 400)
 
@@ -64,13 +69,13 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Depth SGBM", stereoSGBM.disparity_out, "depth")
     visualizer.addTopic("SSIM score", ssim.output, "depth")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

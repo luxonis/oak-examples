@@ -7,6 +7,8 @@ from utils.host_bird_eye_view import BirdsEyeView
 from utils.host_rgb_conference_node import CombineOutputs
 from utils.arguments import initialize_argparser
 
+logging.basicConfig(level=logging.INFO)
+
 logger = logging.getLogger(__name__)
 shutdown_requested = False
 
@@ -31,7 +33,7 @@ if device.getIrDrivers() and not device.setIrLaserDotProjectorIntensity(1):
     logger.warning("Failed to enable IR laser dot projector.")
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     platform = device.getPlatform()
     FPS = 10 if platform == dai.Platform.RVC2 else 30
@@ -104,9 +106,9 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Combined View", combined.output, "images")
     visualizer.addTopic("Detections", combined.detections_output, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
@@ -115,5 +117,5 @@ with dai.Pipeline(device) as pipeline:
             break
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

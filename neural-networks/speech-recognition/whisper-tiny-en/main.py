@@ -22,7 +22,7 @@ _, args = initialize_argparser()
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 platform = device.getPlatform().name
-print(f"Platform: {platform}")
+logger.info(f"Platform: {platform}")
 
 if platform != "RVC4":
     raise ValueError("This example is only supported for RVC4 platform.")
@@ -39,7 +39,7 @@ decoder_archive_path = dai.getModelFromZoo(decoder_model_description)
 
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
     # Encoder setup
 
     camera = pipeline.create(dai.node.Camera).build()
@@ -81,15 +81,15 @@ with dai.Pipeline(device) as pipeline:
     # Add visualizer topic
     visualizer.addTopic("Decoded Audio Message", text_process.annotaion_out)
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key. Exiting...")
+            logger.info("Got q key. Exiting...")
             break
         else:
             audio_encoder.handle_key_press(key)

@@ -1,6 +1,11 @@
+import logging
+
 import depthai as dai
 from utils.arguments import initialize_argparser
 from utils.manual_camera_control import ManualCameraControl
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -9,7 +14,7 @@ visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     cam = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
     cam_out = cam.requestOutput(
@@ -31,16 +36,16 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Video", encoder.out, "images")
     visualizer.addTopic("Camera Configuration", manual_cam_control.output, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
 
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break
         else:
             manual_cam_control.handle_key_press(key)

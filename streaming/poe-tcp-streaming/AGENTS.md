@@ -44,7 +44,7 @@ This is the repository reference for custom bidirectional TCP streaming between 
 ## Architecture
 
 - [oak.py](oak.py) creates camera or replay input, encodes frames as MJPEG, and hands the byte stream to a `Script` node.
-- [utils/scripts.py](utils/scripts.py) generates the device-side socket script for either `server` or `client` mode.
+- [utils/scripts.py](utils/scripts.py) generates the socket script for either `server` or `client` mode. `LEON_CSS` is selected only on RVC2; RVC4 uses the default processor.
 - Frames are sent with a fixed ASCII header followed by the MJPEG bytes.
 - [host.py](host.py) receives the packets, decodes them with OpenCV, and sends `32`-byte focus/autofocus control messages back to the device script.
 

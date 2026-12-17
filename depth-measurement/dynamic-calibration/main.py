@@ -1,3 +1,5 @@
+import logging
+
 import cv2
 
 from depthai_nodes.node import ApplyDepthColormap
@@ -5,6 +7,9 @@ import depthai as dai
 
 from utils.dynamic_controler import DynamicCalibrationControler
 from utils.arguments import initialize_argparser
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -60,9 +65,9 @@ with dai.Pipeline(device) as pipeline:
     )
     visualizer.addTopic("DynCalib HUD", dyn_ctrl.out_annotations, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     # give it queues

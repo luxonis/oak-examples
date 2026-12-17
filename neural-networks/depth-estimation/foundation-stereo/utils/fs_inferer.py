@@ -1,3 +1,5 @@
+import logging
+
 import numpy as np
 import onnxruntime as ort
 import os
@@ -8,6 +10,8 @@ from enum import Enum
 
 from .utility import TextHelper, letterbox_resize, postprocess_disp
 from .download_utils import download_model
+
+logger = logging.getLogger(__name__)
 
 
 class InferenceState(Enum):
@@ -57,7 +61,7 @@ class FSInferer(dai.node.HostNode):
     def _create_onnx_session(self):
         model_path = download_model(input_shape=self.inference_shape)
 
-        print("Loading ONNX model... (this may take a while)")
+        logger.info("Loading ONNX model... (this may take a while)")
         so = ort.SessionOptions()
         so.intra_op_num_threads = os.cpu_count()
         self.onnx_session = ort.InferenceSession(
@@ -65,7 +69,7 @@ class FSInferer(dai.node.HostNode):
             so,
             providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
         )
-        print("ONNX model loaded")
+        logger.info("ONNX model loaded")
 
     def process(
         self,
@@ -93,13 +97,13 @@ class FSInferer(dai.node.HostNode):
     def infer(self):
         """Performs inference on left and right rectified streams using FoundationStereo and visualizes comparison with stereo disparity"""
         if self.device_stere_output is None:
-            print("There is no left and right input pair, skipping inferece")
+            logger.warning("There is no left and right input pair, skipping inferece")
             return
 
         assert self.onnx_session is not None, "No active onnx session"
         assert self.inference_shape is not None, "Inference shape is None"
 
-        print("Starting FoundationStereo inference")
+        logger.info("Starting FoundationStereo inference")
         self.curr_state = InferenceState.RUNNING
         start_time = time.time()
 
@@ -117,7 +121,7 @@ class FSInferer(dai.node.HostNode):
         }
         outputs = self.onnx_session.run(None, inputs)
         nn_disparity = outputs[0][0, 0]
-        print(
+        logger.info(
             f"FoundationStereo inference finished (took {round(time.time() - start_time, 2)}s)"
         )
 

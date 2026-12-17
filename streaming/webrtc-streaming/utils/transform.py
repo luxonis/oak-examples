@@ -1,9 +1,13 @@
+import logging
+
 import cv2
 import depthai as dai
 import numpy as np
 from aiortc import VideoStreamTrack
 from av import VideoFrame
 from depthai_nodes.node import ParsingNeuralNetwork, ApplyDepthColormap
+
+logger = logging.getLogger(__name__)
 
 
 class VideoTransform(VideoStreamTrack):
@@ -17,9 +21,9 @@ class VideoTransform(VideoStreamTrack):
 
         self.pipeline = pipeline
         self.preview, self.nn, self.label_map = start_pipeline(self.pipeline, options)
-        print("Pipeline created.")
+        logger.info("Pipeline created.")
         self.pipeline.start()
-        print("Pipeline started.")
+        logger.info("Pipeline started.")
 
     async def recv(self):
         frame = await self.parse_frame()
@@ -32,11 +36,7 @@ class VideoTransform(VideoStreamTrack):
         return new_frame
 
     async def parse_frame(self):
-        frame = (
-            self.preview.get().getFrame()
-            if self.depth_flag
-            else self.preview.get().getCvFrame()
-        )
+        frame = self.preview.get().getCvFrame()
         dets = self.nn.get().detections if self.nn is not None else []
 
         for detection in dets:
@@ -75,14 +75,13 @@ class VideoTransform(VideoStreamTrack):
             )
             cv2.rectangle(frame, (bbox[0], bbox[1]), (bbox[2], bbox[3]), (255, 0, 0), 2)
 
-        if not self.depth_flag:
-            frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
         # Output the frame
         return frame
 
     def stop(self):
-        print("Pipeline exited.")
+        logger.info("Pipeline exited.")
         del self.pipeline
         super().stop()
 
@@ -95,7 +94,7 @@ def start_pipeline(pipeline: dai.Pipeline, options):
         fps = 30
     else:
         fps = 15
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     # The host node architecture is not preferred here as the host node runs in a loop and
     #  we only want to get from the queues when pinged from the server in this example

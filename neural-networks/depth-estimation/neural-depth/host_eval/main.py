@@ -1,3 +1,5 @@
+import logging
+
 import cv2
 import depthai as dai
 import numpy as np
@@ -5,6 +7,9 @@ from pathlib import Path
 
 from utils import StereoDataSample
 from utils.arguments import initialize_argparser
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 MODEL_VARIANT_MAP = {
@@ -98,25 +103,26 @@ if __name__ == "__main__":
     output_dir.mkdir(parents=True, exist_ok=True)
 
     scenes = parse_scenes(args.dataset)
-    print(f"Found {len(scenes)} scenes")
+    logger.info(f"Found {len(scenes)} scenes")
 
     device = dai.Device(dai.DeviceInfo(args.device_ip))
     all_metrics = []
 
     with dai.Pipeline(device) as pipeline:
-        print("Creating pipeline...")
+        logger.info("Creating pipeline...")
         neural_depth = pipeline.create(dai.node.NeuralNetwork)
         neural_depth.setModelFromDeviceZoo(model_zoo_id)
 
         left_queue = neural_depth.inputs["left"].createInputQueue(maxSize=1)
         right_queue = neural_depth.inputs["right"].createInputQueue(maxSize=1)
         out_queue = neural_depth.out.createOutputQueue(maxSize=1)
-        print("Pipeline created.")
+        logger.info("Pipeline created.")
 
         pipeline.start()
+        logger.info("Pipeline started.")
 
         for idx, scene in enumerate(scenes):
-            print(f"\n[{idx + 1}/{len(scenes)}] {scene['name']}")
+            logger.info(f"\n[{idx + 1}/{len(scenes)}] {scene['name']}")
 
             sample = StereoDataSample(
                 left_path=scene["left"],
@@ -165,7 +171,7 @@ if __name__ == "__main__":
             if scene["gt"]:
                 metrics = sample.compute_metrics(target="eval", strip_padding=True)
                 all_metrics.append(metrics)
-                print(
+                logger.info(
                     "  EPE={:.3f}, bad2={:.1f}%, bad4={:.1f}%, density={:.2f}".format(
                         metrics["EPE"],
                         metrics["bad2"],
@@ -183,16 +189,16 @@ if __name__ == "__main__":
         pipeline.stop()
 
     if all_metrics:
-        print(f"\n{'=' * 60}")
-        print("AVERAGE METRICS")
-        print(f"{'=' * 60}")
+        logger.info(f"\n{'=' * 60}")
+        logger.info("AVERAGE METRICS")
+        logger.info(f"{'=' * 60}")
         avg = {k: np.mean([m[k] for m in all_metrics]) for k in all_metrics[0].keys()}
-        print(f"EPE: {avg['EPE']:.3f}")
-        print(f"Bad1: {avg['bad1']:.2f}%")
-        print(f"Bad2: {avg['bad2']:.2f}%")
-        print(f"Bad3: {avg['bad3']:.2f}%")
-        print(f"Bad4: {avg['bad4']:.2f}%")
-        print(f"Density: {avg['density']:.2f}")
-        print(f"{'=' * 60}")
+        logger.info(f"EPE: {avg['EPE']:.3f}")
+        logger.info(f"Bad1: {avg['bad1']:.2f}%")
+        logger.info(f"Bad2: {avg['bad2']:.2f}%")
+        logger.info(f"Bad3: {avg['bad3']:.2f}%")
+        logger.info(f"Bad4: {avg['bad4']:.2f}%")
+        logger.info(f"Density: {avg['density']:.2f}")
+        logger.info(f"{'=' * 60}")
 
-    print(f"\nResults saved to: {output_dir}")
+    logger.info(f"\nResults saved to: {output_dir}")

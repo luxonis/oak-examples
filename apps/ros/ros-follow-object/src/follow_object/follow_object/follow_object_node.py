@@ -30,7 +30,7 @@ class FollowObject(Node):
         cmd_msg = Twist()
 
         if self.OBJECT_MARKER_TEXT not in person_marker.text:
-            print(f"{self.OBJECT_MARKER_TEXT} not detected")
+            self.get_logger().info(f"{self.OBJECT_MARKER_TEXT} not detected")
             cmd_msg.linear.x = 0.0
             cmd_msg.angular.z = (
                 float(np.sign(self.prev_cmd_msg.angular.z)) * self.MAX_ANG_SPEED
@@ -42,7 +42,7 @@ class FollowObject(Node):
             else:
                 cmd_msg.linear.x = 0.0
             cmd_msg.angular.z = self.ANGULAR_SPEED_COEF * person_marker.pose.position.x
-            print(f"Sent command {cmd_msg}")
+            self.get_logger().info(f"Sent command {cmd_msg}")
 
         self.cmd_pub.publish(cmd_msg)
         self.prev_cmd_msg = cmd_msg

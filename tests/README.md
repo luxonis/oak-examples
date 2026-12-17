@@ -4,11 +4,29 @@ We can test every example in a way where we verify that it is running for a cert
 
 ## Installation
 
-To install the requirements you can do:
+Use **Python 3.12** by default. From the repository root:
 
 ```bash
-pip install -r requirements.txt
+python3.12 -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+python -m pip install -r tests/requirements.txt
 ```
+
+Custom frontend tests require Node.js 22+ and npm. The peripheral Docker image includes them; the native peripheral launch scripts install Node into their test virtual environment.
+
+## CI Python versions
+
+Both workflows default to **Python 3.12**. Set `python_version` to `3.10`, `3.12`, `3.14`, or `all` for Linux peripheral tests. PR tests, Windows/macOS jobs, and standalone runners use 3.12; standalone app runtimes are defined in `oakapp.toml`.
+
+## oakctl version for standalone tests
+
+Standalone tests use the [latest public oakctl release](https://oakctl-releases.luxonis.com/version) by default. To pin a version, set `oakctl_version` in the [full workflow](../.github/workflows/tests.yml) or the [changed-examples workflow](../.github/workflows/tests_diff.yml). The job fails if the runner can't verify the requested version.
+
+With `externally_managed_oak_artifacts=true`, the runner uses the testbed's version and ignores `oakctl_version`.
+
+For local Docker builds, pass `--build-arg OAKCTL_VERSION=<version>`.
+
+Standalone CI temporarily disables `oakctl-usbd` because oakctl can prefer an unreachable USB address over working Ethernet.
 
 ## Usage
 
@@ -18,7 +36,7 @@ If you want to run the tests locally we recommend you navigate to the root direc
 pytest -v -r a --log-cli-level=INFO --log-file=out.log --color=yes --root-dir . -- tests/
 ```
 
-This will run all the examples (i.e. folders that have `main.py` and `requirements.txt` present). The outputs will be seen in the CLI and will also be logged into the `out.log` file.
+Test output appears in the CLI and in `out.log`. See the example requirements below for discovery rules.
 
 All example tests disable DepthAI telemetry with `DEPTHAI_TELEMETRY=0`. The peripheral runner sets it in each example subprocess after applying `--environment-variables`, so a conflicting value cannot enable telemetry. The standalone runner passes `--env DEPTHAI_TELEMETRY=0` to `oakctl app run` to set it inside the app container on the device. These settings apply to direct pytest runs, Docker/HIL jobs, and the Linux/macOS and Windows test scripts.
 
@@ -29,6 +47,10 @@ You can also pass other custom options to the pytest command. Here is a list of 
 ```
   --root-dir=ROOT_DIR   One or more paths to directories containing examples (space-separated)..
   --timeout=TIMEOUT     Timeout for script execution (default: 30s).
+  --startup-timeout=SECONDS
+                        Deadline for custom frontend pipeline and HTTP startup (default: 300s).
+  --frontend-build-timeout=SECONDS
+                        Deadline for each npm install/build step (default: 600s).
   --depthai-version=DEPTHAI_VERSION
                         Specify a depthai version to override requirements.txt.
   --depthai-nodes-version=DEPTHAI_NODES_VERSION
@@ -38,18 +60,16 @@ You can also pass other custom options to the pytest command. Here is a list of 
   --virtual-display     Enable virtual display (sets DISPLAY=':99'). Only used for peripheral tests.
   --platform={rvc2,rvc4}
                         Specify a platform this is tested on (rvc2 or rvc4). Only used for filtering test examples.
-  --python-version={3.8,3.10,3.12}
-                        Specify a python version this is tested with (3.8, 3.10 or 3.12). Only used for filtering test examples.
+  --python-version={3.10,3.12,3.14}
+                        Specify a python version this is tested with (3.10, 3.12 or 3.14; default: 3.12). Only used for filtering test examples.
   --strict-mode={yes,no}
                         If set to 'yes', tests will fail on DepthAI warnings.
-  --device=DEVICE       Device to perform standalone tests on. If testing just peripheral then not required.
+  --device=DEVICE       Device name, or ID/IP for custom frontend and standalone apps.
   --device_password=DEVICE_PASSWORD
                         Specify device password. If testing just peripheral then not required.
 ```
 
 **Note:** The platform and Python values are only used for filtering examples that are known to fail on some combinations when run locally. When run through GitHub workflow on a HIL setup these are taken into account (we build an image with a specific Python version and take a device from the specified platform).
-
-For Linux standalone tests, both test workflows accept an optional `oakctl_version` input. Leave it empty to install the latest release, or set a specific version. Direct Docker builds support the same override with `--build-arg OAKCTL_VERSION=<version>`.
 
 **Note:** If you want to run only peripheral or only standalone tests then set full path to those tests in pytest command. Eg. to only test peripheral:
 
@@ -62,6 +82,21 @@ If you for example want to run the test on a single example you can do it like t
 ```bash
 pytest -v -r a --log-cli-level=INFO --log-file=out.log --color=yes --root-dir neural-networks/generic-example -- tests/
 ```
+
+## Example requirements
+
+Both runners discover examples recursively under `--root-dir` using the same layouts. Paths below are relative to the example root:
+
+| Layout        | Required files                                                   |
+| ------------- | ---------------------------------------------------------------- |
+| Simple script | `main.py`, `requirements.txt`                                    |
+| Backend app   | `oakapp.toml`, `backend/src/main.py`, `backend/requirements.txt` |
+
+Backend apps also accept `backend/src/requirements.txt` as a fallback. Hidden directories, `node_modules`, `dist`, and `__pycache__` are excluded; a backend app is collected once at its root. Entrypoint paths are fixed by these conventions, not read from `oakapp.toml`. Known-failure rules may skip discovered examples.
+
+- **Peripheral:** the Python entrypoint must run from the example root and stay alive for `--timeout`.
+- **Standalone:** either layout additionally needs a working `oakapp.toml` that builds and launches the app with `oakctl app run .` on RVC4. The app must log `Pipeline started.` after pipeline startup and remain running for `--timeout`. Frontend builds and serving are handled by the app's container configuration; this runner checks device app status, not frontend HTTP content.
+- **Custom frontend in peripheral mode:** either layout is detected by `frontend/package.json`. It needs a lockfile compatible with `npm ci` and an `npm run build` script producing `dist/index.html`. The backend must accept `--frontend-dir` (and `--device` when supplied), serve that directory at `http://127.0.0.1:8082`, and log `Pipeline started.` after pipeline startup.
 
 ## Known Failing Examples (Rule System)
 
@@ -109,7 +144,7 @@ Supported condition names and values:
 | ----------------- | -------------------------------------------------- | ------------------------------------------ |
 | `mode`            | `"all"` or `["peripheral"]`, `["standalone"]`      | Test mode fails under these values         |
 | `platform`        | `"all"` or `["rvc2"]`, `["rvc4"]`                  | Hardware platform conditions               |
-| `python_version`  | `"all"` or `["3.8"]`, `["3.10"]`, `["3.12"]`       | Python versions that are failing           |
+| `python_version`  | `"all"` or `["3.10"]`, `["3.12"]`, `["3.14"]`      | Python versions that are failing           |
 | `depthai_version` | `"all"` or version spec: `">3.0.0rc1"`, `"<3.1.0"` | Fails if DepthAI version matches condition |
 | `os`              | `"all"` or `["mac"]`, `["win"]`, `["linux"]`       | Operating system where this fails          |
 

@@ -1,8 +1,12 @@
+import logging
 from dataclasses import dataclass
 from argparse import Namespace
 import depthai as dai
 
 from .config_data_classes import VideoConfig, ModelNames
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -14,7 +18,7 @@ class SystemConfig:
 def build_configuration(platform: str, args: Namespace) -> SystemConfig:
     if args.fps_limit is None:
         args.fps_limit = 15
-        print(f"FPS limit set to {args.fps_limit} for {platform}...")
+        logger.info(f"FPS limit set to {args.fps_limit} for {platform}...")
 
     video_cfg = VideoConfig(
         fps=args.fps_limit,

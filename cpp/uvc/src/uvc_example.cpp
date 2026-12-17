@@ -183,7 +183,7 @@ int main() {
 
     // Start pipeline
     pipeline.start();
-    std::cout << "Started the pipeline" << std::endl;
+    std::clog << "Pipeline started." << std::endl;
     std::cout << "Press Ctrl+C to stop" << std::endl;
     depthai_control_pipeline_cb(0); // Pause the pipeline until UVC stream is started by the host
 

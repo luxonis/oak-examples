@@ -1,9 +1,13 @@
+import logging
+
 import depthai as dai
 import numpy as np
 import cv2
 from typing import List, Tuple, Optional
 from depthai_nodes.utils import AnnotationHelper
 from .distance_calculator import DistanceCalculator
+
+logger = logging.getLogger(__name__)
 
 POINT_COLOR = (0, 0.75, 1.0, 1.0)  # Brighter blue
 POINT_FILL_COLOR = POINT_COLOR
@@ -144,7 +148,9 @@ class PointTracker(dai.node.HostNode):
                 self._add_simple_point(pixel_x, pixel_y)
 
         except Exception as e:
-            print(f"Error adding point: {e}, pixel_x: {pixel_x}, pixel_y: {pixel_y}")
+            logger.error(
+                f"Error adding point: {e}, pixel_x: {pixel_x}, pixel_y: {pixel_y}"
+            )
             self._add_simple_point(pixel_x, pixel_y)
 
     def _add_simple_point(self, pixel_x: int, pixel_y: int):
@@ -399,4 +405,4 @@ class PointTracker(dai.node.HostNode):
         except Exception as e:
             self.latest_distance = None
             self.has_invalid_depth = True
-            print(f"PointTracker processing failed: {e}")
+            logger.error(f"PointTracker processing failed: {e}")

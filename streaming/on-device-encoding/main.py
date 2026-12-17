@@ -1,6 +1,11 @@
+import logging
+
 import depthai as dai
 from utils.arguments import initialize_argparser
 from utils.video_saver import VideoSaver
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -15,7 +20,7 @@ encoder_profiles = {
 }
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
     cam = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
     cam_out = cam.requestOutput(
         size=(640, 480), type=dai.ImgFrame.Type.NV12, fps=args.fps_limit
@@ -41,13 +46,18 @@ with dai.Pipeline(device) as pipeline:
     else:
         visualizer.addTopic("Video", video_enc.out, "images")
 
-    print("Pipeline created.")
-    pipeline.start()
-    print("Pipeline started.")
-    visualizer.registerPipeline(pipeline)
+    try:
+        logger.info("Pipeline created.")
+        pipeline.start()
+        logger.info("Pipeline started.")
+        visualizer.registerPipeline(pipeline)
 
-    while pipeline.isRunning():
-        key = visualizer.waitKey(1)
-        if key == ord("q"):
-            print("Got q key from the remote connection!")
-            break
+        while pipeline.isRunning():
+            key = visualizer.waitKey(1)
+            if key == ord("q"):
+                logger.info("Got q key from the remote connection!")
+                break
+    finally:
+        pipeline.stop()
+        pipeline.wait()
+        video_saver.output_container.close()

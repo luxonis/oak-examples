@@ -1,3 +1,5 @@
+import logging
+
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import List, Optional, Tuple
@@ -6,6 +8,8 @@ import depthai as dai
 import numpy as np
 
 from utils.roboflow_uploader import RoboflowUploader
+
+logger = logging.getLogger(__name__)
 
 
 class RoboflowNode(dai.node.HostNode):
@@ -35,7 +39,9 @@ class RoboflowNode(dai.node.HostNode):
         self.autoupload = auto_interval is not None and auto_threshold is not None
 
         if self.autoupload:
-            print(f"Auto-uploading to Roboflow every {self.auto_interval} seconds")
+            logger.info(
+                f"Auto-uploading to Roboflow every {self.auto_interval} seconds"
+            )
 
         self.labels = labels
         return self
@@ -57,10 +63,12 @@ class RoboflowNode(dai.node.HostNode):
             )
 
             if len(bboxes) > 0:
-                print(f"Auto-uploading grabbed frame with {len(bboxes)} annotations!")
+                logger.info(
+                    f"Auto-uploading grabbed frame with {len(bboxes)} annotations!"
+                )
                 self.upload_dets(self.current_frame, labels, bboxes)
             else:
-                print(
+                logger.info(
                     f"No detections with confidence above {self.auto_threshold}. Not uploading!"
                 )
 
@@ -76,7 +84,7 @@ class RoboflowNode(dai.node.HostNode):
                 self.current_dets.detections, shape, confidence_thr=0.0
             )
 
-            print("Space pressed. Uploading grabbed frame!")
+            logger.info("Space pressed. Uploading grabbed frame!")
             self.upload_dets(self.current_frame, labels, bboxes)
 
     def parse_dets(
@@ -110,4 +118,4 @@ class RoboflowNode(dai.node.HostNode):
         bboxes: List[Tuple[int, int, int, int]],
     ):
         future = self.executor.submit(self.uploader.upload, frame, labels, bboxes)
-        future.add_done_callback(lambda _: print("Upload finished!"))
+        future.add_done_callback(lambda _: logger.info("Upload finished!"))

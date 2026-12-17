@@ -1,18 +1,22 @@
+import logging
 from pathlib import Path
 import depthai as dai
-from depthai_nodes.node import ParsingNeuralNetwork
+from depthai_nodes.node import FrameCropper, ParsingNeuralNetwork
 
 from utils.arguments import initialize_argparser
 from utils.simple_barcode_overlay import SimpleBarcodeOverlay
 from utils.barcode_decoder import BarcodeDecoder
-from utils.host_crop_config_creator import CropConfigsCreator
+from utils.barcode_regions import BarcodeRegions
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 platform = device.getPlatform().name
-print(f"Platform: {platform}")
+logger.info(f"Platform: {platform}")
 
 frame_type = (
     dai.ImgFrame.Type.BGR888i if platform == "RVC4" else dai.ImgFrame.Type.BGR888p
@@ -20,12 +24,12 @@ frame_type = (
 
 if not args.fps_limit:
     args.fps_limit = 10 if platform == "RVC2" else 30
-    print(
+    logger.info(
         f"\nFPS limit set to {args.fps_limit} for {platform} platform. If you want to set a custom FPS limit, use the --fps_limit flag.\n"
     )
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     model_description = dai.NNModelDescription.fromYamlFile(
         f"barcode-detection.{platform}.yaml"
@@ -66,31 +70,26 @@ with dai.Pipeline(device) as pipeline:
         resize_node.out, nn_archive
     )
 
-    crop_code = pipeline.create(CropConfigsCreator).build(
-        detection_nn.out,
-        source_size=(2592, 1944),
-        target_size=(640, 480),
-        resize_mode=dai.ImageManipConfig.ResizeMode.LETTERBOX,
+    regions = pipeline.create(BarcodeRegions).build(detection_nn.out)
+    crop_node = (
+        pipeline.create(FrameCropper)
+        .fromImgDetections(
+            inputImgDetections=regions.out,
+            outputSize=(640, 480),
+            resizeMode=dai.ImageManipConfig.ResizeMode.LETTERBOX,
+        )
+        .build(inputImage=input_node)
     )
-
-    crop_manip = pipeline.create(dai.node.ImageManip)
-    crop_manip.inputConfig.setReusePreviousMessage(False)
-    crop_manip.setMaxOutputFrameSize(640 * 480 * 5)
-    input_node.link(crop_manip.inputImage)
-    crop_code.config_output.link(crop_manip.inputConfig)
-
-    decoder = pipeline.create(BarcodeDecoder)
-    crop_manip.out.link(decoder.input)
-
+    decoder = pipeline.create(BarcodeDecoder).build(crop_node.out)
     barcode_overlay = pipeline.create(SimpleBarcodeOverlay).build(
-        decoder.output, resize_node.out, detection_nn.out
+        decoder.out, resize_node.out, detection_nn.out
     )
 
     visualizer.addTopic("Barcode Overlay", barcode_overlay.output)
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
 
     while pipeline.isRunning():
         pipeline.processTasks()

@@ -1,9 +1,12 @@
+import logging
 from tokenizers import Tokenizer
 from tqdm import tqdm
 import os
 import requests
 import numpy as np
 from depthai_nodes.runtime import onnx_qnn_session
+
+logger = logging.getLogger(__name__)
 
 QUANT_ZERO_POINT = 90.0
 QUANT_SCALE = 0.003925696481
@@ -53,16 +56,13 @@ def extract_text_embeddings(class_names, max_num_classes=80):
 
 def _make_textual_session(model_path, batch_size, seq_len):
     """Create a QNN session using the standalone app's NPU runtime."""
-    print(
+    logger.info(
         "Preparing text encoder for QNN; the first run may take a few minutes while the model graph is optimized.",
-        flush=True,
     )
     session = onnx_qnn_session(
         _fix_input_shapes(model_path, batch_size, seq_len), fp16=True
     )
-    print(
-        f"Text encoder session ready; providers={session.get_providers()}.", flush=True
-    )
+    logger.info(f"Text encoder session ready; providers={session.get_providers()}.")
     return session
 
 
@@ -82,7 +82,7 @@ def _fix_input_shapes(model_path, batch_size, seq_len):
 
 def download_tokenizer(url, save_path):
     if not os.path.exists(save_path):
-        print(f"Downloading tokenizer config from {url}...")
+        logger.info(f"Downloading tokenizer config from {url}...")
         with open(save_path, "wb") as f:
             f.write(requests.get(url).content)
     return save_path

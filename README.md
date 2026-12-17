@@ -20,6 +20,12 @@ git clone --depth 1 --branch main https://github.com/luxonis/oak-examples.git
 
 Afterwards, navigate to desired application as listed below
 
+## Python environment
+
+**Python 3.12 is recommended** for running examples on your computer. Create a virtual environment with `python3.12 -m venv .venv`, activate it, and install the selected example's `requirements.txt`.
+
+The Linux peripheral test matrix includes **Python 3.10, 3.12, and 3.14**, with **3.12 as the default**. Some examples have dependency-specific restrictions; see the [testing guide](tests/README.md). Standalone OAK apps use the Python runtime in their `oakapp.toml` base image.
+
 ## Categories
 
 ### [📱 Apps](apps/)
@@ -117,7 +123,7 @@ Afterwards, navigate to desired application as listed below
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="neural-networks/object-detection/human-machine-safety/media/hms.gif" alt="Neural Networks Demo">
+      <img src="neural-networks/object-detection/spatial-detections/media/spatial-detections.gif" alt="Neural Networks Demo">
     </td>
     <td width="50%" valign="middle" align="center">
       Comprehensive collection of AI model usage, including object detection, classification, segmentation, and many more.

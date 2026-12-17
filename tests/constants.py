@@ -1,66 +1,49 @@
 KNOWN_FAILING = {
+    "apps/measure-anything": {
+        "reason": (
+            "Requires an OAK4 with RGB, stereo depth, and an accelerometer; "
+            "pinned SciPy 1.15.3 and NumPy 2.2.6 lack Python 3.14 wheels"
+        ),
+        "rules": {
+            "or": [
+                {"platform": ["rvc2"]},
+                {"python_version": ["3.14"]},
+            ]
+        },
+    },
     "apps/focused-vision": {
-        "reason": "RVC4 only app",
+        "reason": "RVC4 models required.",
         "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/object-volume-measurement-3d": {
-        "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {
-            "and": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/people-demographics-and-sentiment-analysis": {
-        "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {
-            "and": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
-    },
-    "apps/p2p-measurement": {
-        "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {
-            "and": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/machine-pov-proximity-alert": {
-        "reason": "RVC4 standalone only; peripheral mode and RVC2 are unsupported",
-        "rules": {
-            "or": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/dino-tracking": {
-        "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {
-            "and": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/qr-tiling": {
-        "reason": "Not supported for peripheral; RVC4 only app",
+        "reason": "RVC4 model required. Peripheral test environments on Windows and macOS cannot load the zbar shared library",
         "rules": {
-            "and": [
-                {"mode": ["peripheral"]},
+            "or": [
                 {"platform": ["rvc2"]},
+                {"and": [{"mode": ["peripheral"]}, {"os": ["win", "mac"]}]},
             ],
         },
     },
     "apps/llamacpp-vlm": {
         "reason": "Not supported for peripheral; RVC4 only app",
         "rules": {
-            "and": [
+            "or": [
                 {"mode": ["peripheral"]},
                 {"platform": ["rvc2"]},
             ],
@@ -77,7 +60,7 @@ KNOWN_FAILING = {
     },
     "apps/onnxruntime-track-anything": {
         "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {"and": [{"platform": ["rvc2"]}]},
+        "rules": {"or": [{"platform": ["rvc2"]}, {"mode": ["peripheral"]}]},
     },
     "apps/ros/ros-driver-basic": {
         "reason": "Needs ros base image",
@@ -95,63 +78,58 @@ KNOWN_FAILING = {
         "reason": "Needs ros base image",
         "rules": {"and": [{"mode": ["peripheral"]}]},
     },
-    "tutorials/multiple-devices/multi-cam-calibration": {
-        "reason": "Needs --include-ip flag turned to work on RVC4.",
-        "rules": {"and": [{"platform": ["rvc4"]}]},
+    "tutorials/multiple-devices/multi-device-birds-eye-view": {
+        "reason": "Test suite doesn't support multi-device testing",
+        "rules": {"and": [{"platform": "all"}]},
     },
-    "tutorials/multiple-devices/multiple-devices-preview": {
-        "reason": "Needs --include-ip flag turned to work on RVC4.",
+    "tutorials/multiple-devices/multi-device-point-cloud": {
+        "reason": "Test suite doesn't support multi-device testing",
+        "rules": {"and": [{"platform": "all"}]},
+    },
+    "tutorials/multiple-devices/multi-device-calibration": {
+        "reason": "Test suite doesn't support multi-device testing",
+        "rules": {"and": [{"platform": "all"}]},
+    },
+    "tutorials/multiple-devices/multi-device-preview": {
+        "reason": "Discovery skips IP-only devices by default; RVC4 needs --include-ip or --devices.",
         "rules": {"and": [{"platform": ["rvc4"]}]},
     },
     "tutorials/multiple-devices/spatial-detection-fusion": {
         "reason": "Test suite doesn't support multi-device testing",
         "rules": {"and": [{"platform": "all"}]},
     },
-    "tutorials/multiple-devices/multiple-device-stitch-nn": {
+    "tutorials/multiple-devices/multi-device-stitch-nn": {
         "reason": "Test suite doesn't support multi-device testing",
         "rules": {"and": [{"platform": "all"}]},
     },
-    "custom-frontend/raw-stream": {
-        "reason": "Failed to start the HTTP server on peripheral.",
-        "rules": {"and": [{"mode": "all"}]},
-    },
     "custom-frontend/open-vocabulary-object-detection": {
-        "reason": "Not supported for peripheral",
-        "rules": {"and": [{"mode": ["peripheral"]}]},
-    },
-    "integrations/foxglove": {
-        "reason": "No matching distribution found for open3d~=0.18 on Windows",
-        "rules": {"and": [{"os": ["win"]}]},
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "integrations/rerun": {
-        "reason": "No matching distribution found for rerun-sdk==0.15.1 on Windows",
-        "rules": {"and": [{"os": ["win"]}]},
+        "reason": "rerun-sdk 0.44 requires Python 3.11 or newer",
+        "rules": {"and": [{"python_version": ["3.10"]}]},
     },
     "apps/data-collection": {
-        "reason": "Not supported for peripheral; RVC4 only app",
-        "rules": {
-            "and": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "apps/box-measurement": {
-        "reason": "RVC4 standalone only; peripheral mode and RVC2 are unsupported",
-        "rules": {
-            "or": [
-                {"mode": ["peripheral"]},
-                {"platform": ["rvc2"]},
-            ],
-        },
+        "reason": "RVC4 models required.",
+        "rules": {"and": [{"platform": ["rvc2"]}]},
     },
     "integrations/roboflow-dataset": {
         "reason": "Can't run without arguments (e.g. roboflow api-key)",
         "rules": {"and": [{"platform": "all"}]},
     },
     "integrations/roboflow-workflow": {
-        "reason": "Can't run without arguments Roboflow arguments",
-        "rules": {"and": [{"platform": "all"}]},
+        "reason": "Requires Roboflow credentials and workflow configuration; pinned Inference dependencies do not support Python 3.14",
+        "rules": {
+            "or": [
+                {"platform": "all"},
+                {"python_version": ["3.14"]},
+            ],
+        },
     },
     "neural-networks/speech-recognition/whisper-tiny-en": {
         "reason": "Complex example, works only on RVC4",
@@ -193,10 +171,6 @@ KNOWN_FAILING = {
         "reason": "Can't sync outputs inside Triangulation node",
         "rules": {"and": [{"platform": ["rvc4"]}]},
     },
-    "depth-measurement/measurement-3d/box-measurement": {
-        "reason": "No matching distribution found for open3d~=0.18 on Windows",
-        "rules": {"and": [{"os": ["win"]}]},
-    },
     "streaming/on-device-encoding": {
         "reason": "Cannot open include file: 'libavutil/mathematics.h'",
         "rules": {"and": [{"os": ["win"]}]},
@@ -214,8 +188,8 @@ KNOWN_FAILING = {
         "rules": {"and": [{"platform": "all"}]},
     },
     "tutorials/qr-with-tiling": {
-        "reason": "Missing bindings for RVC2 in Script node. Missing `libzbar-64.dll` module on Windows and MacOS",
-        "rules": {"or": [{"platform": ["rvc2"]}, {"os": ["win", "mac"]}]},
+        "reason": "The test environments on Windows and macOS lack the zbar shared library",
+        "rules": {"and": [{"os": ["win", "mac"]}]},
     },
     "tutorials/play-encoded-stream": {
         "reason": "Missing bindings for RVC2 in Script node. Cannot open include file for Windows",
@@ -238,4 +212,7 @@ IGNORED_WARNINGS = [
 
 STARTUP_TIMEOUT_SECONDS = {
     "neural-networks/speech-recognition/whisper-tiny-en": 900,
+    # A cold build downloads the GGUF models and the frontend toolchain.
+    "apps/llamacpp-vlm": 900,
+    "apps/visual-decision-model": 900,
 }

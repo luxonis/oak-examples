@@ -1,4 +1,8 @@
+import logging
+
 import depthai as dai
+
+logger = logging.getLogger(__name__)
 
 
 class ManualCameraControl(dai.node.HostNode):
@@ -35,28 +39,32 @@ class ManualCameraControl(dai.node.HostNode):
         if key == ord("w"):
             currentThreshold = self.current_config.getConfidenceThreshold()
             self.current_config.setConfidenceThreshold((currentThreshold + 5) % 255)
-            print(
-                "Setting confidence threshold to:",
+            logger.info(
+                "Setting confidence threshold to: %s",
                 self.current_config.getConfidenceThreshold(),
             )
             self.control_queue.send(self.current_config)
         if key == ord("s"):
             currentThreshold = self.current_config.getConfidenceThreshold()
             self.current_config.setConfidenceThreshold((currentThreshold - 5) % 255)
-            print(
-                "Setting confidence threshold to:",
+            logger.info(
+                "Setting confidence threshold to: %s",
                 self.current_config.getConfidenceThreshold(),
             )
             self.control_queue.send(self.current_config)
         if key == ord("d"):
             currentThreshold = self.current_config.getEdgeThreshold()
             self.current_config.setEdgeThreshold((currentThreshold + 1) % 255)
-            print("Setting edge threshold to:", self.current_config.getEdgeThreshold())
+            logger.info(
+                "Setting edge threshold to: %s", self.current_config.getEdgeThreshold()
+            )
             self.control_queue.send(self.current_config)
         if key == ord("a"):
             currentThreshold = self.current_config.getEdgeThreshold()
             self.current_config.setEdgeThreshold((currentThreshold - 1) % 255)
-            print("Setting edge threshold to:", self.current_config.getEdgeThreshold())
+            logger.info(
+                "Setting edge threshold to: %s", self.current_config.getEdgeThreshold()
+            )
             self.control_queue.send(self.current_config)
 
     def _get_text_annotation(

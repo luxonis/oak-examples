@@ -11,6 +11,16 @@ on:
         description: 'oakctl version for Linux standalone tests. Leave empty for latest.'
         type: string
         required: false
+      python_version:
+        description: 'Python version for Linux peripheral tests. Use all for 3.10, 3.12 and 3.14.'
+        type: choice
+        options:
+          - "3.12"
+          - "all"
+          - "3.10"
+          - "3.14"
+        default: "3.12"
+        required: false
       log_level:
         description: 'Log level to use for pytest.'
         type: choice
@@ -91,7 +101,7 @@ jobs:
       - id: set-matrix
         env:
           INPUT_PLATFORM: ${{ github.event.inputs.platform || 'all' }}
-          INPUT_PYTHON: "3.10" # Test only on python 3.10
+          INPUT_PYTHON: ${{ github.event.inputs.python_version || '3.12' }}
         run: |
           if [ "$INPUT_PLATFORM" = "all" ]; then
             echo 'platform=["rvc2","rvc4"]' >> $GITHUB_OUTPUT
@@ -100,7 +110,7 @@ jobs:
           fi
 
           if [ "$INPUT_PYTHON" = "all" ]; then
-            echo 'python=["3.8", "3.10", "3.12"]' >> $GITHUB_OUTPUT
+            echo 'python=["3.10", "3.12", "3.14"]' >> $GITHUB_OUTPUT
           else
             echo "python=[\"$INPUT_PYTHON\"]" >> $GITHUB_OUTPUT
           fi
@@ -172,7 +182,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: 3.12
-          cache: pip
 
       - name: Install HIL
         run: |
@@ -218,13 +227,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: 3.12
-          cache: pip
 
       - name: Install HIL
         run: |
           pip install hil_framework --upgrade --no-cache-dir --index-url https://__token__:${{ secrets.HIL_FRAMEWORK_TOKEN }}@gitlab.luxonis.com/api/v4/projects/213/packages/pypi/simple
 
       - name: Run Test
+        id: run_tests
         env:
           OAKCTL_VERSION: ${{ inputs.oakctl_version }}
         run: |
@@ -233,7 +242,7 @@ jobs:
           
           ENV_VARS="\
             --env PLATFORM="rvc4" \
-            --env PYTHON_VERSION_ENV="3.10" \
+            --env PYTHON_VERSION_ENV="3.12" \
             --env LOG_LEVEL=${{ github.event.inputs.log_level || 'INFO' }} \
             --env ROOT_DIR='${{ needs.detect-changes.outputs.example_dirs }}' \
             --env STRICT_MODE=${{ github.event.inputs.strict_mode || 'no' }} \
@@ -242,11 +251,24 @@ jobs:
 
           RESERVATION_OPTION="--reservation-name $RESERVATION_NAME"
 
-          exec hil_runner --models "oak4_pro or oak4_d" $RESERVATION_OPTION $HOLD_RESERVATION --wait --oakctl --sync-workspace \
+          agent_logs_dir=$(mktemp -d "$RUNNER_TEMP/oak-agent-logs.XXXXXX")
+          echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
+          export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
+
+          exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" $RESERVATION_OPTION $HOLD_RESERVATION --wait --oakctl --sync-workspace \
               --dockerfile ./tests/Dockerfile_standalone \
+              --before-docker-run 'sudo -n "$HOME/.local/bin/oakctl" usbd disable || exit 1' \
               --docker-build-args "--build-arg PYTHON_VERSION=3.12 --build-arg OAKCTL_VERSION=$OAKCTL_VERSION" \
               --docker-run-args "$ENV_VARS"
 
+      - name: Upload agent logs
+        if: ${{ failure() && steps.run_tests.outputs.agent_logs_dir != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: oak-agent-logs-${{ github.job }}-${{ github.run_attempt }}
+          path: ${{ steps.run_tests.outputs.agent_logs_dir }}
+          retention-days: 3
+          if-no-files-found: warn
 
   final:
     name: Runnability of changed examples

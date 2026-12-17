@@ -1,6 +1,10 @@
+import logging
 from pathlib import Path
 
 from box import Box
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 class YamlFilesLoader:
@@ -12,13 +16,13 @@ class YamlFilesLoader:
         self.camera: Box = None
 
     def load_all(self):
-        print(f"[YamlConfigManager] Loading from: {self._base.resolve()}")
+        logger.info(f"[YamlConfigManager] Loading from: {self._base.resolve()}")
 
         def safe_load(name: str, file: str) -> Box:
             path = self._base / file
             if not path.exists():
                 raise FileNotFoundError(f"Missing YAML: {path}")
-            print(f"[YamlConfigManager] ✓ Loaded {name}: {path.name}")
+            logger.info(f"[YamlConfigManager] ✓ Loaded {name}: {path.name}")
             return Box.from_yaml(filename=path)
 
         self.nn = safe_load("nn", "nn.yaml")

@@ -1,7 +1,11 @@
+import logging
+
 import depthai as dai
 from depthai_nodes.node import ParserGenerator
 from depthai.beta.node import XFeatMonoParser
 from utils.custom_visualizer import MonoVersionVisualizer
+
+logger = logging.getLogger(__name__)
 
 
 def mono_mode(
@@ -11,7 +15,7 @@ def mono_mode(
     fps_limit: int,
 ):
     with dai.Pipeline(device) as pipeline:
-        print("Creating pipeline...")
+        logger.info("Creating pipeline...")
 
         platform = device.getPlatform().name
 
@@ -43,10 +47,10 @@ def mono_mode(
 
         visualizer.addTopic("Matches", custom_visualizer.output, "images")
 
-        print("Pipeline created.")
+        logger.info("Pipeline created.")
         pipeline.start()
-        print("Pipeline started.")
-        print("\nPress 's' to set the reference frame.\n")
+        logger.info("Pipeline started.")
+        logger.info("\nPress 's' to set the reference frame.\n")
         visualizer.registerPipeline(pipeline)
 
         while pipeline.isRunning():

@@ -1,9 +1,12 @@
+import logging
 from typing import Optional, Tuple
 from collections import deque
 import numpy as np
 import time
 
 import depthai as dai
+
+logger = logging.getLogger(__name__)
 
 
 class DynamicCalibrationControler(dai.node.HostNode):
@@ -747,7 +750,7 @@ class DynamicCalibrationControler(dai.node.HostNode):
 
                 info = getattr(msg, "info", None)
                 if info:
-                    print(f"Dynamic calibration status: {info}")
+                    logger.info(f"Dynamic calibration status: {info}")
 
                 qd = getattr(msg, "qualityData", None)
                 if qd:
@@ -786,9 +789,9 @@ class DynamicCalibrationControler(dai.node.HostNode):
                 self._last_calib_diff = getattr(cd, "calibrationDifference", None)
 
                 # console messages
-                print("Successfully calibrated")
+                logger.info("Successfully calibrated")
                 if self.new_calibration is not None:
-                    print(f"New calibration: {self.new_calibration}")
+                    logger.info(f"New calibration: {self.new_calibration}")
 
                 # auto-apply if enabled
                 if self.auto_apply_new and self.new_calibration is not None:
@@ -804,7 +807,7 @@ class DynamicCalibrationControler(dai.node.HostNode):
                         )
                         self.new_calibration = None
                     except Exception as e:
-                        print(f"Failed to apply new calibration: {e}")
+                        logger.warning(f"Failed to apply new calibration: {e}")
                     # after applying, you may want to reset device-side buffers
                     self._send_cmd(dai.DynamicCalibrationControl.Commands.ResetData())
 
@@ -818,14 +821,18 @@ class DynamicCalibrationControler(dai.node.HostNode):
                             + q.rotationChange[2] ** 2
                         )
                     )
-                    print(
+                    logger.info(
                         f"Rotation difference: || r_current - r_new || = {rotmag} deg"
                     )
-                    print(f"Mean Sampson error achievable = {q.sampsonErrorNew} px ")
-                    print(f"Mean Sampson error current    = {q.sampsonErrorCurrent} px")
+                    logger.info(
+                        f"Mean Sampson error achievable = {q.sampsonErrorNew} px "
+                    )
+                    logger.info(
+                        f"Mean Sampson error current    = {q.sampsonErrorCurrent} px"
+                    )
                     d = getattr(q, "depthErrorDifference", None)
                     if d and len(d) >= 4:
-                        print(
+                        logger.info(
                             "Theoretical Depth Error Difference "
                             f"@1m:{d[0]:.2f}%, 2m:{d[1]:.2f}%, 5m:{d[2]:.2f}%, 10m:{d[3]:.2f}%"
                         )

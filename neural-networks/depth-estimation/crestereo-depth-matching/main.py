@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 import cv2
@@ -7,12 +8,15 @@ from utils.arguments import initialize_argparser
 from utils.disparity_to_depth import DisparityToDepth
 from utils.rectified_color import RectifiedColor
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 _, args = initialize_argparser()
 
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 platform = device.getPlatformAsString()
-print(f"Platform: {platform}")
+logger.info(f"Platform: {platform}")
 
 frame_type = (
     dai.ImgFrame.Type.BGR888i if platform == "RVC4" else dai.ImgFrame.Type.BGR888p
@@ -29,12 +33,12 @@ elif args.model not in supported_models[platform]:
 
 if args.fps_limit is None:
     args.fps_limit = 2 if platform == "RVC2" else 5
-    print(
+    logger.info(
         f"\nFPS limit set to {args.fps_limit} for {platform} platform. If you want to set a custom FPS limit, use the --fps_limit flag.\n"
     )
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     # crestereo model
     cre_model_description = dai.NNModelDescription.fromYamlFile(
@@ -125,13 +129,13 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Depth", depth_coloring.out)
     visualizer.addTopic("CREStereo Depth", nn_coloring.out)
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key. Exiting...")
+            logger.info("Got q key. Exiting...")
             break

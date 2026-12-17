@@ -1,8 +1,12 @@
+import logging
 from pathlib import Path
 
 import depthai as dai
 from depthai_nodes.node import ParsingNeuralNetwork
 from utils.arguments import initialize_argparser
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
@@ -10,7 +14,7 @@ visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
     platform = pipeline.getDefaultDevice().getPlatform()
 
     model_description = dai.NNModelDescription.fromYamlFile(
@@ -41,7 +45,8 @@ with dai.Pipeline(device) as pipeline:
     )
 
     script = pipeline.create(dai.node.Script)
-    script.setProcessor(dai.ProcessorType.LEON_CSS)
+    if platform == dai.Platform.RVC2:
+        script.setProcessor(dai.ProcessorType.LEON_CSS)
     script.setLogLevel(dai.LogLevel.CRITICAL)
 
     nn_with_parser.out.link(script.inputs["detections"])
@@ -78,14 +83,15 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Video", nn_with_parser.passthrough, "images")
     visualizer.addTopic("Detections", nn_with_parser.out, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
 
     pipeline.start()
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         pipeline.processTasks()
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

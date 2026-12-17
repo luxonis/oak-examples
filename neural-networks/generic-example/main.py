@@ -1,3 +1,5 @@
+import logging
+
 import os
 from dotenv import load_dotenv
 
@@ -6,6 +8,9 @@ from depthai_nodes.node import ParsingNeuralNetwork, ImgFrameOverlay, ApplyColor
 
 from utils.arguments import initialize_argparser
 from utils.input import create_input_node
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 load_dotenv(override=True)
 
@@ -17,10 +22,10 @@ if args.api_key:
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 platform = device.getPlatformAsString()
-print(f"Platform: {platform}")
+logger.info(f"Platform: {platform}")
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     # model
     default_description = dai.NNModelDescription(f"yolov6_nano_r2_coco.{platform}.yaml")
@@ -60,13 +65,13 @@ with dai.Pipeline(device) as pipeline:
         visualizer.addTopic("Video", nn_with_parser.passthrough, "images")
     visualizer.addTopic("Detections", nn_with_parser.out, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

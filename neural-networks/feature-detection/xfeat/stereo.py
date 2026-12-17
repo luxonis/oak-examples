@@ -1,7 +1,11 @@
+import logging
+
 import depthai as dai
 from depthai_nodes.node import ParserGenerator
 from depthai.beta.node import XFeatStereoParser
 from utils.custom_visualizer import StereoVersionVisualizer
+
+logger = logging.getLogger(__name__)
 
 
 def stereo_mode(
@@ -11,7 +15,7 @@ def stereo_mode(
     fps_limit: int,
 ):
     with dai.Pipeline(device) as pipeline:
-        print("Creating pipeline...")
+        logger.info("Creating pipeline...")
 
         platform = device.getPlatform().name
 
@@ -73,9 +77,9 @@ def stereo_mode(
         visualizer.addTopic("Right Camera", right_network.passthrough, "images")
         visualizer.addTopic("Matches", custom_visualizer.output, "images")
 
-        print("Pipeline created.")
+        logger.info("Pipeline created.")
         pipeline.start()
-        print("Pipeline started.")
+        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
 
         while pipeline.isRunning():

@@ -48,7 +48,7 @@ This is the repository reference for two-stage animal pose estimation. Use it wh
 ## Constraints
 
 - The current repo state filters to one label ID, so it is narrower than a generic wildlife detector.
-- Input is forced to NV12 in replay mode.
+- `ParsingNeuralNetwork.build()` configures replay size and frame type from the detector archive.
 - Pose quality depends on the first-stage detection boxes and the fixed padding factor.
 
 ## Related Examples

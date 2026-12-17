@@ -1,7 +1,11 @@
+import logging
+
 import open3d as o3d
 import numpy as np
 from typing import List, Tuple, Optional
 from scipy.spatial.transform import Rotation as R
+
+logger = logging.getLogger(__name__)
 
 
 class PointCloudMeasurement:
@@ -759,7 +763,7 @@ class PointCloudMeasurement:
         """
 
         if self.plane_eq is None:
-            print("Ground plane not set!")
+            logger.warning("Ground plane not set!")
             return
 
         # Transform current object points to the table frame

@@ -1,6 +1,10 @@
+import logging
+
 import os
 import cv2
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 
 class PFMReader:
@@ -145,17 +149,21 @@ class StereoDataSample:
         self.meta_step1 = meta1
 
         if debug:
-            print(f"[DEBUG _preprocess] After resize to eval: shape={l_eval_u8.shape}")
+            logger.info(
+                f"[DEBUG _preprocess] After resize to eval: shape={l_eval_u8.shape}"
+            )
 
         if self.original_gt is not None:
             if debug:
-                print(f"[DEBUG _preprocess] original_gt shape={self.original_gt.shape}")
+                logger.info(
+                    f"[DEBUG _preprocess] original_gt shape={self.original_gt.shape}"
+                )
             gt_eval, _ = self._resize_pad_safe(
                 self.original_gt, self.eval_size, is_disparity=True
             )
             self.processed_gt = gt_eval
             if debug:
-                print(f"[DEBUG _preprocess] processed_gt shape={gt_eval.shape}")
+                logger.info(f"[DEBUG _preprocess] processed_gt shape={gt_eval.shape}")
 
         l_inf_u8_f32 = l_eval_u8.astype(np.float32)
         r_inf_u8_f32 = r_eval_u8.astype(np.float32)
@@ -167,7 +175,7 @@ class StereoDataSample:
         r_inf_u8 = r_inf_resized.astype(np.uint8)
 
         if debug:
-            print(
+            logger.info(
                 f"[DEBUG _preprocess] After resize to inference: shape={l_inf_u8.shape}"
             )
 
@@ -277,16 +285,16 @@ class StereoDataSample:
         )
 
         if debug:
-            print(
+            logger.info(
                 f"[DEBUG set_predictions] inference_size={self.inference_size}, "
                 f"eval_size={self.eval_size}"
             )
-            print(f"[DEBUG set_predictions] meta_step2={self.meta_step2}")
-            print(
+            logger.info(f"[DEBUG set_predictions] meta_step2={self.meta_step2}")
+            logger.info(
                 "[DEBUG set_predictions] crop region: "
                 f"[{pad_top}:{h_end}, {pad_left}:{w_end}]"
             )
-            print(
+            logger.info(
                 "[DEBUG set_predictions] disparity input shape="
                 f"{disparity.shape}, range=[{disparity.min():.3f}, "
                 f"{disparity.max():.3f}]"
@@ -297,11 +305,11 @@ class StereoDataSample:
         cropped_w = cropped.shape[1]
 
         if debug:
-            print(
+            logger.info(
                 f"[DEBUG set_predictions] cropped shape={cropped.shape}, "
                 f"cropped_w={cropped_w}"
             )
-            print(
+            logger.info(
                 "[DEBUG set_predictions] disp scale factor = "
                 f"{self.eval_size[1]} / {cropped_w} = "
                 f"{self.eval_size[1] / cropped_w:.6f}"
@@ -315,7 +323,7 @@ class StereoDataSample:
         disp_eval = disp_eval * (self.eval_size[1] / cropped_w)
 
         if debug:
-            print(
+            logger.info(
                 "[DEBUG set_predictions] disp_eval BEFORE filtering: "
                 f"range=[{disp_eval.min():.3f}, {disp_eval.max():.3f}]"
             )
@@ -447,7 +455,7 @@ class StereoDataSample:
                 if self.border_erase_pixels > 0:
                     pred = self._border_erase(pred, self.border_erase_pixels)
                     if debug:
-                        print(
+                        logger.info(
                             "[DEBUG compute_metrics] Applied border_erase("
                             f"{self.border_erase_pixels}) after strip_padding"
                         )
@@ -482,16 +490,16 @@ class StereoDataSample:
             raise ValueError(f"Unknown target: {target}")
 
         if debug:
-            print(f"[DEBUG compute_metrics] target={target}")
-            print(
+            logger.info(f"[DEBUG compute_metrics] target={target}")
+            logger.info(
                 "[DEBUG compute_metrics] gt shape="
                 f"{gt.shape}, range=[{gt.min():.3f}, {gt.max():.3f}]"
             )
-            print(
+            logger.info(
                 "[DEBUG compute_metrics] pred shape="
                 f"{pred.shape}, range=[{pred.min():.3f}, {pred.max():.3f}]"
             )
-            print(
+            logger.info(
                 "[DEBUG compute_metrics] gt>0 count="
                 f"{(gt > 0).sum()}, pred>0 count={(pred > 0).sum()}"
             )

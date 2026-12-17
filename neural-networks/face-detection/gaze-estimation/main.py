@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import depthai as dai
@@ -7,6 +8,9 @@ from utils.arguments import initialize_argparser
 from utils.process_keypoints import LandmarksProcessing
 from utils.annotation_node import AnnotationNode
 from utils.host_concatenate_head_pose import ConcatenateHeadPose
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 REQ_WIDTH, REQ_HEIGHT = (
     640,
@@ -18,7 +22,7 @@ _, args = initialize_argparser()
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 platform = device.getPlatform().name
-print(f"Platform: {platform}")
+logger.info(f"Platform: {platform}")
 
 if platform == "RVC4":
     REQ_WIDTH, REQ_HEIGHT = (768, 768)
@@ -29,12 +33,12 @@ frame_type = (
 
 if args.fps_limit is None:
     args.fps_limit = 15 if platform == "RVC2" else 30
-    print(
+    logger.info(
         f"\nFPS limit set to {args.fps_limit} for {platform} platform. If you want to set a custom FPS limit, use the --fps_limit flag.\n"
     )
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     # face detection model
     det_model_description = dai.NNModelDescription.fromYamlFile(
@@ -188,13 +192,13 @@ while True:
     visualizer.addTopic("Video", input_node_out, "images")
     visualizer.addTopic("Gaze", annotation_node.out, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key. Exiting...")
+            logger.info("Got q key. Exiting...")
             break

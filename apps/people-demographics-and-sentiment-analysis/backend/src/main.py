@@ -1,26 +1,24 @@
+import os
 import logging
 import signal
+from pathlib import Path
 
 import depthai as dai
-
+from camera.camera_source import CameraSourceNode
 from config.arguments import initialize_argparser
 from config.system_configuration import build_configuration
-
-from camera.camera_source import CameraSourceNode
-
+from depthai_nodes.runtime import serve_frontend
+from faces.cropping.face_crops_node import FaceCropsNode
+from faces.face_detection import FaceDetectionNode
+from faces.features.face_features_node import FaceFeaturesNode
 from nn.nn_archive_loader import NNArchiveLoader
 from nn.second_stage_nn import SecondStageNNNode
-
-from faces.face_detection import FaceDetectionNode
-from faces.cropping.face_crops_node import FaceCropsNode
-from faces.features.face_features_node import FaceFeaturesNode
-
-from people.people_tracking import PeopleTrackingNode
 from people.joiner.people_faces_join import PeopleJoinNode
-
-from visualization.monitor_node import MonitorFacesNode
+from people.people_tracking import PeopleTrackingNode
 from visualization.annotation_node import AnnotationNode
+from visualization.monitor_node import MonitorFacesNode
 
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 shutdown_requested = False
 
@@ -35,13 +33,12 @@ signal.signal(signal.SIGINT, _handle_shutdown_signal)
 signal.signal(signal.SIGTERM, _handle_shutdown_signal)
 
 
-def main():
-    _, args = initialize_argparser()
+def main(args):
     device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
     visualizer = dai.RemoteConnection(serveFrontend=False)
 
     platform = device.getPlatform().name
-    print(f"Device: {device.getDeviceId()}  Platform: {platform}")
+    logger.info(f"Device: {device.getDeviceId()}  Platform: {platform}")
 
     if platform != "RVC4":
         raise ValueError("This example is supported only on RVC4 platform")
@@ -50,7 +47,7 @@ def main():
     archive_loader = NNArchiveLoader(platform)
 
     with dai.Pipeline(device) as pipeline:
-        print("Creating pipeline...")
+        logger.info("Creating pipeline...")
 
         camera_source = pipeline.create(CameraSourceNode).build(cfg=sys_config.video)
         cam_out = camera_source.preview
@@ -120,9 +117,9 @@ def main():
         visualizer.addTopic("Video", encoded_out, "images")
         visualizer.addTopic("Annotations", annotation_node.out, "images")
 
-        print("Pipeline created.")
+        logger.info("Pipeline created.")
         pipeline.start()
-        print("Pipeline started.")
+        logger.info("Pipeline started.")
         visualizer.registerPipeline(pipeline)
 
         while pipeline.isRunning():
@@ -132,9 +129,15 @@ def main():
             key = visualizer.waitKey(1)
             pipeline.processTasks()
             if key == ord("q"):
-                print("Got q key. Exiting...")
+                logger.info("Got q key. Exiting...")
                 break
 
 
 if __name__ == "__main__":
-    main()
+    _, args = initialize_argparser()
+    with serve_frontend(
+        args.frontend_dir or Path(__file__).resolve().parents[2] / "frontend" / "dist",
+        enabled=not args.no_frontend
+        and not os.environ.get("OAKAPP_STATIC_FRONTEND_PORT"),
+    ):
+        main(args)

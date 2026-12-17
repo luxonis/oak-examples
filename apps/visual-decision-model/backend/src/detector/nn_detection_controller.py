@@ -6,7 +6,7 @@ import numpy as np
 import depthai as dai
 
 from depthai_nodes.node import ParsingNeuralNetwork
-from depthai.beta.node import ImgDetectionsFilter
+from depthai.node import ImgDetectionsFilter
 from .label_mapper_node import DetectionsLabelMapper
 from prompting.encoders.textual_prompt_encoder import TextualPromptEncoder
 from prompting.encoders.visual_prompt_encoder import VisualPromptEncoder
@@ -136,7 +136,7 @@ class NNDetectionController:
         """Get tensor data type based on model precision."""
         if self._precision == "fp16":
             return dai.TensorInfo.DataType.FP16
-        return dai.TensorInfo.DataType.U8
+        return dai.TensorInfo.DataType.U8F
 
     @staticmethod
     def _make_nn_data(
@@ -155,8 +155,8 @@ class NNDetectionController:
             raise ValueError("label_offset must be >= 0")
 
         labels = list(range(label_offset, label_offset + len(label_names)))
-        config = dai.beta.ImgDetectionsFilterConfig()
-        config.confidenceThreshold = 0.0
+        config = dai.ImgDetectionsFilterConfig()
+        config.minConfidence = 0.0
         config.labelsToKeep = labels
         self._filter_config_q.send(config)
 

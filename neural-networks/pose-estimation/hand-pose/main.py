@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import depthai as dai
@@ -5,7 +6,10 @@ from depthai_nodes.node import ParsingNeuralNetwork, GatherData, FrameCropper
 
 from utils.arguments import initialize_argparser
 from utils.annotation_node import AnnotationNode
-from utils.process import ProcessDetections
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 
 _, args = initialize_argparser()
 
@@ -15,7 +19,7 @@ CONFIDENCE_THRESHOLD = 0.5
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 platform = device.getPlatform().name
-print(f"Platform: {platform}")
+logger.info(f"Platform: {platform}")
 
 frame_type = (
     dai.ImgFrame.Type.BGR888p if platform == "RVC2" else dai.ImgFrame.Type.BGR888i
@@ -23,12 +27,12 @@ frame_type = (
 
 if not args.fps_limit:
     args.fps_limit = 8 if platform == "RVC2" else 30
-    print(
+    logger.info(
         f"\nFPS limit set to {args.fps_limit} for {platform} platform. If you want to set a custom FPS limit, use the --fps_limit flag.\n"
     )
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     # detection model
     det_model_description = dai.NNModelDescription.fromYamlFile(
@@ -72,24 +76,18 @@ with dai.Pipeline(device) as pipeline:
         resize_node.out, det_nn_archive
     )
 
-    # detection processing
-    detections_processor = pipeline.create(ProcessDetections).build(
-        detections_input=detection_nn.out,
-        padding=PADDING,
-        target_size=(pose_nn_archive.getInputWidth(), pose_nn_archive.getInputHeight()),
-    )
-
-    # hand crop + pose estimation
+    # Match each palm to its frame and rotate the crop upright on device.
     crop_output_size = (
         pose_nn_archive.getInputWidth(),
         pose_nn_archive.getInputHeight(),
     )
     hand_crop_node = (
         pipeline.create(FrameCropper)
-        .fromManipConfigs(
-            inputManipConfigs=detections_processor.config_output,
-            maxOutputFrameSize=crop_output_size[0] * crop_output_size[1] * 3,
-            waitForConfig=True,
+        .fromImgDetections(
+            inputImgDetections=detection_nn.out,
+            outputSize=crop_output_size,
+            resizeMode=dai.ImageManipConfig.ResizeMode.STRETCH,
+            padding=PADDING,
         )
         .build(detection_nn.passthrough)
     )
@@ -103,6 +101,20 @@ with dai.Pipeline(device) as pipeline:
         cameraFps=args.fps_limit,
         inputData=pose_nn.outputs,
         inputReference=detection_nn.out,
+    )
+
+    # annotation
+    connection_pairs = (
+        pose_nn_archive.getConfig()
+        .model.heads[0]
+        .metadata.extraParams["skeleton_edges"]
+    )
+
+    annotation_node = pipeline.create(AnnotationNode).build(
+        gathered_data=gather_data.out,
+        padding_factor=PADDING,
+        confidence_threshold=CONFIDENCE_THRESHOLD,
+        connections_pairs=connection_pairs,
     )
 
     # video encoding
@@ -119,31 +131,18 @@ with dai.Pipeline(device) as pipeline:
     )
     video_encode_manip.out.link(video_encoder.input)
 
-    # annotation
-    connection_pairs = (
-        pose_nn_archive.getConfig()
-        .model.heads[0]
-        .metadata.extraParams["skeleton_edges"]
-    )
-    annotation_node = pipeline.create(AnnotationNode).build(
-        gathered_data=gather_data.out,
-        video=video_encode_manip.out,
-        confidence_threshold=CONFIDENCE_THRESHOLD,
-        connections_pairs=connection_pairs,
-    )
-
     # visualization
     visualizer.addTopic("Video", video_encoder.out, "images")
     visualizer.addTopic("Detections", annotation_node.out_detections, "images")
     visualizer.addTopic("Pose", annotation_node.out_pose_annotations, "images")
 
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key. Exiting...")
+            logger.info("Got q key. Exiting...")
             break

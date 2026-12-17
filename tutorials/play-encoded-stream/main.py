@@ -1,13 +1,17 @@
+import logging
 from pathlib import Path
 
 import depthai as dai
 from utils.arguments import initialize_argparser
 from utils.encoder_profiles import ENCODER_PROFILES
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 _, args = initialize_argparser()
 
 if args.encode == "h265":
-    print(
+    logger.info(
         "Playing H265 encoded stream using Visualizer is currently not supported. Using H264 encoding."
     )
     args.encode = "h264"
@@ -17,7 +21,7 @@ device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device(
 
 
 with dai.Pipeline(device) as pipeline:
-    print("Creating pipeline...")
+    logger.info("Creating pipeline...")
 
     platform = device.getPlatformAsString()
 
@@ -38,13 +42,13 @@ with dai.Pipeline(device) as pipeline:
     )
 
     visualizer.addTopic("Video", encoder.out)
-    print("Pipeline created.")
+    logger.info("Pipeline created.")
     pipeline.start()
-    print("Pipeline started.")
+    logger.info("Pipeline started.")
     visualizer.registerPipeline(pipeline)
 
     while pipeline.isRunning():
         key = visualizer.waitKey(1)
         if key == ord("q"):
-            print("Got q key from the remote connection!")
+            logger.info("Got q key from the remote connection!")
             break

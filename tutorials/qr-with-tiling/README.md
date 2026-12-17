@@ -2,7 +2,7 @@
 
 This example uses [QRDet](https://models.luxonis.com/luxonis/qrdet/d1183a0f-e9a0-4fa2-8437-f2f5b0181739) neural network to detect QR codes. These QR codes are then decoded on the host. The example utilizes tiling to divide the input frame into multiple smaller frames. Each smaller frame is passed to the QR detection network and processed independently. Some sources call this technique [SAHI](https://github.com/obss/sahi) (Slicing Aided Hyper Inference). With it you can detect much smaller objects compared to running inference on the full image but you are running inference multiple times per frame so the FPS is expected to be lower. You can modify this exepriment to detect other classes as well by simply changing the detection model.
 
-**NOTE**: Due to missing bindings for RVC2, this example only works on OAK4 devices.
+This example supports RVC2 and RVC4 in peripheral mode, and RVC4 in standalone mode. QR decoding requires the zbar shared library as well as `pyzbar`.
 
 ## Demo
 
@@ -35,7 +35,7 @@ Here is a list of all available parameters:
 
 ### Installation
 
-You need to first prepare a **Python >= 3.10** environment with the following packages installed:
+You need to first prepare a **Python 3.12** environment (recommended) with the following packages installed:
 
 - [DepthAI](https://pypi.org/project/depthai/),
 - [DepthAI Nodes](https://pypi.org/project/depthai-nodes/).

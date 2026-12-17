@@ -1,3 +1,5 @@
+import logging
+
 import threading
 from typing import List
 
@@ -6,6 +8,8 @@ import depthai as dai
 import numpy as np
 
 from utils.server import ThreadedHTTPServer, VideoStreamHandler
+
+logger = logging.getLogger(__name__)
 
 HTTP_SERVER_PORT = 8083
 
@@ -32,7 +36,7 @@ class MJPEGStreamer(dai.node.HostNode):
         th = threading.Thread(target=self.server.serve_forever)
         th.daemon = True
         th.start()
-        print("To view the MJPEG stream go to http://localhost:8083")
+        logger.info("To view the MJPEG stream go to http://localhost:8083")
 
         return self
 

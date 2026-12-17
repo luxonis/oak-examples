@@ -36,7 +36,7 @@ echo   DAI_NODES_VERSION   = %DAI_NODES_VERSION%
 echo ==========================================
 
 echo Creating virtual environment...
-python -m venv .venv
+py -%PYTHON_VERSION_ENV% -m venv .venv
 
 if errorlevel 1 (
     echo Failed to create virtual environment
@@ -47,6 +47,11 @@ REM Activate venv
 call .venv\Scripts\activate.bat
 adb root
 pip install -r tests/requirements.txt
+if errorlevel 1 exit /b 1
+python -m pip install nodeenv==1.12.0
+if errorlevel 1 exit /b 1
+python -m nodeenv --node=22.23.5 --python-virtualenv
+if errorlevel 1 exit /b 1
 
 echo Running tests...
 

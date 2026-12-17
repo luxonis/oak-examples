@@ -1,3 +1,5 @@
+import logging
+
 import depthai as dai
 import numpy as np
 import cv2
@@ -5,6 +7,8 @@ import cv2
 from depthai_nodes.utils import AnnotationHelper
 from depthai_nodes.node.utils.message_remapping import remap_message
 from .cuboid_fitter import CuboidFitter
+
+logger = logging.getLogger(__name__)
 
 
 class BoxProcessingNode(dai.node.ThreadedHostNode):
@@ -227,7 +231,7 @@ class BoxProcessingNode(dai.node.ThreadedHostNode):
                 )
                 points, colors = inPointCloud.getPointsRGB()
                 if points is None:
-                    print("AnnotationNode: Empty PCL points array.")
+                    logger.warning("AnnotationNode: Empty PCL points array.")
                     continue
 
                 width, height = inRGB.getWidth(), inRGB.getHeight()
@@ -270,7 +274,7 @@ class BoxProcessingNode(dai.node.ThreadedHostNode):
                 self.outputRGB.send(inRGB)
 
             except Exception as e:
-                print(
+                logger.info(
                     f"AnnotationNode: Error during processing frame (Seq {inRGB.getSequenceNum()}): {e}"
                 )
                 import traceback

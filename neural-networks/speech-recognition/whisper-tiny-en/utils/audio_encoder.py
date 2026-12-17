@@ -1,7 +1,11 @@
+import logging
+
 import depthai as dai
 import sounddevice as sd
 import numpy as np
 from whisper.audio import load_audio, log_mel_spectrogram, pad_or_trim
+
+logger = logging.getLogger(__name__)
 
 
 class AudioEncoder(dai.node.ThreadedHostNode):
@@ -12,7 +16,7 @@ class AudioEncoder(dai.node.ThreadedHostNode):
 
     def run(self) -> None:
         if self.audio_file:
-            print(f"Processing audio file: {self.audio_file}")
+            logger.info(f"Processing audio file: {self.audio_file}")
             audio = load_audio(self.audio_file)
             mel_spectrogram = self._process_audio_array(audio)
 
@@ -42,7 +46,7 @@ class AudioEncoder(dai.node.ThreadedHostNode):
             dtype="float32",
         )
         sd.wait()
-        print("Audio recording complete.")
+        logger.info("Audio recording complete.")
         return np.squeeze(audio)
 
     def handle_key_press(self, key: str) -> None:
@@ -52,7 +56,7 @@ class AudioEncoder(dai.node.ThreadedHostNode):
         key = chr(key)
 
         if key == "r":
-            print("Recording audio...")
+            logger.info("Recording audio...")
             audio = self._record_audio_array()
 
             mel_spectrogram = self._process_audio_array(audio)
