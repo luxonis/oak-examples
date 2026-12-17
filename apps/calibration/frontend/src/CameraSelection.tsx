@@ -102,6 +102,7 @@ export function CameraSelection({
 									to={DOCS.manualCalibration}
 									label="ToF calibration guide"
 									newTab
+									iconProps={{ color: 'inherit' }}
 								/>
 							) : null
 						}

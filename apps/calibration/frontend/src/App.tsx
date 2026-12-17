@@ -197,12 +197,14 @@ function DocsCard({
 						to={DOCS.dynamicCalibration}
 						label="Dynamic Calibration guide"
 						newTab
+						iconProps={{ color: 'inherit' }}
 					/>
 					{isFfc ? (
 						<ExternalLink
 							to={DOCS.ffcCalibration}
 							label="FFC calibration guide"
 							newTab
+							iconProps={{ color: 'inherit' }}
 						/>
 					) : null}
 				</div>
