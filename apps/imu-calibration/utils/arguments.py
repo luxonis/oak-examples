@@ -40,6 +40,12 @@ def initialize_argparser():
         / "imu_calibration_output",
         type=Path,
     )
+    parser.add_argument(
+        "--no-frontend", action="store_true", help="Use a separate frontend server."
+    )
+    parser.add_argument(
+        "--frontend-dir", help="Directory containing the built frontend index.html."
+    )
     args = parser.parse_args()
     if args.capture_seconds < 1.0:
         parser.error("--capture-seconds must be at least 1")

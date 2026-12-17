@@ -78,16 +78,18 @@ def _mounting_from_board(board: dict, imu_name: str, name: str) -> ImuMounting:
     sensors = list(board["board_config"]["imuExtrinsics"]["sensors"].values())
     if not sensors:
         raise LookupError(f"{name} has no IMU extrinsics")
-    # RVC2 reports the chip (BNO086, BMI270) and boards list both options; RVC4 reports a generic
-    # name ("accel"), and its boards list the accel/gyro chip first, before the magnetometer.
+    # RVC2 reports the chip (BNO086, BMI270); RVC4 reports a generic name ("accel"), and its
+    # boards list the accel/gyro chip first, before the magnetometer.
     sensor = next(
         (
             s
             for s in sensors
             if imu_name.startswith(s["name"]) or s["name"].startswith(imu_name)
         ),
-        sensors[0],
+        sensors[0] if imu_name == "accel" else None,
     )
+    if sensor is None:
+        raise LookupError(f"{name} does not list IMU {imu_name}")
     extrinsics = sensor["extrinsics"]
     translation = [float(extrinsics["specTranslation"][axis]) for axis in "xyz"]
     return ImuMounting(

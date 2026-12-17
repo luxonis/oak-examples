@@ -25,20 +25,21 @@ This is the reference for guided on-device IMU calibration: a six-pose static ca
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
 - `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` a device with an IMU and existing EEPROM calibration; a built frontend (`npm run build`) for peripheral mode; network access to GitHub for the depthai-boards lookup (optional)
+- `Requires:` a device with an IMU and existing EEPROM calibration; Node.js 22+ and a built frontend (`npm ci && npm run build`) for peripheral mode; network access to GitHub for the depthai-boards lookup (optional)
 - `Input:` `ACCELEROMETER_RAW`, `GYROSCOPE_RAW`, and `MAGNETOMETER_RAW` (when present) at 100 Hz; `CAM_A` camera
 - `Output:` `Camera` topic (H.264), `IMU State` / `IMU Action` services, JSON reports and EEPROM backups in `--output-dir`, flashed calibration
 - `Models:` none
-- `Visualizer / UI:` custom React frontend using `@luxonis/depthai-viewer-common`; served by `main.py` on port 8082 in peripheral mode and by the OAK agent in standalone mode
+- `Visualizer / UI:` custom React frontend using `@luxonis/depthai-viewer-common`; served by `depthai_nodes.runtime.serve_frontend` on port 8082 in peripheral mode and by the OAK agent in standalone mode
 
 ## Read First
 
-- [main.py](main.py): frontend server, device connection, mounting lookup, camera + IMU pipeline, service registration
+- [main.py](main.py): frontend hosting, device connection, mounting lookup, camera + IMU pipeline, service registration
 - [utils/calibrator_node.py](utils/calibrator_node.py): capture state machine, `state()` / `action()` service handlers, report and flash
 - [utils/calibration.py](utils/calibration.py): poses, gravity-magnitude fit, rotation extraction, sanity checks
 - [utils/device_info.py](utils/device_info.py): device and stored-calibration summary
 - [utils/board_config.py](utils/board_config.py): depthai-boards lookup and EEPROM fallback
 - [frontend/src/App.tsx](frontend/src/App.tsx): polling, sample buffer, layout, stored vs new curves
+- [frontend/src/panels.tsx](frontend/src/panels.tsx): pose, results, live check, and device cards
 - [frontend/src/api.ts](frontend/src/api.ts): service types, `applyCalibration`
 
 ## Architecture
@@ -53,6 +54,7 @@ This is the reference for guided on-device IMU calibration: a six-pose static ca
 ## Constraints
 
 - DepthAI applies `calibrated = Q @ (R @ raw) + b` (plus sign); RAW streams are sensor-native since DepthAI 3.6. Fitting on non-RAW streams would bake the current extrinsics into the result.
+- Poses are only checked against each other, so a wrong first pose gives a wrong `R` with no entry in `problems`. Only `specMatch` (against depthai-boards) catches it; it warns instead of blocking, because the board design can be wrong.
 - `setImuExtrinsics` rejects reflections, so `R` is restricted to det = +1.
 - Pose targets in `POSES` are in the camera RDF frame and must match the photos in [frontend/public/poses](frontend/public/poses).
 - Flashing is blocked when `ImuCalibration.problems` is non-empty, for example when a pose is more than 20 deg from the guide (wrong or mirrored pose).
@@ -60,7 +62,7 @@ This is the reference for guided on-device IMU calibration: a six-pose static ca
 - With six poses and six unknowns the magnitude fit is exact, so `fit_error` only shows non-convergence; check quality with the live `|g|` at orientations that were not captured.
 - Service callbacks run on the RemoteConnection thread; all node state is guarded by one lock.
 - Raw NV12 camera frames delayed IMU packets by about 2 s on RVC4 peripheral; keep the camera H.264-encoded.
-- RVC4 reports the IMU as `accel`, so board sensor matching falls back to the first listed sensor (the accel/gyro chip). BMI270 has no magnetometer, so it is not enabled there.
+- RVC4 reports the IMU as `accel`, so only there board sensor matching uses the first listed sensor (the accel/gyro chip); any other unlisted IMU falls back to the EEPROM mounting. BMI270 has no magnetometer, so it is not enabled there.
 - The frontend connects to the websocket on port 8765 of the page host; only one instance can run per host.
 
 ## Related Examples
@@ -71,7 +73,7 @@ This is the reference for guided on-device IMU calibration: a six-pose static ca
 
 ## Validation
 
-- `Run:` `cd frontend && npm install && npm run build`, then `python3 main.py` (peripheral) or `oakctl app run .` (RVC4 standalone)
+- `Run:` `cd frontend && npm ci && npm run build`, then `python3 main.py` (peripheral) or `oakctl app run .` (RVC4 standalone)
 - `Math self-check:` `python3 -m utils.calibration` (synthetic device with hand tilt; run it after changing `utils/calibration.py`)
-- `Success looks like:` the page shows the camera, moving IMU charts, and a filled device panel; captures advance through six poses; the results panel shows "All checks passed."; with the device still, the new `|gravity|` is about 9.81 m/s² and the new gyro means are about 0
+- `Success looks like:` the page shows the camera, moving IMU charts, and a filled device panel; captures advance through six poses; the results panel shows "The fit is good." without a rotation warning; with the device still, the new `|gravity|` is about 9.81 m/s² and the new gyro means are about 0
 - `Common failure meaning:` "Waiting for IMU data" for more than 10 s means the IMU is not streaming; "Wrong orientation" means the pose does not match the photo; an EEPROM-sourced translation means the depthai-boards lookup failed

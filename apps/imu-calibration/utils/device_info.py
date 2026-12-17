@@ -19,7 +19,9 @@ def read_device_info(device: dai.Device, mounting: ImuMounting) -> dict:
     calibration = device.readCalibration2()
     eeprom = calibration.getEepromData()
     imu = device.getConnectedIMU()
-    rotation = eeprom.imuExtrinsics.rotationMatrix or None
+    rotation = eeprom.imuExtrinsics.rotationMatrix
+    if not np.any(rotation):  # some devices store an all-zero matrix
+        rotation = None
     accelerometer = calibration.getAccelerometerCalibration() or None
     gyroscope = calibration.getGyroscopeCalibration() or None
     return {

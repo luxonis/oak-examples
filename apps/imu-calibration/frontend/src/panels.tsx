@@ -1,4 +1,12 @@
-import { Button } from '@luxonis/ui-components';
+import {
+	Alert,
+	Button,
+	Card,
+	Label,
+	NormalText,
+	Progress,
+	SubLabel,
+} from '@luxonis/ui-components';
 import type { ReactNode } from 'react';
 import {
 	type Action,
@@ -20,79 +28,77 @@ export interface LiveCheck {
 
 const fmt = (v: number, digits = 4) => (v >= 0 ? '+' : '') + v.toFixed(digits);
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Panel({ title, children }: { title: string; children: ReactNode }) {
 	return (
-		<div className="flex flex-col gap-2">
-			<h3 className="font-semibold">{title}</h3>
+		<Card
+			title={title}
+			variant="outline"
+			intent="white"
+			contentClassName="flex flex-col gap-3"
+		>
 			{children}
-		</div>
+		</Card>
 	);
 }
 
 function MatrixView({ label, matrix }: { label: string; matrix: Matrix }) {
 	return (
 		<div className="flex flex-col gap-1">
-			<span className="text-sm text-muted-foreground">{label}</span>
-			<pre className="rounded-md bg-muted px-3 py-2 font-mono text-xs leading-5">
+			<Label text={label} />
+			<SubLabel
+				font="monospace"
+				className="whitespace-pre rounded-md bg-muted px-3 py-2"
+			>
 				{matrix.map((row) => row.map((v) => fmt(v)).join('  ')).join('\n')}
-			</pre>
+			</SubLabel>
 		</div>
 	);
 }
 
-function Status({ ok, children }: { ok: boolean; children: ReactNode }) {
-	return (
-		<span className={`text-sm ${ok ? 'text-success' : 'text-warning'}`}>
-			{children}
-		</span>
-	);
-}
-
-export function PoseSection({
+export function PoseCard({
 	state,
 	act,
 }: { state: ImuState; act: (action: Action) => void }) {
 	const { pose, phase } = state;
 	const capturing = phase === 'capturing';
 	return (
-		<Section title={`Pose ${pose.index} of ${pose.count}`}>
-			<div className="h-1 rounded-full bg-muted">
-				<div
-					className="h-1 rounded-full bg-primary"
-					style={{ width: `${((pose.index - 1) / pose.count) * 100}%` }}
-				/>
-			</div>
+		<Panel title={`Pose ${pose.index} of ${pose.count}`}>
+			<Progress
+				aria-label="Poses captured"
+				value={pose.index - 1}
+				max={pose.count}
+			/>
 			<img
-				src={`poses/${pose.index}.jpg`}
+				src={`poses/${pose.index}.webp`}
 				alt={`Pose ${pose.index}`}
 				className="w-full rounded-md border border-border"
 			/>
-			<p className="text-sm">{pose.instruction}</p>
+			<NormalText text={pose.instruction} />
 			{capturing ? (
 				<div className="flex flex-col gap-1">
-					<Status ok>
-						Capturing {Math.round(state.progress * 100)}%, hold still.
-					</Status>
-					<div className="h-1 rounded-full bg-muted">
-						<div
-							className="h-1 rounded-full bg-success"
-							style={{ width: `${state.progress * 100}%` }}
-						/>
-					</div>
+					<Label
+						color="success"
+						text={`Capturing ${Math.round(state.progress * 100)}%, hold still.`}
+					/>
+					<Progress
+						aria-label="Capture progress"
+						value={state.progress * 100}
+						color="success"
+					/>
 				</div>
 			) : !state.imuReady ? (
-				<span className="text-sm text-muted-foreground">
-					Waiting for IMU data...
-				</span>
+				<Label text="Waiting for IMU data..." />
 			) : (
 				<div className="flex flex-col">
-					<Status ok={state.still}>
-						{state.still ? 'Device is still.' : 'Device is moving.'}
-					</Status>
+					<Label
+						color={state.still ? 'success' : 'warning'}
+						text={state.still ? 'Device is still.' : 'Device is moving.'}
+					/>
 					{pose.index > 1 && (
-						<Status ok={!state.orientationError}>
-							{state.orientationError ?? 'Orientation matches the guide.'}
-						</Status>
+						<Label
+							color={state.orientationError ? 'warning' : 'success'}
+							text={state.orientationError ?? 'Orientation matches the guide.'}
+						/>
 					)}
 				</div>
 			)}
@@ -114,51 +120,58 @@ export function PoseSection({
 				</Button>
 			</div>
 			{state.message && (
-				<p className="text-sm text-destructive">{state.message}</p>
+				<Alert intent="error" variant="light" description={state.message} />
 			)}
-		</Section>
+			<SubLabel text="Nothing is written to the device until you press Flash after the last pose." />
+		</Panel>
 	);
 }
 
-export function ResultsSection({
+/** Keyed by `specMatch`. The poses are only checked against each other, so a wrong first pose passes the fit. */
+const ROTATION_WARNING: Record<string, string> = {
+	true: '',
+	false:
+		'The rotation differs from the board design. Did you start in pose 1 as in the photo?',
+	null: 'The rotation could not be checked against the board design. Make sure pose 1 matched the photo.',
+};
+
+export function ResultsCard({
 	result,
 	device,
 	message,
-	messageOk,
 	act,
 }: {
 	result: CalibrationResult;
 	device: DeviceInfo;
 	message: string;
-	messageOk: boolean;
 	act: (action: Action) => void;
 }) {
+	const rotationWarning = ROTATION_WARNING[String(result.specMatch)];
 	const flash = () => {
-		if (window.confirm(`Flash the new IMU calibration to ${device.name}?`)) {
+		const question = `Flash the new IMU calibration to ${device.name}?`;
+		if (window.confirm([rotationWarning, question].join(' ').trim())) {
 			act('flash');
 		}
 	};
 	return (
-		<Section title="Results">
+		<Panel title="Results">
 			{result.problems.length ? (
 				result.problems.map((p) => (
-					<p key={p} className="text-sm text-destructive">
-						{p}
-					</p>
+					<Alert key={p} intent="error" variant="light" description={p} />
 				))
 			) : (
-				<p className="text-sm text-success">
-					All checks passed. Tilt the device to any angle: the new |g| should
-					stay at {GRAVITY.toFixed(2)} m/s².
-				</p>
+				<Alert
+					intent="success"
+					variant="light"
+					description={`The fit is good. Tilt the device to any angle: the new |g| should stay at ${GRAVITY.toFixed(2)} m/s².`}
+				/>
+			)}
+			{rotationWarning && (
+				<Alert intent="warning" variant="light" description={rotationWarning} />
 			)}
 			<MatrixView
 				label={`IMU → ${device.socket} rotation${
-					result.specMatch === null
-						? ''
-						: result.specMatch
-							? ' (matches depthai-boards)'
-							: ' (differs from depthai-boards)'
+					result.specMatch ? ' (matches depthai-boards)' : ''
 				}`}
 				matrix={result.rotation}
 			/>
@@ -170,10 +183,11 @@ export function ResultsSection({
 				label="Gyroscope bias b, rad/s"
 				matrix={[result.gyroscope.map((row) => row[3])]}
 			/>
-			<span className="text-sm text-muted-foreground">
-				Pose tilt vs guide:{' '}
-				{result.poseTilts.map((t) => `${t.toFixed(1)}°`).join(', ')}
-			</span>
+			<Label
+				text={`Pose tilt vs guide: ${result.poseTilts
+					.map((t) => `${t.toFixed(1)}°`)
+					.join(', ')}`}
+			/>
 			<div className="flex gap-2">
 				<Button
 					className="flex-1"
@@ -191,17 +205,18 @@ export function ResultsSection({
 				</Button>
 			</div>
 			{message && (
-				<p
-					className={`break-all text-sm ${messageOk ? 'text-success' : 'text-destructive'}`}
-				>
-					{message}
-				</p>
+				<Alert
+					intent={result.flashed ? 'success' : 'error'}
+					variant="light"
+					bodyClassName="break-all"
+					description={message}
+				/>
 			)}
-		</Section>
+		</Panel>
 	);
 }
 
-export function LiveCheckSection({
+export function LiveCheckCard({
 	stored,
 	preview,
 	flashed,
@@ -210,31 +225,28 @@ export function LiveCheckSection({
 	if (preview) columns.push([flashed ? 'New (flashed)' : 'New', preview]);
 	const rows: [string, string, (c: LiveCheck) => string][] = [
 		[
-			'|g|',
+			'|g|, m/s²',
 			GRAVITY.toFixed(2),
 			(c) => (c.gravity ? norm(c.gravity).toFixed(3) : '-'),
 		],
 		...(['x', 'y', 'z'] as const).map(
 			(axis, i): [string, string, (c: LiveCheck) => string] => [
-				`Gyro ${axis}`,
+				`Gyro ${axis}, rad/s`,
 				'0',
 				(c) => (c.gyro ? fmt(c.gyro[i]) : '-'),
 			],
 		),
 	];
 	return (
-		<Section title="Live check">
-			<p className="text-sm text-muted-foreground">
-				Mean of the last second. Keep the device still.
-			</p>
-			<table className="w-full text-sm">
+		<Panel title="Live check">
+			<SubLabel text="Mean of the last second. Keep the device still." />
+			<table className="w-full text-left">
 				<thead>
-					<tr className="text-left text-muted-foreground">
-						<th className="font-normal" />
-						<th className="font-normal">Target</th>
-						{columns.map(([name]) => (
-							<th key={name} className="font-normal">
-								{name}
+					<tr>
+						<th aria-label="Quantity" />
+						{['Target', ...columns.map(([name]) => name)].map((name) => (
+							<th key={name}>
+								<Label text={name} />
 							</th>
 						))}
 					</tr>
@@ -242,34 +254,36 @@ export function LiveCheckSection({
 				<tbody>
 					{rows.map(([label, target, value]) => (
 						<tr key={label}>
-							<td>{label}</td>
-							<td className="font-mono text-muted-foreground">{target}</td>
+							<td>
+								<Label text={label} />
+							</td>
+							<td>
+								<Label font="monospace" text={target} />
+							</td>
 							{columns.map(([name, check]) => (
-								<td key={name} className="font-mono">
-									{value(check)}
+								<td key={name}>
+									<Label font="monospace" color="normal" text={value(check)} />
 								</td>
 							))}
 						</tr>
 					))}
 				</tbody>
 			</table>
-		</Section>
+		</Panel>
 	);
 }
 
-const STATUS: Record<CalibrationStatus | 'flashed', [string, string]> = {
-	flashed: ['In EEPROM', 'text-success'],
-	calibrated: ['Calibrated', 'text-success'],
-	default: ['Default (uncalibrated)', 'text-warning'],
-	missing: ['Missing', 'text-destructive'],
+const STATUS: Record<
+	CalibrationStatus | 'flashed',
+	{ text: string; color: 'success' | 'warning' | 'error' }
+> = {
+	flashed: { text: 'In EEPROM', color: 'success' },
+	calibrated: { text: 'Calibrated', color: 'success' },
+	default: { text: 'Default (uncalibrated)', color: 'warning' },
+	missing: { text: 'Missing', color: 'error' },
 };
 
-function StatusText({ status }: { status: CalibrationStatus | 'flashed' }) {
-	const [label, color] = STATUS[status];
-	return <span className={color}>{label}</span>;
-}
-
-export function DeviceSidebar({ device }: { device: DeviceInfo }) {
+export function DeviceCard({ device }: { device: DeviceInfo }) {
 	const rows: [string, ReactNode][] = [
 		['Device', device.name],
 		['Device ID', device.id],
@@ -278,44 +292,40 @@ export function DeviceSidebar({ device }: { device: DeviceInfo }) {
 		['Board', `${device.boardName} ${device.boardRev}`],
 		['IMU', device.imu],
 		['IMU firmware', device.imuFirmware],
-		['Magnetometer', device.magnetometer ? 'Yes' : 'No'],
-	];
-	const calibration: [string, ReactNode][] = [
-		['IMU extrinsics', <StatusText key="e" status={device.extrinsics} />],
-		['Accelerometer', <StatusText key="a" status={device.accelerometer} />],
-		['Gyroscope', <StatusText key="g" status={device.gyroscope} />],
+		['IMU extrinsics', <Label key="e" {...STATUS[device.extrinsics]} />],
+		['Accelerometer', <Label key="a" {...STATUS[device.accelerometer]} />],
+		['Gyroscope', <Label key="g" {...STATUS[device.gyroscope]} />],
 		['Extrinsics to', device.socket],
 		[
 			'Translation (cm)',
 			device.translationCm.map((v) => v.toFixed(2)).join(', '),
 		],
+		['Translation source', device.mountingSource],
 	];
-	const list = (items: [string, ReactNode][]) => (
-		<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-			{items.map(([label, value]) => (
-				<div key={label} className="contents">
-					<dt className="text-muted-foreground">{label}</dt>
-					<dd className="break-all">{value}</dd>
-				</div>
-			))}
-		</dl>
-	);
 	return (
-		<>
-			<h2 className="text-xl font-bold">Device</h2>
-			{list(rows)}
-			<Section title="Stored IMU calibration">
-				{list(calibration)}
-				<p className="text-xs text-muted-foreground">
-					Translation source: {device.mountingSource}
-				</p>
-				{device.calibration.rotation && (
-					<MatrixView
-						label="IMU rotation"
-						matrix={device.calibration.rotation}
-					/>
-				)}
-			</Section>
-		</>
+		<Panel title="Device and stored calibration">
+			<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+				{rows.map(([label, value]) => (
+					<div key={label} className="contents">
+						<dt>
+							<Label text={label} />
+						</dt>
+						<dd className="break-all">
+							{typeof value === 'string' ? (
+								<Label color="normal" text={value} />
+							) : (
+								value
+							)}
+						</dd>
+					</div>
+				))}
+			</dl>
+			{device.calibration.rotation && (
+				<MatrixView
+					label="Stored IMU rotation"
+					matrix={device.calibration.rotation}
+				/>
+			)}
+		</Panel>
 	);
 }

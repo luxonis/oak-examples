@@ -11,6 +11,7 @@ not that each pose is exactly axis-aligned, so a device held a few degrees off d
 bias the result.
 """
 
+import logging
 from dataclasses import dataclass
 from itertools import permutations, product
 from typing import List, Optional, Sequence, Tuple
@@ -23,6 +24,7 @@ MAX_FIT_ERROR = 0.05  # m/s^2; above this the magnitude fit did not converge
 MAX_SCALE_CORRECTION = 0.1  # max |scale - 1| per axis
 MAX_ACCEL_BIAS = 2.0  # m/s^2
 MAX_GYRO_BIAS = 0.1  # rad/s
+MAX_GYRO_SPREAD = 0.02  # rad/s; a true bias is the same in every pose
 FIT_ITERATIONS = 30
 
 
@@ -39,7 +41,10 @@ POSES = (
         "Place the camera in its natural orientation (tripod mount down), looking forward.",
         (0, -1, 0),
     ),
-    Pose("Rotate counter clockwise 90 degrees, still facing forward.", (-1, 0, 0)),
+    Pose(
+        "Rotate counter clockwise 90 degrees (seen from the front of the camera), still facing forward.",
+        (-1, 0, 0),
+    ),
     Pose(
         "Rotate counter clockwise another 90 degrees until the camera is upside down.",
         (0, 1, 0),
@@ -65,7 +70,7 @@ class ImuCalibration:
 def _find_problems(
     scale: np.ndarray,
     accel_bias: np.ndarray,
-    gyro_bias: np.ndarray,
+    gyro_means: np.ndarray,
     pose_tilts: np.ndarray,
     fit_error: float,
 ) -> List[str]:
@@ -82,9 +87,14 @@ def _find_problems(
         problems.append("Accelerometer scale correction is larger than 10%.")
     if np.linalg.norm(accel_bias) > MAX_ACCEL_BIAS:
         problems.append(f"Accelerometer bias is larger than {MAX_ACCEL_BIAS} m/s^2.")
-    if np.linalg.norm(gyro_bias) > MAX_GYRO_BIAS:
+    if np.linalg.norm(gyro_means.mean(axis=0)) > MAX_GYRO_BIAS:
         problems.append(
             f"Gyroscope bias is larger than {MAX_GYRO_BIAS} rad/s; was the device moving?"
+        )
+    # A slow turn about the vertical axis leaves gravity, and so the accelerometer, unchanged.
+    if np.ptp(gyro_means, axis=0).max() > MAX_GYRO_SPREAD:
+        problems.append(
+            "The gyroscope readings differ between poses; was the device turning?"
         )
     return problems
 
@@ -163,7 +173,7 @@ def calibrate(accel_means: np.ndarray, gyro_means: np.ndarray) -> ImuCalibration
         gyroscope=np.hstack([np.eye(3), gyro_bias[:, None]]),
         pose_tilts=pose_tilts,
         fit_error=fit_error,
-        problems=_find_problems(scale, accel_bias, gyro_bias, pose_tilts, fit_error),
+        problems=_find_problems(scale, accel_bias, gyro_means, pose_tilts, fit_error),
     )
 
 
@@ -200,4 +210,8 @@ if __name__ == "__main__":
         assert abs(np.linalg.norm(q @ (result.rotation @ raw) + b) - GRAVITY) < 1e-6
     mirrored = means[[0, 3, 2, 1, 4, 5]]  # poses rotated clockwise instead
     assert calibrate(mirrored, np.zeros((len(POSES), 3))).problems
-    print("calibration self-check passed")
+    turning = np.zeros((len(POSES), 3))
+    turning[2, 1] = 0.05  # slow turn during one pose
+    assert calibrate(means, turning).problems
+    logging.basicConfig(level=logging.INFO)
+    logging.info("calibration self-check passed")

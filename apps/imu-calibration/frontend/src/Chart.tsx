@@ -1,7 +1,8 @@
+import { Label, SubLabel } from '@luxonis/ui-components';
 import { useEffect, useRef } from 'react';
 import type { Vec3 } from './api.ts';
 
-const AXIS_COLORS = ['#ef4444', '#22c55e', '#3b82f6'];
+const AXIS_COLORS = ['--lux-destructive', '--lux-success', '--lux-primary'];
 
 export interface Series {
 	values: Vec3[];
@@ -40,6 +41,9 @@ export function Chart({
 		ctx.scale(dpr, dpr);
 		ctx.clearRect(0, 0, width, height);
 
+		const theme = getComputedStyle(canvas);
+		const color = (name: string) => theme.getPropertyValue(name).trim();
+
 		const all = series.flatMap((s) => s.values.flat());
 		if (!all.length) return;
 		let lo = Math.min(...all);
@@ -55,7 +59,7 @@ export function Chart({
 			ctx.setLineDash(s.dashed ? [5, 4] : []);
 			ctx.globalAlpha = s.dashed ? 0.5 : 1;
 			for (let axis = 0; axis < 3; axis++) {
-				ctx.strokeStyle = AXIS_COLORS[axis];
+				ctx.strokeStyle = color(AXIS_COLORS[axis]);
 				ctx.beginPath();
 				const offset = width - (s.values.length - 1) * step;
 				s.values.forEach((v, i) => {
@@ -67,14 +71,16 @@ export function Chart({
 		ctx.setLineDash([]);
 		ctx.globalAlpha = 1;
 		// Range labels go last, on a backdrop, so they stay readable over the traces.
-		ctx.font = '11px sans-serif';
+		ctx.font = `11px ${theme.fontFamily}`;
 		for (const [text, top] of [
 			[hi.toFixed(2), 0],
 			[lo.toFixed(2), height - 15],
 		] as const) {
-			ctx.fillStyle = 'rgba(255,255,255,0.85)';
+			ctx.globalAlpha = 0.85;
+			ctx.fillStyle = color('--lux-background');
 			ctx.fillRect(0, top, ctx.measureText(text).width + 8, 15);
-			ctx.fillStyle = '#6b7280';
+			ctx.globalAlpha = 1;
+			ctx.fillStyle = color('--lux-muted-foreground');
 			ctx.fillText(text, 4, top + 11);
 		}
 	}, [series, window, minSpan]);
@@ -82,25 +88,25 @@ export function Chart({
 	return (
 		<section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-md border border-border bg-background">
 			<header className="flex flex-wrap items-center justify-between gap-x-3 border-b border-border px-3 py-2">
-				<span className="text-sm font-semibold">
-					{title}{' '}
-					<span className="font-normal text-muted-foreground">({unit})</span>
+				<span className="flex items-baseline gap-1">
+					<Label text={title} />
+					<SubLabel text={`(${unit})`} />
 				</span>
-				<span className="flex gap-2 text-xs text-muted-foreground">
+				<span className="flex gap-2">
 					{['x', 'y', 'z'].map((axis, i) => (
 						<span key={axis} className="flex items-center gap-1">
 							<span
 								className="h-0.5 w-3"
-								style={{ backgroundColor: AXIS_COLORS[i] }}
+								style={{ backgroundColor: `var(${AXIS_COLORS[i]})` }}
 							/>
-							{axis}
+							<SubLabel text={axis} />
 						</span>
 					))}
 				</span>
 			</header>
 			{placeholder ? (
-				<div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-					{placeholder}
+				<div className="flex flex-1 items-center justify-center">
+					<Label text={placeholder} />
 				</div>
 			) : (
 				<div className="min-h-0 flex-1 p-2">

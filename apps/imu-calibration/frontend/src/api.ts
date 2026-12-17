@@ -52,7 +52,6 @@ export interface ImuState {
 	still: boolean;
 	orientationError: string | null;
 	message: string;
-	messageOk: boolean;
 	samples: Sample[];
 	device: DeviceInfo;
 	result: CalibrationResult | null;

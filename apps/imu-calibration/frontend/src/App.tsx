@@ -1,6 +1,7 @@
 import { Streams, useDaiConnection } from '@luxonis/depthai-viewer-common';
-import { Switch } from '@luxonis/ui-components';
+import { Label, Switch } from '@luxonis/ui-components';
 import { useEffect, useRef, useState } from 'react';
+import { AppShell, LoadingState } from './AppShell.tsx';
 import { Chart, type Series } from './Chart.tsx';
 import {
 	type Action,
@@ -14,11 +15,11 @@ import {
 	meanVec,
 } from './api.ts';
 import {
-	DeviceSidebar,
+	DeviceCard,
 	type LiveCheck,
-	LiveCheckSection,
-	PoseSection,
-	ResultsSection,
+	LiveCheckCard,
+	PoseCard,
+	ResultsCard,
 } from './panels.tsx';
 
 const WINDOW = 250; // graph samples (10 s at 25 Hz), matches the backend buffer
@@ -27,7 +28,12 @@ const POLL_MS = 100;
 
 type Calibration = StoredCalibration | CalibrationResult;
 
-function calibrated(rows: Sample[], cal: Calibration) {
+interface Calibrated {
+	accel: Vec3[];
+	gyro: Vec3[];
+}
+
+function calibrated(rows: Sample[], cal: Calibration): Calibrated {
 	return {
 		accel: rows.map((r) =>
 			applyCalibration(cal.rotation, cal.accelerometer, r.accel),
@@ -38,7 +44,7 @@ function calibrated(rows: Sample[], cal: Calibration) {
 	};
 }
 
-function liveCheck(c: { accel: Vec3[]; gyro: Vec3[] }): LiveCheck {
+function liveCheck(c: Calibrated): LiveCheck {
 	return {
 		gravity: meanVec(c.accel.slice(-CHECK_SAMPLES)),
 		gyro: meanVec(c.gyro.slice(-CHECK_SAMPLES)),
@@ -81,30 +87,69 @@ function App() {
 	const act = (action: Action) =>
 		callService(daiConnection, 'IMU Action', { action });
 
-	return state ? (
-		<Dashboard state={state} rows={rows} act={act} connected={connected} />
-	) : (
-		<main className="flex h-screen w-screen items-center justify-center text-sm text-muted-foreground">
-			{connected ? 'Waiting for the device...' : 'Connecting...'}
-		</main>
+	const stored = state && calibrated(rows, state.device.calibration);
+	const preview = state?.result ? calibrated(rows, state.result) : null;
+
+	return (
+		<AppShell
+			title="IMU Calibration"
+			streams={
+				state ? (
+					<Streams defaultTopics={['Camera']} allowedTopics={['Camera']} />
+				) : (
+					<LoadingState
+						title={connected ? 'Waiting for the device' : 'Connecting'}
+					/>
+				)
+			}
+			below={
+				stored && (
+					<Charts
+						rows={rows}
+						stored={stored}
+						preview={preview}
+						magnetometer={state.device.magnetometer}
+					/>
+				)
+			}
+		>
+			{stored && (
+				<>
+					{state.result ? (
+						<ResultsCard
+							result={state.result}
+							device={state.device}
+							message={state.message}
+							act={act}
+						/>
+					) : (
+						<PoseCard state={state} act={act} />
+					)}
+					<LiveCheckCard
+						stored={liveCheck(stored)}
+						preview={preview && liveCheck(preview)}
+						flashed={state.result?.flashed ?? false}
+					/>
+					<DeviceCard device={state.device} />
+				</>
+			)}
+		</AppShell>
 	);
 }
 
-function Dashboard({
-	state,
+function Charts({
 	rows,
-	act,
-	connected,
+	stored,
+	preview,
+	magnetometer,
 }: {
-	state: ImuState;
 	rows: Sample[];
-	act: (action: Action) => void;
-	connected: boolean;
+	stored: Calibrated;
+	preview: Calibrated | null;
+	magnetometer: boolean;
 }) {
 	const [showStored, setShowStored] = useState(true);
 	const [showNew, setShowNew] = useState(true);
-	const stored = calibrated(rows, state.device.calibration);
-	const preview = state.result ? calibrated(rows, state.result) : null;
 
 	const series = (key: 'accel' | 'gyro'): Series[] => {
 		const out: Series[] = [];
@@ -116,109 +161,54 @@ function Dashboard({
 	};
 
 	return (
-		<main className="flex h-screen w-screen flex-row gap-6 p-6">
-			<aside className="flex max-h-full w-[280px] shrink-0 flex-col gap-5 overflow-y-auto pr-2 text-left">
-				<DeviceSidebar device={state.device} />
-			</aside>
-
-			<div className="w-0.5 shrink-0 bg-border" />
-
-			<div className="flex min-w-0 flex-1 flex-col gap-4">
-				<div className="relative min-h-0 flex-[3] overflow-hidden">
-					<Streams defaultTopics={['Camera']} allowedTopics={['Camera']} />
+		<>
+			{preview && (
+				<div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+					<span className="flex items-center gap-2">
+						<Label id="show-stored" text="Stored calibration (dashed)" />
+						<Switch
+							aria-labelledby="show-stored"
+							value={showStored}
+							onChange={setShowStored}
+							showActiveLabelOnly
+						/>
+					</span>
+					<span className="flex items-center gap-2">
+						<Label id="show-new" text="New calibration (solid)" />
+						<Switch
+							aria-labelledby="show-new"
+							value={showNew}
+							onChange={setShowNew}
+							showActiveLabelOnly
+						/>
+					</span>
 				</div>
-				{preview && (
-					<div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-						<span className="flex items-center gap-2 whitespace-nowrap">
-							Stored calibration (dashed)
-							<Switch
-								value={showStored}
-								onChange={setShowStored}
-								showActiveLabelOnly
-							/>
-						</span>
-						<span className="flex items-center gap-2 whitespace-nowrap">
-							New calibration (solid)
-							<Switch
-								value={showNew}
-								onChange={setShowNew}
-								showActiveLabelOnly
-							/>
-						</span>
-					</div>
-				)}
-				<div className="grid min-h-0 flex-[2] auto-rows-[minmax(150px,1fr)] grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 overflow-y-auto">
-					<Chart
-						title="Accelerometer"
-						unit="m/s²"
-						series={series('accel')}
-						window={WINDOW}
-						minSpan={1}
-					/>
-					<Chart
-						title="Gyroscope"
-						unit="rad/s"
-						series={series('gyro')}
-						window={WINDOW}
-						minSpan={0.05}
-					/>
-					<Chart
-						title="Magnetometer"
-						unit="µT"
-						series={[{ values: rows.map((r) => r.mag) }]}
-						window={WINDOW}
-						minSpan={5}
-						placeholder={
-							state.device.magnetometer
-								? undefined
-								: 'No magnetometer on this IMU'
-						}
-					/>
-				</div>
-			</div>
-
-			<div className="w-0.5 shrink-0 bg-border" />
-
-			<aside className="flex max-h-full w-[380px] shrink-0 flex-col gap-5 overflow-y-auto pr-2 text-left">
-				<h1 className="text-2xl font-bold">IMU Calibration</h1>
-				<p className="text-sm text-muted-foreground">
-					Place the device in six poses to compute the IMU rotation,
-					accelerometer scale and bias, and gyroscope bias. Nothing is written
-					to the device until you press Flash.
-				</p>
-
-				{state.result ? (
-					<ResultsSection
-						result={state.result}
-						device={state.device}
-						message={state.message}
-						messageOk={state.messageOk}
-						act={act}
-					/>
-				) : (
-					<PoseSection state={state} act={act} />
-				)}
-
-				<LiveCheckSection
-					stored={liveCheck(stored)}
-					preview={preview && liveCheck(preview)}
-					flashed={state.result?.flashed ?? false}
+			)}
+			<div className="grid auto-rows-[220px] grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+				<Chart
+					title="Accelerometer"
+					unit="m/s²"
+					series={series('accel')}
+					window={WINDOW}
+					minSpan={1}
 				/>
-
-				<div
-					className={`mt-auto flex items-center gap-2 border-t border-border pt-4 text-sm ${
-						connected ? 'text-success' : 'text-destructive'
-					}`}
-				>
-					<div
-						className={`h-3 w-3 rounded-full ${
-							connected ? 'bg-success' : 'bg-destructive'
-						}`}
-					/>
-					<span>{connected ? 'Connected to device' : 'Disconnected'}</span>
-				</div>
-			</aside>
-		</main>
+				<Chart
+					title="Gyroscope"
+					unit="rad/s"
+					series={series('gyro')}
+					window={WINDOW}
+					minSpan={0.05}
+				/>
+				<Chart
+					title="Magnetometer"
+					unit="µT"
+					series={[{ values: rows.map((r) => r.mag) }]}
+					window={WINDOW}
+					minSpan={5}
+					placeholder={magnetometer ? undefined : 'No magnetometer on this IMU'}
+				/>
+			</div>
+		</>
 	);
 }
 

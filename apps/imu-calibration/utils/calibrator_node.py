@@ -1,4 +1,5 @@
 import json
+import logging
 import threading
 import time
 from collections import deque
@@ -12,6 +13,8 @@ import numpy as np
 from utils.board_config import ImuMounting
 from utils.calibration import POSES, ImuCalibration, calibrate, orientation_error
 from utils.device_info import read_device_info
+
+logger = logging.getLogger(__name__)
 
 IMU_RATE_HZ = 100
 GRAPH_DECIMATION = 4  # every 4th packet -> 25 Hz to the frontend graph
@@ -74,17 +77,16 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
             with self._lock:
                 for packet in imu_data.packets:
                     self._ingest(packet)
-                if (
-                    self._capture_start is not None
-                    and dai.Clock.now() >= self._capture_start + self._capture_duration
-                ):
-                    self._finish_capture()
 
     def _ingest(self, packet: dai.IMUPacket) -> None:
         a, g, m = packet.acceleroMeter, packet.gyroscope, packet.magneticField
         self._recent.append((a.x, a.y, a.z))
-        if self._capturing(a.getTimestamp()):
+        # Packet time, not arrival time: a lagging link must not shorten the capture.
+        start, now = self._capture_start, a.getTimestamp()
+        if start is not None and now >= start:
             self._samples.append((a.x, a.y, a.z, g.x, g.y, g.z))
+            if now >= start + self._capture_duration:
+                self._finish_capture()
         self._packets += 1
         if self._packets % GRAPH_DECIMATION == 0:
             self._graph.append(
@@ -95,10 +97,6 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
                     "mag": _vec(m),
                 }
             )
-
-    def _capturing(self, timestamp: timedelta) -> bool:
-        start = self._capture_start
-        return start is not None and start <= timestamp < start + self._capture_duration
 
     def _imu_ready(self) -> bool:
         # The IMU can take a few seconds to start streaming after pipeline start (seen on RVC4).
@@ -126,10 +124,10 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
                 "still": recent is not None and _is_still(recent),
                 "orientationError": orientation,
                 "message": self._message,
-                "messageOk": self._flashed,
                 "samples": [s for s in self._graph if s["seq"] > since],
                 "device": self._device_info,
-                "result": self._result_json(),
+                "result": self._result
+                and {**self._calibration_dict(), "flashed": self._flashed},
             }
 
     def _phase(self) -> str:
@@ -167,17 +165,19 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
         elapsed = max(timedelta(0), dai.Clock.now() - self._capture_start)
         return min(1.0, elapsed / self._capture_duration)
 
-    def _result_json(self) -> Optional[dict]:
-        result = self._result
-        if result is None:
-            return None
-        spec = self._mounting.spec_rotation
+    def _calibration_dict(self) -> dict:
+        result, spec = self._result, self._mounting.spec_rotation
         return {
-            **_calibration_dict(result),
+            "rotation": result.rotation.tolist(),
+            "accelerometer": result.accelerometer.tolist(),
+            "gyroscope": result.gyroscope.tolist(),
+            "poseTilts": result.pose_tilts.tolist(),
+            "fitError": result.fit_error,
+            "problems": result.problems,
+            # Poses are only checked against each other, so a wrong first pose shows up only here.
             "specMatch": None
             if spec is None
             else bool(np.allclose(result.rotation, spec)),
-            "flashed": self._flashed,
         }
 
     def _finish_capture(self) -> None:
@@ -209,7 +209,10 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
                     "The fit failed on these poses. Capture the last pose again."
                 )
                 return
-            self._save_report()
+            try:
+                self._save_report()
+            except OSError as e:
+                self._message = f"Report not saved: {e}"
 
     def _save_report(self) -> None:
         self._output_dir.mkdir(parents=True, exist_ok=True)
@@ -218,10 +221,10 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
             "mountingSource": self._mounting.source,
             "poseAccelerometerMeans": np.asarray(self._accel_means).tolist(),
             "poseGyroscopeMeans": np.asarray(self._gyro_means).tolist(),
-            **_calibration_dict(self._result),
+            **self._calibration_dict(),
         }
         path.write_text(json.dumps(report, indent=2))
-        print(f"Saved calibration report to {path}")
+        logger.info("Saved calibration report to %s", path)
 
     def _flash(self) -> None:
         result, mounting = self._result, self._mounting
@@ -232,7 +235,8 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
                 self._output_dir
                 / f"calibration_backup_{datetime.now():%Y%m%d_%H%M%S}.json"
             ).resolve()
-            calibration.eepromToJsonFile(str(backup))
+            # Not eepromToJsonFile: it returns True even when the write failed.
+            backup.write_text(json.dumps(calibration.eepromToJson(), indent=2))
             calibration.setAccelerometerCalibration(result.accelerometer.tolist())
             calibration.setGyroscopeCalibration(result.gyroscope.tolist())
             calibration.setImuExtrinsics(
@@ -242,25 +246,14 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
                 mounting.spec_translation_cm,
             )
             self._device.flashCalibration(calibration)
-        except RuntimeError as e:
+        except (OSError, RuntimeError) as e:
             self._message = f"Flash failed: {e}"
             return
         self._flashed = True
         self._message = f"Flashed. Previous calibration saved to {backup}"
         # The flashed values become the "old" calibration the frontend compares against.
         self._device_info = read_device_info(self._device, mounting)
-        print(self._message)
-
-
-def _calibration_dict(result: ImuCalibration) -> dict:
-    return {
-        "rotation": result.rotation.tolist(),
-        "accelerometer": result.accelerometer.tolist(),
-        "gyroscope": result.gyroscope.tolist(),
-        "poseTilts": result.pose_tilts.tolist(),
-        "fitError": result.fit_error,
-        "problems": result.problems,
-    }
+        logger.info(self._message)
 
 
 def _vec(v) -> List[float]:
