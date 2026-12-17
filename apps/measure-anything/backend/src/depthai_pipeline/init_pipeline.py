@@ -1,5 +1,5 @@
-from datetime import timedelta
 import os
+from datetime import timedelta
 
 import cv2
 import depthai as dai
@@ -10,22 +10,31 @@ from depthai_nodes.node import (
     PlaneCalibrationConfig,
     SupportPlaneCalibrator,
 )
+from measurement.storage_node import StorageHostNode
+from util.replay import load_replay_calibration
 
 from depthai_pipeline.geometry import DEPTH_SIZE
 from depthai_pipeline.nodes import BenchmarkLogger, MeasurementController
 from depthai_pipeline.preview import PreviewRendererNode
-from measurement.storage_node import StorageHostNode
-from util.replay import load_replay_calibration
 
 RGB_SIZE = (2000, 1500)
 MONO_SIZE = (1280, 800)
-DEFAULT_FPS = 10
+DEFAULT_FPS = 12
 
 
-def init_pipeline(pipeline, fps, evidence, store):
+def _host_benchmark(pipeline):
+    benchmark = pipeline.create(dai.node.BenchmarkIn)
+    benchmark.setRunOnHost(True)
+    benchmark.sendReportEveryNMessages(1)
+    benchmark.logReportsAsWarnings(False)
+    return benchmark
+
+
+def init_pipeline(pipeline, fps, evidence, store, workers=1):
     replay_calibration = load_replay_calibration(os.environ.get("DEPTHAI_REPLAY"))
     profile = {
         "configured_fps": fps,
+        "detector_workers": workers,
         "rgb": RGB_SIZE,
         "left": MONO_SIZE,
         "right": MONO_SIZE,
@@ -37,7 +46,11 @@ def init_pipeline(pipeline, fps, evidence, store):
         "opencv_threads": cv2.getNumThreads(),
     }
     controller = pipeline.create(
-        MeasurementController, profile=profile, evidence=evidence, store=store
+        MeasurementController,
+        profile=profile,
+        evidence=evidence,
+        store=store,
+        workers=workers,
     )
     storage = pipeline.create(StorageHostNode, store=store)
     controller.history_jobs.link(storage.inputJobs)
@@ -110,20 +123,24 @@ def init_pipeline(pipeline, fps, evidence, store):
         *(
             controller.detector_streams[name]
             for name in ("cloud", "color", "left", "right")
-        )
+        ),
+        numWorkers=workers,
     )
+    detector.inputConfig.setMaxSize(1)
+    detector.inputConfig.setBlocking(True)
+    controller.detector_config_input = detector.inputConfig
     controller.config.link(detector.inputConfig)
     dimensioner = pipeline.create(MeasureAnythingDimensioner).build(detector.out)
     detector.out.link(controller.events["detections"])
     dimensioner.out.link(controller.events["measurements"])
-    logger = pipeline.create(BenchmarkLogger)
+    logger = pipeline.create(
+        BenchmarkLogger, record_benchmark=controller.record_benchmark
+    )
     for prefix, output in (
         ("detector", detector.out),
         ("dimensioner", dimensioner.out),
     ):
-        benchmark = pipeline.create(dai.node.BenchmarkIn)
-        benchmark.sendReportEveryNMessages(1)
-        benchmark.logReportsAsWarnings(False)
+        benchmark = _host_benchmark(pipeline)
         output.link(benchmark.input)
         output.link(logger.events[prefix + "_message"])
         benchmark.report.link(logger.events[prefix + "_report"])

@@ -20,6 +20,9 @@ source_path = "./frontend"
 steps = ["bash -c 'cd /app/frontend && . $HOME/.nvm/nvm.sh && npm ci --no-audit --no-fund && npm run build'"]
 
 [env]
+OPENBLAS_NUM_THREADS = "1"
+OMP_NUM_THREADS = "1"
+MKL_NUM_THREADS = "1"
 PYTHONUNBUFFERED = "1"
 
 [base_image]
