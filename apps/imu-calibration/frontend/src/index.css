@@ -130,7 +130,45 @@
 }
 
 /* App-specific styles */
-/* Keep the IMU charts in view next to the camera. */
-.app-viewer {
-	max-height: 45vh;
+.imu-viewer {
+	display: grid;
+	flex: 1;
+	gap: 1rem;
+	grid-auto-rows: 14rem;
+	grid-template-rows: 20rem;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.imu-camera {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	min-width: 0;
+	position: relative;
+}
+
+/* Charts in a row under the camera. Narrower cards would not fit their titles. */
+@media (min-width: 80rem) {
+	.imu-viewer {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-rows: minmax(0, 1fr);
+	}
+
+	.imu-camera {
+		grid-column: 1 / -1;
+	}
+}
+
+/* Charts in a column next to the camera, so both fill a wide screen. */
+@media (min-width: 110rem) {
+	.imu-viewer {
+		grid-template-columns: minmax(0, 1fr) 22rem;
+		grid-template-rows: repeat(3, minmax(0, 1fr));
+	}
+
+	.imu-camera {
+		grid-column: 1;
+		grid-row: 1 / -1;
+	}
 }

@@ -2,12 +2,14 @@ import {
 	Alert,
 	Button,
 	Card,
+	Flex,
 	Label,
 	NormalText,
 	Progress,
 	SubLabel,
+	Switch,
 } from '@luxonis/ui-components';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import {
 	type Action,
 	type CalibrationResult,
@@ -65,8 +67,7 @@ export function PoseCard({
 		<Panel title={`Pose ${pose.index} of ${pose.count}`}>
 			<Progress
 				aria-label="Poses captured"
-				value={pose.index - 1}
-				max={pose.count}
+				value={((pose.index - 1) / pose.count) * 100}
 			/>
 			<img
 				src={`poses/${pose.index}.webp`}
@@ -113,6 +114,7 @@ export function PoseCard({
 				<Button
 					className="flex-1"
 					variant="outline"
+					intent="gray"
 					onClick={() => act('back')}
 					disabled={capturing || pose.index === 1}
 				>
@@ -122,7 +124,6 @@ export function PoseCard({
 			{state.message && (
 				<Alert intent="error" variant="light" description={state.message} />
 			)}
-			<SubLabel text="Nothing is written to the device until you press Flash after the last pose." />
 		</Panel>
 	);
 }
@@ -199,6 +200,7 @@ export function ResultsCard({
 				<Button
 					className="flex-1"
 					variant="outline"
+					intent="gray"
 					onClick={() => act('redo')}
 				>
 					Redo
@@ -269,6 +271,63 @@ export function LiveCheckCard({
 					))}
 				</tbody>
 			</table>
+		</Panel>
+	);
+}
+
+function ChartToggle({
+	label,
+	hint,
+	value,
+	onChange,
+}: {
+	label: string;
+	hint: string;
+	value: boolean;
+	onChange: (value: boolean) => void;
+}) {
+	const id = useId();
+	return (
+		<Flex direction="row" align="center" justify="between" gap="sm">
+			<Flex direction="column">
+				<Label id={id} text={label} />
+				<SubLabel text={hint} />
+			</Flex>
+			<Switch
+				aria-labelledby={id}
+				value={value}
+				onChange={onChange}
+				showActiveLabelOnly
+			/>
+		</Flex>
+	);
+}
+
+export function ChartsCard({
+	showStored,
+	setShowStored,
+	showNew,
+	setShowNew,
+}: {
+	showStored: boolean;
+	setShowStored: (value: boolean) => void;
+	showNew: boolean;
+	setShowNew: (value: boolean) => void;
+}) {
+	return (
+		<Panel title="Charts">
+			<ChartToggle
+				label="Show stored calibration"
+				hint="Dashed lines."
+				value={showStored}
+				onChange={setShowStored}
+			/>
+			<ChartToggle
+				label="Show new calibration"
+				hint="Solid lines."
+				value={showNew}
+				onChange={setShowNew}
+			/>
 		</Panel>
 	);
 }

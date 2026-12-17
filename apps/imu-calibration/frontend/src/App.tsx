@@ -1,8 +1,8 @@
 import { Streams, useDaiConnection } from '@luxonis/depthai-viewer-common';
-import { Label, Switch } from '@luxonis/ui-components';
+import { Card } from '@luxonis/ui-components';
 import { useEffect, useRef, useState } from 'react';
-import { AppShell, LoadingState } from './AppShell.tsx';
-import { Chart, type Series } from './Chart.tsx';
+import { AppShell, LoadingState, Steps } from './AppShell.tsx';
+import { Chart } from './Chart.tsx';
 import {
 	type Action,
 	type CalibrationResult,
@@ -15,6 +15,7 @@ import {
 	meanVec,
 } from './api.ts';
 import {
+	ChartsCard,
 	DeviceCard,
 	type LiveCheck,
 	LiveCheckCard,
@@ -31,6 +32,10 @@ type Calibration = StoredCalibration | CalibrationResult;
 interface Calibrated {
 	accel: Vec3[];
 	gyro: Vec3[];
+}
+
+interface Trace extends Calibrated {
+	dashed?: boolean;
 }
 
 function calibrated(rows: Sample[], cal: Calibration): Calibrated {
@@ -55,6 +60,8 @@ function App() {
 	const { connected, daiConnection } = useDaiConnection();
 	const [state, setState] = useState<ImuState | null>(null);
 	const [rows, setRows] = useState<Sample[]>([]);
+	const [showStored, setShowStored] = useState(true);
+	const [showNew, setShowNew] = useState(true);
 	const since = useRef(0);
 	const session = useRef<number | null>(null);
 
@@ -89,26 +96,31 @@ function App() {
 
 	const stored = state && calibrated(rows, state.device.calibration);
 	const preview = state?.result ? calibrated(rows, state.result) : null;
+	const traces: Trace[] = [];
+	if (stored && (showStored || !preview)) {
+		traces.push({ ...stored, dashed: preview !== null });
+	}
+	if (preview && showNew) traces.push(preview);
 
 	return (
 		<AppShell
 			title="IMU Calibration"
+			fitContent
 			streams={
-				state ? (
-					<Streams defaultTopics={['Camera']} allowedTopics={['Camera']} />
+				stored ? (
+					<div className="imu-viewer">
+						<div className="imu-camera">
+							<Streams defaultTopics={['Camera']} allowedTopics={['Camera']} />
+						</div>
+						<Charts
+							traces={traces}
+							mag={rows.map((r) => r.mag)}
+							magnetometer={state.device.magnetometer}
+						/>
+					</div>
 				) : (
 					<LoadingState
 						title={connected ? 'Waiting for the device' : 'Connecting'}
-					/>
-				)
-			}
-			below={
-				stored && (
-					<Charts
-						rows={rows}
-						stored={stored}
-						preview={preview}
-						magnetometer={state.device.magnetometer}
 					/>
 				)
 			}
@@ -123,13 +135,32 @@ function App() {
 							act={act}
 						/>
 					) : (
-						<PoseCard state={state} act={act} />
+						<>
+							<Card title="How to use" variant="outline" intent="white">
+								<Steps
+									items={[
+										'Match the photo, above all in pose 1.',
+										'Press Capture and hold the device still.',
+										'After pose 6, review the results and flash.',
+									]}
+								/>
+							</Card>
+							<PoseCard state={state} act={act} />
+						</>
 					)}
 					<LiveCheckCard
 						stored={liveCheck(stored)}
 						preview={preview && liveCheck(preview)}
 						flashed={state.result?.flashed ?? false}
 					/>
+					{preview && (
+						<ChartsCard
+							showStored={showStored}
+							setShowStored={setShowStored}
+							showNew={showNew}
+							setShowNew={setShowNew}
+						/>
+					)}
 					<DeviceCard device={state.device} />
 				</>
 			)}
@@ -138,76 +169,41 @@ function App() {
 }
 
 function Charts({
-	rows,
-	stored,
-	preview,
+	traces,
+	mag,
 	magnetometer,
 }: {
-	rows: Sample[];
-	stored: Calibrated;
-	preview: Calibrated | null;
+	traces: Trace[];
+	mag: Vec3[];
 	magnetometer: boolean;
 }) {
-	const [showStored, setShowStored] = useState(true);
-	const [showNew, setShowNew] = useState(true);
-
-	const series = (key: 'accel' | 'gyro'): Series[] => {
-		const out: Series[] = [];
-		if (showStored || !preview) {
-			out.push({ values: stored[key], dashed: preview !== null });
-		}
-		if (preview && showNew) out.push({ values: preview[key] });
-		return out;
-	};
+	const series = (key: 'accel' | 'gyro') =>
+		traces.map((t) => ({ values: t[key], dashed: t.dashed }));
 
 	return (
 		<>
-			{preview && (
-				<div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-					<span className="flex items-center gap-2">
-						<Label id="show-stored" text="Stored calibration (dashed)" />
-						<Switch
-							aria-labelledby="show-stored"
-							value={showStored}
-							onChange={setShowStored}
-							showActiveLabelOnly
-						/>
-					</span>
-					<span className="flex items-center gap-2">
-						<Label id="show-new" text="New calibration (solid)" />
-						<Switch
-							aria-labelledby="show-new"
-							value={showNew}
-							onChange={setShowNew}
-							showActiveLabelOnly
-						/>
-					</span>
-				</div>
-			)}
-			<div className="grid auto-rows-[220px] grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
-				<Chart
-					title="Accelerometer"
-					unit="m/s²"
-					series={series('accel')}
-					window={WINDOW}
-					minSpan={1}
-				/>
-				<Chart
-					title="Gyroscope"
-					unit="rad/s"
-					series={series('gyro')}
-					window={WINDOW}
-					minSpan={0.05}
-				/>
-				<Chart
-					title="Magnetometer"
-					unit="µT"
-					series={[{ values: rows.map((r) => r.mag) }]}
-					window={WINDOW}
-					minSpan={5}
-					placeholder={magnetometer ? undefined : 'No magnetometer on this IMU'}
-				/>
-			</div>
+			<Chart
+				title="Accelerometer"
+				unit="m/s²"
+				series={series('accel')}
+				window={WINDOW}
+				minSpan={1}
+			/>
+			<Chart
+				title="Gyroscope"
+				unit="rad/s"
+				series={series('gyro')}
+				window={WINDOW}
+				minSpan={0.05}
+			/>
+			<Chart
+				title="Magnetometer"
+				unit="µT"
+				series={[{ values: mag }]}
+				window={WINDOW}
+				minSpan={5}
+				placeholder={magnetometer ? undefined : 'No magnetometer on this IMU'}
+			/>
 		</>
 	);
 }

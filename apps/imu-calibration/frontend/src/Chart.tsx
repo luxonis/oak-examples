@@ -1,4 +1,4 @@
-import { Label, SubLabel } from '@luxonis/ui-components';
+import { Card, Label, NormalText, SubLabel } from '@luxonis/ui-components';
 import { useEffect, useRef } from 'react';
 import type { Vec3 } from './api.ts';
 
@@ -86,12 +86,19 @@ export function Chart({
 	}, [series, window, minSpan]);
 
 	return (
-		<section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-md border border-border bg-background">
-			<header className="flex flex-wrap items-center justify-between gap-x-3 border-b border-border px-3 py-2">
+		<Card
+			title={
 				<span className="flex items-baseline gap-1">
-					<Label text={title} />
+					<NormalText text={title} />
 					<SubLabel text={`(${unit})`} />
 				</span>
+			}
+			variant="outline"
+			intent="white"
+			className="flex min-h-0 min-w-0 flex-col"
+			contentClassName="flex min-h-0 flex-1 flex-col p-2"
+			headerClassName="px-4 py-2"
+			actions={
 				<span className="flex gap-2">
 					{['x', 'y', 'z'].map((axis, i) => (
 						<span key={axis} className="flex items-center gap-1">
@@ -103,16 +110,15 @@ export function Chart({
 						</span>
 					))}
 				</span>
-			</header>
+			}
+		>
 			{placeholder ? (
 				<div className="flex flex-1 items-center justify-center">
 					<Label text={placeholder} />
 				</div>
 			) : (
-				<div className="min-h-0 flex-1 p-2">
-					<canvas ref={canvasRef} className="h-full w-full" />
-				</div>
+				<canvas ref={canvasRef} className="min-h-0 w-full flex-1" />
 			)}
-		</section>
+		</Card>
 	);
 }

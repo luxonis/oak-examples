@@ -15,14 +15,15 @@ DepthAI applies the stored values as `calibrated = Q @ (R @ raw) + b`.
 
 The app has its own web frontend:
 
-- **Left: live data.**
+- **Left: live data.** The charts sit next to the camera on wide screens and under it on smaller ones.
   - The camera stream, so you can see the app is not lagging.
   - Live charts of the accelerometer, gyroscope, and magnetometer (x/y/z).
-  - After the results, the accelerometer and gyroscope charts show the **stored** calibration (dashed) and the **new** calibration (solid) on the same samples. Switches toggle each one.
+  - After the results, the accelerometer and gyroscope charts show the **stored** calibration (dashed) and the **new** calibration (solid) on the same samples.
 - **Right: one card per task.**
   - **Pose:** the photo and instructions for the current pose, live status ("Device is still", orientation check), and **Capture** / **Back** buttons.
   - **Results:** replaces the pose card after six poses. It shows the sanity checks, the rotation (and whether it matches the depthai-boards design), `[Q|b]`, gyroscope bias, per-pose tilt, and **Flash to device** / **Redo**.
   - **Live check:** the mean of the last second of `|g|` (target 9.81 m/s²) and of the gyroscope per axis (target 0). It shows the calibration stored on the device next to the new one. After calibrating, tilt the device to any angle: the new `|g|` should stay at 9.81 m/s².
+  - **Charts:** after the results, switches to show or hide the stored and the new calibration.
   - **Device and stored calibration:** device name and ID, platform, product, board, detected IMU and its firmware, and whether the IMU extrinsics, accelerometer calibration, and gyroscope calibration are missing, default, or calibrated in EEPROM.
 
 ## Flow
