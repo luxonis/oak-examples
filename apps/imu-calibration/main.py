@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+import errno
 import logging
 import os
+from contextlib import ExitStack
 from pathlib import Path
 
 import depthai as dai
@@ -17,10 +19,19 @@ logger = logging.getLogger(__name__)
 _, args = initialize_argparser()
 
 # Standalone (RVC4): the OAK agent serves the static frontend.
-with serve_frontend(
+frontend = serve_frontend(
     args.frontend_dir or Path(__file__).resolve().parent / "frontend" / "dist",
     enabled=not args.no_frontend and not os.environ.get("OAKAPP_STATIC_FRONTEND_PORT"),
-):
+)
+with ExitStack() as stack:
+    try:
+        stack.enter_context(frontend)
+    except OSError as e:
+        if e.errno != errno.EADDRINUSE:
+            raise
+        raise SystemExit(
+            "Port 8082 is in use. Stop the other app first; one paused with Ctrl+Z still holds the port."
+        )
     visualizer = dai.RemoteConnection(serveFrontend=False)
     device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
 
