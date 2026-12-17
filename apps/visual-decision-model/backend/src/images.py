@@ -1,16 +1,12 @@
-"""Bound image inputs before decoding and preserve their aspect ratio."""
+"""Validate image requests and encode frames while preserving their aspect ratio."""
 
 import base64
-import binascii
-import io
 import cv2
-from PIL import Image, UnidentifiedImageError
 from decision import validate_decision
 
 MAX_REFERENCES = 7
 MAX_DATA_URL = 700_000
 MAX_EDGE = 448
-Image.MAX_IMAGE_PIXELS = 16_000_000
 
 
 def validate_request(message):
@@ -57,32 +53,3 @@ def jpeg_data_url(frame, max_edge=MAX_EDGE):
     if not ok:
         raise ValueError("Could not encode the camera frame.")
     return "data:image/jpeg;base64," + base64.b64encode(encoded).decode("ascii")
-
-
-def prepare_reference(value):
-    """Validate actual dimensions before decompression, then normalize to RGB JPEG."""
-    try:
-        data = base64.b64decode(value.split(",", 1)[1], validate=True)
-        with Image.open(io.BytesIO(data)) as source:
-            if (
-                source.format not in ("JPEG", "PNG")
-                or min(source.size) < 16
-                or max(source.size) > MAX_EDGE
-            ):
-                raise ValueError(
-                    "Reference images must be 16–448 pixels per side; use the upload control to resize them."
-                )
-            source.load()
-            rgb = source.convert("RGB")
-            output = io.BytesIO()
-            rgb.save(output, format="JPEG", quality=85)
-        return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode(
-            "ascii"
-        )
-    except (
-        binascii.Error,
-        UnidentifiedImageError,
-        OSError,
-        Image.DecompressionBombError,
-    ) as exc:
-        raise ValueError("A reference image could not be decoded.") from exc
