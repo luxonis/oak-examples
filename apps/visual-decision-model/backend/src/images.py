@@ -1,37 +1,9 @@
-"""Validate image requests and encode frames while preserving their aspect ratio."""
+"""Encode frames while preserving their aspect ratio."""
 
 import base64
 import cv2
-from decision import validate_decision
 
-MAX_REFERENCES = 7
-MAX_DATA_URL = 700_000
 MAX_EDGE = 448
-
-
-def validate_request(message):
-    """Validate cheap request properties before reserving the inference worker."""
-    if not isinstance(message, dict):
-        raise ValueError("Expected a prompt and optional reference images.")
-    context = message.get("context", "")
-    if not isinstance(context, str) or len(context) > 2000:
-        raise ValueError("Scene context must be text of at most 2000 characters.")
-    decision = validate_decision(message.get("decision"))
-    references = message.get("references", [])
-    if not isinstance(references, list) or len(references) > MAX_REFERENCES:
-        raise ValueError("Use at most seven reference images.")
-    for value in references:
-        if (
-            not isinstance(value, str)
-            or len(value) > MAX_DATA_URL
-            or not value.startswith(
-                ("data:image/jpeg;base64,", "data:image/png;base64,")
-            )
-        ):
-            raise ValueError(
-                "Reference images must be JPEG or PNG data URLs under 700 KB each."
-            )
-    return context.strip(), decision, list(references)
 
 
 def jpeg_data_url(frame, max_edge=MAX_EDGE):
