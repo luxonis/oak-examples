@@ -51,8 +51,9 @@ def python_version(repo, root):
 
 def discover(repo):
     files = git_files(repo)
+    requirements_files = [path for path in files if path.match("requirements*.txt")]
     environments = []
-    for requirements in files:
+    for requirements in requirements_files:
         if requirements.name != "requirements.txt" or requirements.parts[0] in {
             "tests",
             "scripts",
@@ -70,6 +71,11 @@ def discover(repo):
             {
                 "root": root.as_posix(),
                 "requirements": requirements.as_posix(),
+                "studio_requirements": [
+                    path.as_posix()
+                    for path in requirements_files
+                    if path.is_relative_to(root)
+                ],
                 "python": python_version(repo, requirements.parent),
                 "files": [],
             }
@@ -349,17 +355,14 @@ def run_check(env, output, workspace, repo=REPO):
             ["uv", "venv", "--python", env["python"], str(venv)],
             "create environment",
         )
+        install = ["uv", "pip", "install", "--python", str(python)]
+        if len(env["studio_requirements"]) > 1:
+            combined = []
+            for path in env["studio_requirements"]:
+                combined.extend(["-r", str(repo / path)])
+            command([*install, "--dry-run", *combined], "Studio dependency resolution")
         command(
-            [
-                "uv",
-                "pip",
-                "install",
-                "--python",
-                str(python),
-                "-r",
-                str(repo / env["requirements"]),
-            ],
-            "install requirements",
+            [*install, "-r", str(repo / env["requirements"])], "install requirements"
         )
         typing_requirements = (repo / env["requirements"]).with_name(
             "requirements-typing.txt"
@@ -367,11 +370,7 @@ def run_check(env, output, workspace, repo=REPO):
         if typing_requirements.is_file():
             command(
                 [
-                    "uv",
-                    "pip",
-                    "install",
-                    "--python",
-                    str(python),
+                    *install,
                     "--no-deps",
                     "-r",
                     str(typing_requirements),

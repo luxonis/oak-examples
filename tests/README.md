@@ -28,6 +28,8 @@ PRs to `main` check changed examples without hardware or a `testable` label.
 Manual runs and changes to `scripts/`, `tests/`, `.python-version` or the workflow
 check all examples. Each check uses a fresh uv environment with the example's
 requirements and nearest `.python-version` (default 3.12).
+When an example contains multiple `requirements*.txt` files, uv also checks
+that they resolve together, as Luxonis Studio installs them.
 
 On Linux, with uv and Python 3.12 installed, run from the repository root:
 
