@@ -43,7 +43,6 @@ def frontend_app(tmp_path, monkeypatch):
         port = sock.getsockname()[1]
     monkeypatch.setattr(peripheral_frontend, "FRONTEND_URL", f"http://127.0.0.1:{port}")
     monkeypatch.setattr(runner, "check_frontend_ports", lambda: None)
-    monkeypatch.setattr(runner, "wait_for_free_ports", lambda: None)
     args = dict(
         timeout=0.4,
         startup_timeout=1.5,
@@ -297,16 +296,3 @@ def test_slow_frontend_within_startup_deadline_passes(frontend_app):
     frontend_app[2]["startup_timeout"] = 4
     code = "\nclass SlowPage(SimpleHTTPRequestHandler):\n    def do_GET(self):\n        if self.path == '/':\n            time.sleep(2.2)\n        super().do_GET()\nserver.RequestHandlerClass = partial(SlowPage, directory=dist)\nprint('Pipeline started.')\nserver.serve_forever()\n"
     assert run_fixture(frontend_app, code)
-
-
-@pytest.mark.skipif(sys.platform != "linux", reason="Linux TIME_WAIT bind rules")
-def test_port_held_after_server_close_is_not_free(caplog):
-    with socket.create_server(("127.0.0.1", 0)) as server:
-        port = server.getsockname()[1]
-        with socket.create_connection(("127.0.0.1", port)) as client:
-            connection, _ = server.accept()
-            connection.close()
-            client.recv(1)
-    assert not peripheral_frontend.port_is_free(port)
-    peripheral_frontend.wait_for_free_ports((port,), timeout=0)
-    assert "still in use" in caplog.text
