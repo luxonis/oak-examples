@@ -31,7 +31,11 @@ with dai.Pipeline(device) as pipeline:
     logger.info("Creating pipeline...")
 
     # detection model
-    model_yaml = Path(f"depthai_models/thermal_person_detection.{platform}.yaml")
+    model_yaml = (
+        Path(__file__).resolve().parent
+        / "depthai_models"
+        / f"thermal_person_detection.{platform}.yaml"
+    )
     if model_yaml.exists():
         det_model_description = dai.NNModelDescription.fromYamlFile(str(model_yaml))
         if det_model_description.model != args.model:
@@ -49,6 +53,7 @@ with dai.Pipeline(device) as pipeline:
         replay.setReplayVideoFile(Path(args.media_path))
         replay.setOutFrameType(dai.ImgFrame.Type.NV12)
         replay.setLoop(True)
+        replay.setFps(args.fps_limit)
         imageManip = pipeline.create(dai.node.ImageManip)
         imageManip.setMaxOutputFrameSize(det_model_w * det_model_h * 3)
         imageManip.initialConfig.setOutputSize(det_model_w, det_model_h)
@@ -57,13 +62,13 @@ with dai.Pipeline(device) as pipeline:
         input_node = imageManip.out
 
     else:
-        cam = pipeline.create(dai.node.Thermal).build()
+        cam = pipeline.create(dai.node.Thermal).build(fps=args.fps_limit)
         yuv2bgr = pipeline.create(YUV2BGR)  # Thermal output is YUV, model needs BGR
         cam.color.link(yuv2bgr.input)
         input_node = yuv2bgr.out
 
     nn_with_parser = pipeline.create(ParsingNeuralNetwork).build(
-        input_node, det_model_nn_archive, fps=args.fps_limit
+        input_node, det_model_nn_archive
     )
     parser = nn_with_parser.getParser(dai.node.DetectionParser)
     parser.setConfidenceThreshold(0.6)  # NOTE: Adjust if needed

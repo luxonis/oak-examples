@@ -13,28 +13,27 @@ logger = logging.getLogger(__name__)
 _, args = initialize_argparser()
 
 
-def get_frame(socket, size):
-    bytes = socket.recv(4096)
-    while True:
-        read = 4096
-        if size - len(bytes) < read:
-            read = size - len(bytes)
-        bytes += socket.recv(read)
-        if size == len(bytes):
-            return bytes
+def receive_exact(connection, size):
+    data = bytearray()
+    while len(data) < size:
+        chunk = connection.recv(size - len(data))
+        if not chunk:
+            raise ConnectionError("Stream closed")
+        data.extend(chunk)
+    return data
 
 
 def send_lens_pos(socket, value):
     # Leave 28 bytes for other data user might want to send to the device, eg. exposure/iso setting
     header = f"{str(value).ljust(3)},{''.ljust(28)}"  # 32 bytes in total.
     logger.info("Setting manual focus to %s", value)
-    socket.send(bytes(header, encoding="ascii"))
+    socket.sendall(bytes(header, encoding="ascii"))
 
 
 def send_autofocus(socket):
     header = f"AUT,{''.ljust(28)}"  # 32 bytes in total.
     logger.info("Setting autofocus")
-    socket.send(bytes(header, encoding="ascii"))
+    socket.sendall(bytes(header, encoding="ascii"))
 
 
 if args.mode == "client":
@@ -52,13 +51,13 @@ lens_pos = 100
 
 while True:
     try:
-        header = str(connection.recv(32), encoding="ascii")
+        header = receive_exact(connection, 32).decode("ascii")
         chunks = re.split(" +", header)
         if chunks[0] == "ABCDE":
             ts = float(chunks[1])
             img_size = int(chunks[2])
-            img = get_frame(connection, img_size)
-            buf = np.frombuffer(img, dtype=np.byte)
+            img = receive_exact(connection, img_size)
+            buf = np.frombuffer(img, dtype=np.uint8)
             frame = cv2.imdecode(buf, cv2.IMREAD_COLOR)
             cv2.imshow("Color", frame)
 
@@ -73,7 +72,10 @@ while True:
             send_lens_pos(connection, lens_pos)
         elif key == ord("a"):
             send_autofocus(connection)
-    except Exception as e:
-        logger.error("Error: %s", e)
+    except OSError as e:
+        logger.error("Connection closed: %s", e)
+        break
 
+if connection is not sock:
+    connection.close()
 sock.close()

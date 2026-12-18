@@ -6,3 +6,5 @@ aiohttp>=3.10.0,<4.0
 aiohttp-cors==0.7.0
 numpy>=1.22
 opencv-python-headless==4.10.0.84
+# The DTLS handshake fails with aiortc 1.15.0 and cryptography 51.0.1.
+cryptography<51

@@ -179,6 +179,10 @@ class UvcCamera(dai.node.ThreadedHostNode):
         logger.info(f"Capturing UVC camera from {selected_device}")
         self._log_actual_format(cap, first_frame)
 
+        file_source = (
+            not selected_device.isdecimal() and Path(selected_device).is_file()
+        )
+        file_fps = cap.get(cv2.CAP_PROP_FPS) if file_source else 0
         frame_count = 0
         window_frames = 0
         run_start = time.monotonic()
@@ -191,6 +195,10 @@ class UvcCamera(dai.node.ThreadedHostNode):
                 if pending_frame is None:
                     ok, frame = cap.read()
                     if not ok or frame is None or not frame.size:
+                        if file_source:
+                            logger.info("End of video file.")
+                            self.stopPipeline()
+                            break
                         failed_reads += 1
                         if failed_reads > 50:
                             logger.warning("UVC camera stopped producing frames.")
@@ -204,7 +212,16 @@ class UvcCamera(dai.node.ThreadedHostNode):
                     pending_frame = None
 
                 failed_reads = 0
-                self.out.send(self._make_img_frame(frame))
+                # Pace file playback only. Live cameras set their own frame rate.
+                if file_fps > 0:
+                    deadline = run_start + frame_count / file_fps
+                    while (delay := deadline - time.monotonic()) > 0:
+                        time.sleep(min(delay, 0.05))
+                        if not self.isRunning():
+                            return
+                msg = self._make_img_frame(frame)
+                msg.setSequenceNum(frame_count)
+                self.out.send(msg)
                 frame_count += 1
                 window_frames += 1
 

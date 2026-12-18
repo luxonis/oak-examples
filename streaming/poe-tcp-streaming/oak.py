@@ -1,4 +1,6 @@
 import logging
+import signal
+from threading import Event
 from pathlib import Path
 
 import depthai as dai
@@ -16,21 +18,27 @@ with dai.Pipeline(device) as pipeline:
     logger.info("Creating pipeline...")
     platform = pipeline.getDefaultDevice().getPlatformAsString()
 
+    camera_control = None
     if args.media_path:
         replay = pipeline.create(dai.node.ReplayVideo)
         replay.setReplayVideoFile(Path(args.media_path))
-        replay.setOutFrameType(
-            dai.ImgFrame.Type.BGR888i
-            if platform == "RVC4"
-            else dai.ImgFrame.Type.BGR888p
-        )
+        replay.setOutFrameType(dai.ImgFrame.Type.NV12)
         replay.setLoop(True)
         replay.setFps(args.fps_limit)
         replay.setSize(1920, 1440)
         cam_out = replay.out
     else:
         cam = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
-        cam_out = cam.requestOutput((1920, 1440), fps=args.fps_limit)
+        sensor = next(
+            feature
+            for feature in device.getConnectedCameraFeatures()
+            if feature.socket == dai.CameraBoardSocket.CAM_A
+        )
+        size = min(1920, sensor.width), min(1440, sensor.height)
+        cam_out = cam.requestOutput(
+            size, type=dai.ImgFrame.Type.NV12, fps=args.fps_limit
+        )
+        camera_control = cam.inputControl
 
     video_enc = pipeline.create(dai.node.VideoEncoder).build(
         cam_out,
@@ -51,11 +59,15 @@ with dai.Pipeline(device) as pipeline:
     else:
         script.setScript(get_server_script())
 
-    script.outputs["control"].link(cam.inputControl)
+    if camera_control is not None:
+        script.outputs["control"].link(camera_control)
 
     logger.info("Pipeline created.")
+    stop_requested = Event()
+    signal.signal(signal.SIGINT, lambda *_: stop_requested.set())
+    signal.signal(signal.SIGTERM, lambda *_: stop_requested.set())
     pipeline.start()
     logger.info("Pipeline started.")
-    while pipeline.isRunning():
-        pipeline.processTasks(True)
-    pipeline.wait()
+    while pipeline.isRunning() and not stop_requested.is_set():
+        # Check for stop signals even when the host has no tasks to run.
+        pipeline.processTasks(waitForTasks=True, timeoutSeconds=0.1)

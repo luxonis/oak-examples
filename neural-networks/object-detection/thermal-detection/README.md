@@ -1,20 +1,14 @@
 # Thermal Person Detection
 
-This example demonstrates person detection with a thermal camera. We trained a custom YOLOv6-Nano based object detection model on a mixed dataset made from our synthetic images, [FLIR](https://www.flir.eu/oem/adas/adas-dataset-form/) dataset and some smaller datasets from [Roboflow](https://universe.roboflow.com/search?q=class%3Athermal+camera). We used [Thermal Person Detection](https://models.luxonis.com/luxonis/thermal-person-detection/b1d7a62f-7020-469c-8fa9-a6d1ff3499b2) model from HubAI to detect people in the thermal image.
-
-> **Note:** Running this example requires a **Luxonis Thermal device** connected to your computer. You can find more information about it [here](https://docs.luxonis.com/hardware/products/OAK%20Thermal).
+The [Thermal Person Detection](https://models.luxonis.com/luxonis/thermal-person-detection/b1d7a62f-7020-469c-8fa9-a6d1ff3499b2) model detects people in thermal images. Luxonis trained this YOLOv6 Nano model on synthetic images, the [FLIR](https://www.flir.eu/oem/adas/adas-dataset-form/) dataset and smaller datasets from [Roboflow](https://universe.roboflow.com/search?q=class%3Athermal+camera).
 
 ## Demo
 
-![Exampe](media/thermal_person.gif)
+![Person detected in a thermal image](media/thermal_person.gif)
 
 ## Usage
 
-Running this example requires a **Luxonis device** connected to your computer. Refer to the [documentation](https://docs.luxonis.com/software-v3/) to setup your device if you haven't done it already.
-
-You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
-
-Here is a list of all available parameters:
+Connect an [OAK Thermal](https://docs.luxonis.com/hardware/products/OAK%20Thermal) to your computer for live input. To replay a thermal recording, connect an RVC2 or RVC4 device and pass the video path with `--media_path`. Both modes run in [peripheral mode](#peripheral-mode).
 
 ```
 -m MODEL, --model MODEL
@@ -22,9 +16,9 @@ Here is a list of all available parameters:
 -d DEVICE, --device DEVICE
                       Optional name, DeviceID or IP of the camera to connect to. (default: None)
 -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                      FPS limit for the model runtime. (default: 20)
+                      Maximum camera or replay frame rate. The default is 20 fps.
 -media MEDIA_PATH, --media_path MEDIA_PATH
-                      Path to the media file you aim to run the model on. If not set, the model will run on the camera input. (default: None)
+                      Path to a thermal video. Omit this option to use the live camera.
 ```
 
 ## Peripheral Mode
@@ -42,26 +36,16 @@ You can simply install them by running:
 pip install -r requirements.txt
 ```
 
-Running in peripheral mode requires a host computer and there will be communication between device and host which could affect the overall speed of the app. Below are some examples of how to run the example.
-
 ### Examples
+
+For live input, run
 
 ```bash
 python3 main.py
 ```
 
-This will run the example with the default arguments.
-
-## Standalone Mode (RVC4 only)
-
-Running the example in the standalone mode, app runs entirely on the device.
-To run the example in this mode, first install the `oakctl` tool using the installation instructions [here](https://docs.luxonis.com/software-v3/oak-apps/oakctl).
-
-The app can then be run with:
+To replay a recording at 10 fps, run
 
 ```bash
-oakctl connect <DEVICE_IP>
-oakctl app run .
+python3 main.py --media_path path/to/thermal.mp4 --fps_limit 10
 ```
-
-This will run the example with default argument values. If you want to change these values you need to edit the `oakapp.toml` file (refer [here](https://docs.luxonis.com/software-v3/oak-apps/configuration/) for more information about this configuration file).

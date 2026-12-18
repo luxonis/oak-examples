@@ -15,23 +15,21 @@ logger = logging.getLogger(__name__)
 
 
 def main():
-    _, args = initialize_argparser()
+    parser, args = initialize_argparser()
 
-    if not args.calibration.exists():
-        logger.error(
+    if not args.calibration.is_file():
+        parser.error(
             f"Calibration file {args.calibration} not found. "
             "Run the multi-device-calibration example first or pass --calibration."
         )
-        return
     calibration = dai.beta.MultiDeviceCalibrationHandler(args.calibration)
     graph = calibration.getGraph()
 
     calibrated_ids = {edge.fromDeviceId for edge in graph}
     calibrated_ids |= {edge.extrinsics.toDeviceId for edge in graph}
     identifiers = args.devices or sorted(calibrated_ids)
-    if len(identifiers) < 2:
-        logger.error("At least two calibrated devices are required.")
-        return
+    if len(set(identifiers)) < 2:
+        parser.error("At least two distinct calibrated devices are required.")
 
     # One pipeline spans all devices; every node is created on the device it runs on.
     with dai.Pipeline(createImplicitDevice=False) as pipeline:

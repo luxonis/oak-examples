@@ -41,15 +41,18 @@ class QRDecoder(BaseHostNode):
         if bbox[1] >= bbox[3] or bbox[0] >= bbox[2]:
             return ""
 
-        bbox = self._expand_bbox(bbox, frame, percentage=5)
-        img = frame[bbox[1] : bbox[3], bbox[0] : bbox[2]]
-
-        data = pyzbar_decode(img)
-        if data:
-            text = data[0].data.decode("utf-8")
-            if text != self._last_decoded:
-                self._last_decoded = text
-            return text
+        # A wider crop can recover a clipped code or pick up a neighboring one.
+        # Check the center against the original box on both attempts.
+        for margin in (5, 50):
+            x1, y1, x2, y2 = self._expand_bbox(bbox, frame, margin)
+            for code in pyzbar_decode(frame[y1:y2, x1:x2]):
+                cx = x1 + code.rect.left + code.rect.width / 2
+                cy = y1 + code.rect.top + code.rect.height / 2
+                if bbox[0] <= cx < bbox[2] and bbox[1] <= cy < bbox[3]:
+                    text = code.data.decode("utf-8")
+                    if text != self._last_decoded:
+                        self._last_decoded = text
+                    return text
         return ""
 
     def set_decode(self, value: bool) -> None:

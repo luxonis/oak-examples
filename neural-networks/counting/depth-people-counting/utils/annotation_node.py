@@ -1,15 +1,12 @@
 from typing import Dict, Tuple
-import numpy as np
 import depthai as dai
 
 from depthai_nodes.utils import AnnotationHelper
 
 
-# from https://www.pyimagesearch.com/2018/08/13/opencv-people-counter/
 class TrackableObject:
-    def __init__(self, objectID, centroid):
-        self.objectID = objectID
-        self.centroids = [centroid]
+    def __init__(self, side: int):
+        self.side = side
         self.counted = False
 
 
@@ -19,12 +16,13 @@ class AnnotationNode(dai.node.HostNode):
         self._axis = "x"
         self._axis_position = 0.5
         self._trackable_objects: Dict[int, TrackableObject] = {}
+        self._crossing_margin = 0.02
         self._counter = [0, 0, 0, 0]
 
     def build(
         self,
         tracklets: dai.Node.Output,
-        axis: bool = None,
+        axis: str = None,
         axis_position: float = None,
     ) -> "AnnotationNode":
         self.link_args(tracklets)
@@ -50,22 +48,25 @@ class AnnotationNode(dai.node.HostNode):
         self._annotations = AnnotationHelper()
 
         for t in tracklets.tracklets:
-            to = self._trackable_objects.get(t.id, None)
+            if t.status == dai.Tracklet.TrackingStatus.REMOVED:
+                self._trackable_objects.pop(t.id, None)
+                continue
+            if t.status == dai.Tracklet.TrackingStatus.LOST:
+                continue
+
             centroid = self._calculate_centroid(t.roi)
+            side = self._side(centroid)
+            track = self._trackable_objects.get(t.id)
+            if t.status == dai.Tracklet.TrackingStatus.NEW or track is None:
+                self._trackable_objects[t.id] = TrackableObject(side)
+            elif not track.counted and side != 0:
+                if track.side != 0 and side != track.side:
+                    offset = 0 if self._axis == "y" else 2
+                    self._counter[offset + int(side > 0)] += 1
+                    track.counted = True
+                track.side = side
 
-            if t.status == dai.Tracklet.TrackingStatus.NEW:
-                to = TrackableObject(t.id, centroid)
-            elif isinstance(to, TrackableObject):
-                self._update_counter(to, centroid)
-                to.centroids.append(centroid)
-
-            self._trackable_objects[t.id] = to
-
-            if (
-                t.status != dai.Tracklet.TrackingStatus.LOST
-                and t.status != dai.Tracklet.TrackingStatus.REMOVED
-            ):
-                self._draw_tracklet(t.id, centroid)
+            self._draw_tracklet(t.id, centroid)
 
         self._draw_axis()
         self._draw_count_and_status()
@@ -84,44 +85,14 @@ class AnnotationNode(dai.node.HostNode):
         y2 = roi.bottomRight().y
         return ((x2 - x1) / 2 + x1, (y2 - y1) / 2 + y1)
 
-    def _update_counter(self, to: TrackableObject, centroid: Tuple[int, int]) -> None:
-        if self._axis == "y" and not to.counted:
-            x = [c[0] for c in to.centroids]
-            direction = centroid[0] - np.mean(x)
-
-            if (
-                centroid[0] > self._axis_position
-                and direction > 0
-                and np.mean(x) < self._axis_position
-            ):
-                self._counter[1] += 1
-                to.counted = True
-            elif (
-                centroid[0] < self._axis_position
-                and direction < 0
-                and np.mean(x) > self._axis_position
-            ):
-                self._counter[0] += 1
-                to.counted = True
-
-        elif self._axis == "x" and not to.counted:
-            y = [c[1] for c in to.centroids]
-            direction = centroid[1] - np.mean(y)
-
-            if (
-                centroid[1] > self._axis_position
-                and direction > 0
-                and np.mean(y) < self._axis_position
-            ):
-                self._counter[3] += 1
-                to.counted = True
-            elif (
-                centroid[1] < self._axis_position
-                and direction < 0
-                and np.mean(y) > self._axis_position
-            ):
-                self._counter[2] += 1
-                to.counted = True
+    def _side(self, centroid: Tuple[float, float]) -> int:
+        # Ignore jitter inside the band until the center clears either edge.
+        position = centroid[0] if self._axis == "y" else centroid[1]
+        if position < self._axis_position - self._crossing_margin:
+            return -1
+        if position > self._axis_position + self._crossing_margin:
+            return 1
+        return 0
 
     def _draw_tracklet(self, id: int, centroid: Tuple[float, float]) -> None:
         self._annotations.draw_text(

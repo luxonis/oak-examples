@@ -1,6 +1,6 @@
 # Cumulative Object Counting
 
-This DepthAI example counts each tracked object once, on its first crossing of a line. It reports up/down or left/right totals; later crossings by the same track ID do not count. It uses [YOLOv6 Nano](https://models.luxonis.com/luxonis/yolov6-nano/face58c4-45ab-42a0-bafc-19f9fee8a034) by default, or you can supply another detector.
+The counter records the first line crossing for each track ID. It uses [YOLOv6 Nano](https://models.luxonis.com/luxonis/yolov6-nano/face58c4-45ab-42a0-bafc-19f9fee8a034) by default. You can also supply another detector.
 
 The example is inspired by / based on:
 
@@ -44,7 +44,9 @@ Here is a list of all available parameters:
 
 ## Counting behavior and model limits
 
-A crossing requires the same track ID on opposite sides of the `--crossing_margin` band. `LOST` preserves its last side; `REMOVED` clears it. `--axis x` counts up/down and `--axis y` counts left/right.
+The counter records a crossing when the same track ID moves across the entire `--crossing_margin` band. It remembers the last side while the track is `LOST` and forgets it on `REMOVED`. Use `--axis x` for up and down or `--axis y` for left and right.
+
+With `--media_path`, the video loops and the totals keep growing. Each ID can count again on the next pass. The counter uses the frame count from OpenCV to detect each loop. If OpenCV cannot report a frame count, the counter logs a warning and keeps the crossing history across loops.
 
 Reliable counts require a detector that recognizes the target and a track ID that persists across the line. Use `--model` to choose a suitable detector and `--track_labels` to filter its classes. Class filtering cannot recover missed detections or changed track IDs.
 

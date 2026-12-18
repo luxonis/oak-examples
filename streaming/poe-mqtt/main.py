@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+from textwrap import dedent
 
 import depthai as dai
 from depthai_nodes.node import ParsingNeuralNetwork
@@ -54,10 +55,10 @@ with dai.Pipeline(device) as pipeline:
     import time
 
     mqttc = Client()
-    if "{args.username}" != "" and "{args.password}" != "":
-        mqttc.username_pw_set("{args.username}", "{args.password}")
-    node.warn('Connecting to MQTT broker {args.broker}:{args.port}...')
-    success = mqttc.connect("{args.broker}", {args.port}, 60) 
+    if {args.username!r} and {args.password!r}:
+        mqttc.username_pw_set({args.username!r}, {args.password!r})
+    node.warn('Connecting to MQTT broker...')
+    mqttc.connect({args.broker!r}, {args.port}, 60)
     node.warn('Successfully connected to MQTT broker!')
 
     mqttc.loop_start()
@@ -74,11 +75,11 @@ with dai.Pipeline(device) as pipeline:
             frame_count = 0
             total = 0
             node.warn('Sending ' + avrg)
-            (ok, id) = mqttc.publish("{args.topic}", avrg, qos=2)
+            mqttc.publish({args.topic!r}, avrg, qos=2)
     """
     with open(Path(__file__).parent / "utils/paho-mqtt.py", "r") as f:
         paho_script = f.read()
-        script.setScript(f"{paho_script}\n{script_text}")
+        script.setScript(f"{paho_script}\n{dedent(script_text)}")
 
     visualizer.addTopic("Video", nn_with_parser.passthrough, "images")
     visualizer.addTopic("Detections", nn_with_parser.out, "images")

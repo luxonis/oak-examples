@@ -57,29 +57,39 @@ class IdentificationNode(dai.node.HostNode):
         assert isinstance(rec_msg_list, list)
         assert all(isinstance(msg, dai.NNData) for msg in rec_msg_list)
 
-        for detection, rec in zip(dets_msg.detections, rec_msg_list):
-            detection.labelName = self._get_label_name(rec, self._label_basename)
+        embeddings = [rec.getTensor("output", dequantize=True) for rec in rec_msg_list]
+        labels = self._match_labels(embeddings)
+        for detection, label, embedding in zip(dets_msg.detections, labels, embeddings):
+            detection.labelName = label
+            self._embeddings_dict[label] = embedding
 
         self.out.send(dets_msg)
 
-    def _get_label_name(self, rec, basename) -> str:
-        embedding = rec.getTensor("output", dequantize=True)
-        sim = [
-            self._cos_sim(embedding, self._embeddings_dict[key])
-            for key in self._embeddings_dict
-        ]
+    def _match_labels(self, embeddings: list[np.ndarray]) -> list[str]:
+        """Assign each saved label at most once per frame."""
+        candidates = []
+        for index, embedding in enumerate(embeddings):
+            for label, saved in self._embeddings_dict.items():
+                similarity = self._cos_sim(embedding, saved)
+                if similarity >= self._cos_sim_threshold:
+                    candidates.append((similarity, index, label))
 
-        if sim:
-            if max(sim) >= self._cos_sim_threshold:
-                idx = sim.index(max(sim))
-                label = list(self._embeddings_dict.keys())[idx]
-            else:
-                label = f"{basename}_{len(self._embeddings_dict)}"
-        else:
-            label = f"{basename}_0"
+        # Resolve competing matches before updating any saved embedding.
+        matches = {}
+        used = set()
+        for _, index, label in sorted(
+            candidates, key=lambda item: item[0], reverse=True
+        ):
+            if index not in matches and label not in used:
+                matches[index] = label
+                used.add(label)
 
-        self._embeddings_dict[label] = embedding
-        return label
+        next_id = len(self._embeddings_dict)
+        for index in range(len(embeddings)):
+            if index not in matches:
+                matches[index] = f"{self._label_basename}_{next_id}"
+                next_id += 1
+        return [matches[index] for index in range(len(embeddings))]
 
     def _cos_sim(self, X: np.ndarray, Y: np.ndarray) -> float:
         Y = Y.T

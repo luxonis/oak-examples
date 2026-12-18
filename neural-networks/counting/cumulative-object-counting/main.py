@@ -1,6 +1,7 @@
 import logging
 from pathlib import Path
 
+import cv2
 import depthai as dai
 from depthai_nodes.node import ParsingNeuralNetwork
 
@@ -39,7 +40,17 @@ with dai.Pipeline(device) as pipeline:
     det_model_archive = dai.NNArchive(dai.getModelFromZoo(det_model_description))
 
     # media/camera input
+    replay_frames = 0
     if args.media_path:
+        # ReplayVideo keeps incrementing the sequence number when it loops.
+        capture = cv2.VideoCapture(args.media_path)
+        replay_frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+        capture.release()
+        if replay_frames <= 0:
+            logger.warning(
+                "Unknown frame count. Track state will persist across loops."
+            )
+
         replay = pipeline.create(dai.node.ReplayVideo)
         replay.setReplayVideoFile(Path(args.media_path))
         replay.setOutFrameType(dai.ImgFrame.Type.NV12)
@@ -98,6 +109,7 @@ with dai.Pipeline(device) as pipeline:
         axis=args.axis,
         roi_position=args.roi_position,
         crossing_margin=args.crossing_margin,
+        replay_frames=replay_frames,
     )
 
     # visualization

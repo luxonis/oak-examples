@@ -27,7 +27,7 @@ ______________________________________________________________________
 - **QR code decoding**
 
   - Detects QR codes using neural network
-  - Decodes QR content using pyzbar
+  - Uses `pyzbar` to read each code. If decoding fails, it tries a wider crop.
   - Displays decoded URLs/text as annotations
 
 - **Custom tile merging**

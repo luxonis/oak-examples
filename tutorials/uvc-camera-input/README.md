@@ -6,12 +6,14 @@ Use this when you want to prototype a non-onboard camera as an image source for 
 
 ## Usage
 
-Running this example requires a **Luxonis device** and a USB UVC camera visible to the host running the Python process.
+Connect a Luxonis device. For live input, attach a USB UVC camera to the computer or device that runs the Python process.
 
 - In peripheral mode, the UVC camera must be attached to the host computer.
 - In standalone mode on RVC4, the UVC camera must be attached to the OAK device and visible as `/dev/video*`.
 
 The default source is `auto`, which searches Linux USB video nodes and uses the first one that produces frames. On Windows it falls back to OpenCV camera index `0`.
+
+To replay a file without a USB camera, use `--uvc-device path/to/clip.mp4`. The example uses the frame rate reported by OpenCV when available and stops at the end of the file. Both file and camera input start at sequence number zero.
 
 Available parameters:
 
@@ -19,7 +21,7 @@ Available parameters:
 -d DEVICE, --device DEVICE
                     Optional name, DeviceID, or IP of the DepthAI device to connect to.
 --uvc-device UVC_DEVICE
-                    UVC source to open. Use 'auto', a Linux path like /dev/video2, or an OpenCV index like 0.
+                    Use 'auto', a device path such as /dev/video2, an OpenCV index or a video file.
 --width WIDTH
                     Requested UVC capture width.
 --height HEIGHT

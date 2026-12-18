@@ -42,14 +42,15 @@ This is the repository reference for privacy-preserving people counting from dis
 ## Architecture
 
 - Live mode uses stereo mono cameras on `CAM_B` and `CAM_C`.
-- Replay mode injects stereo calibration and replays left/right mono files separately.
-- `StereoDepth` produces disparity, which [utils/disparity_to_dets.py](utils/disparity_to_dets.py) converts into pseudo-detections inside a fixed ROI.
-- `ObjectTracker` tracks those pseudo-detections, and [utils/annotation_node.py](utils/annotation_node.py) counts line crossings.
+- Replay loads the stereo calibration and reads both mono videos as `GRAY8`.
+- [utils/disparity_to_dets.py](utils/disparity_to_dets.py) finds the largest contour in the selected region of the `StereoDepth` disparity map. It sends a box to `ObjectTracker` if the box meets the area threshold.
+- [utils/annotation_node.py](utils/annotation_node.py) counts a track once when its center crosses the line and clears the 2% margin on both sides. A lost track keeps its last known side until the tracker removes it.
 
 ## Constraints
 
 - Replay mode expects a folder-style stereo dataset, not a single video file.
-- The detection ROI is hardcoded in [main.py](main.py) to `(50, 50, 550, 350)`.
+- [main.py](main.py) defines the detection region `(50, 50, 550, 350)` in a 640 × 400 image. The detector scales the region, opening kernel and minimum area to the disparity resolution.
+- Tune `--disparity_threshold` for the scene. The default is 40 for replay and 125 for live input.
 - This example counts moving disparity blobs; it does not know object classes.
 
 ## Related Examples
@@ -61,6 +62,6 @@ This is the repository reference for privacy-preserving people counting from dis
 ## Validation
 
 - `Run:` `python3 main.py`
-- `Replay run:` point `--media_path` at a folder containing `left.mp4`, `right.mp4`, and `calib.json`
+- Run `python3 main.py --media_path recordings/demo`. On the first pass, the counter should record three people moving left and one moving right.
 - `Success looks like:` the Visualizer shows `Disparity` and `Count`, and tracked disparity blobs increment counts when they cross the configured line
 - `Common failure meaning:` the replay folder is missing stereo assets, stereo quality is poor, or the fixed ROI does not match the walkway scene
