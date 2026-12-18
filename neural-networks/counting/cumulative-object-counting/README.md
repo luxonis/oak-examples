@@ -46,6 +46,8 @@ Here is a list of all available parameters:
 
 A crossing requires the same track ID on opposite sides of the `--crossing_margin` band. `LOST` preserves its last side; `REMOVED` clears it. `--axis x` counts up/down and `--axis y` counts left/right.
 
+With `--media_path`, the video loops. The counter keeps totals but clears each ID’s previous side and counted flag at the start of each pass. It uses the frame count reported by OpenCV, so use a file with accurate frame-count metadata. If the count is unavailable, the application logs a warning and keeps tracking continuously.
+
 Reliable counts require a detector that recognizes the target and a track ID that persists across the line. Use `--model` to choose a suitable detector and `--track_labels` to filter its classes. Class filtering cannot recover missed detections or changed track IDs.
 
 ## Peripheral Mode

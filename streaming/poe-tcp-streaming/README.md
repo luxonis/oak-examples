@@ -14,6 +14,8 @@ You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rv
 
 This example contains two scripts: `host.py` and `oak.py`. `oak.py` is the script responsible for setting up the DepthAI pipeline and running it on the device and `host.py` is the script that runs on the host computer. Both scripts support two modes: `server` and `client`. When running in `server` mode the script will act as a server and wait for a connection. When running in `client` mode the script will attempt to connect to the server. The script running in `server` mode needs to be started first and then the `client` script can be run.
 
+Live video is limited to 1920×1440 or the camera’s maximum dimensions, whichever is smaller on each axis. For example, an OV9782 streams at 1280×800. File replay uses 1920×1440 and ignores focus commands.
+
 You can use the following keys to control the script:
 
 - `q` to quit the application.

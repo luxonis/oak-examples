@@ -12,7 +12,7 @@ This example demonstrates person detection with a thermal camera. We trained a c
 
 Running this example requires a **Luxonis device** connected to your computer. Refer to the [documentation](https://docs.luxonis.com/software-v3/) to setup your device if you haven't done it already.
 
-You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
+Use peripheral mode with an OAK Thermal for live input. For replay, supply a thermal video with `--media_path`. The FPS limit applies to the camera or replay source.
 
 Here is a list of all available parameters:
 
@@ -51,17 +51,3 @@ python3 main.py
 ```
 
 This will run the example with the default arguments.
-
-## Standalone Mode (RVC4 only)
-
-Running the example in the standalone mode, app runs entirely on the device.
-To run the example in this mode, first install the `oakctl` tool using the installation instructions [here](https://docs.luxonis.com/software-v3/oak-apps/oakctl).
-
-The app can then be run with:
-
-```bash
-oakctl connect <DEVICE_IP>
-oakctl app run .
-```
-
-This will run the example with default argument values. If you want to change these values you need to edit the `oakapp.toml` file (refer [here](https://docs.luxonis.com/software-v3/oak-apps/configuration/) for more information about this configuration file).

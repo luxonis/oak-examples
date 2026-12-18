@@ -9,7 +9,7 @@ The pipeline consists of a detection model (
 [OSNet](https://models.luxonis.com/luxonis/osnet/6d853621-818b-4fa4-bd9a-d9bdcb5616e6) or
 [ArcFace](https://models.luxonis.com/luxonis/arcface/e24a577e-e2ff-4e4f-96b7-4afb63155eac)
 ) providing embeddings for each of the detected objects.
-Object reidentification is achieved by calculating cosine similarity between the embeddings.
+For each frame the node compares all embeddings to the previous gallery using cosine similarity. It assigns the strongest matches above the threshold first, using each identity at most once. Unmatched detections receive new labels. Similar appearances can still cause identity switches between frames.
 
 ## Demo
 

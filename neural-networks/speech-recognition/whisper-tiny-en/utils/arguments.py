@@ -25,6 +25,13 @@ def initialize_argparser():
         help="The path to the audio file to process",
     )
 
+    parser.add_argument(
+        "--file_only",
+        action="store_true",
+        help="Disable microphone recording when running on the device.",
+    )
     args = parser.parse_args()
+    if args.file_only and not args.audio_file:
+        parser.error("--file_only requires --audio_file")
 
     return parser, args

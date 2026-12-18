@@ -13,6 +13,8 @@ Running this example requires a **Luxonis device** and a USB UVC camera visible 
 
 The default source is `auto`, which searches Linux USB video nodes and uses the first one that produces frames. On Windows it falls back to OpenCV camera index `0`.
 
+For a replay check without a USB camera, pass a regular video file with `--uvc-device path/to/clip.mp4`. Playback uses the file's frame rate when available and stops at end of file. Sequence numbers start at zero for both files and cameras.
+
 Available parameters:
 
 ```text

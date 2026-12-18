@@ -44,7 +44,7 @@ This is the repository reference for fusing spatial detections from multiple cal
 
 - [main.py](main.py) builds one `dai.Pipeline(createImplicitDevice=False)`, loads the calibration with `MultiDeviceCalibrationHandler` and applies it with `pipeline.setMultiDeviceCalibration`.
 - Each device runs a `SpatialDetectionNetwork` created with `pipeline.create(node, device)`; a host `Sync` node groups one `SpatialImgDetections` per device.
-- [utils/fusion.py](utils/fusion.py) moves every message into the first device's camera frame with `SpatialImgDetections.transformTo`, groups nearby detections of the same label, and prunes duplicates per camera.
+- [utils/fusion.py](utils/fusion.py) moves every message into the first device's camera frame with `SpatialImgDetections.transformTo`, matches each camera’s detections one-to-one to nearby groups of the same label, and keeps unmatched detections as separate objects.
 - [utils/birds_eye_view.py](utils/birds_eye_view.py) renders the fused results, camera poses, and history trails into BEV annotation topics.
 
 ## Constraints
@@ -66,6 +66,7 @@ This is the repository reference for fusing spatial detections from multiple cal
 
 ## Validation
 
+- Missing calibration or fewer than two distinct device identifiers must exit with an error. Verify that two nearby objects in a single camera stay separate and corresponding views across cameras merge.
 - `Run:` `python3 main.py`
 - `Success looks like:` the Visualizer shows per-device detection streams plus the BEV topics, and an object seen by several cameras appears as one group
 - `Common failure meaning:` the calibration file is missing or stale, a selected device is not in the calibration, the devices are not stereo-capable, or the user expects a standalone solution or a `Stitching` node panorama instead of 3D fusion

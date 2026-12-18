@@ -62,7 +62,7 @@ The example runs one `dai.Pipeline` across all devices:
 - **Per device**: a `Camera`, a `Depth` node and a `SpatialDetectionNetwork` are created on the device with `pipeline.create(node, device)`. Each device reports `SpatialImgDetections` in the coordinate system of its own camera.
 - **Shared calibration**: `pipeline.setMultiDeviceCalibration` loads the calibration graph, so the transformation attached to every message refers to one common origin.
 - **Synchronization**: a host `Sync` node groups one detection message per device by timestamp.
-- **Fusion**: the `FusionManager` host node moves all detections into the camera frame of the first device with `SpatialImgDetections.transformTo` and groups detections of the same label that are closer than `DISTANCE_THRESHOLD_M`.
+- **Fusion**: the `FusionManager` host node moves all detections into the camera frame of the first device with `SpatialImgDetections.transformTo` and matches each camera to existing groups of the same label within `DISTANCE_THRESHOLD_M` of the group center. Each camera contributes at most one detection to a group. The order of the cameras can affect ambiguous matches.
 - **Visualization**: the `BirdsEyeView` host node draws the top-down view of that frame: X to the right, the first camera's viewing direction up.
 
 The first device should be mounted roughly level, because the bird's-eye view looks along its vertical axis. Settings are in [`utils/config.py`](utils/config.py).

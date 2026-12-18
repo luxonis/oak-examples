@@ -20,6 +20,8 @@ class AnnotationNode(dai.node.HostNode):
         self._roi_position = 0.5
         self._crossing_margin = 0.02
         self._trackable_objects: Dict[int, TrackableObject] = {}
+        self._replay_frames = 0
+        self._replay_pass = 0
         self._counter = [0, 0, 0, 0]
 
     def build(
@@ -28,8 +30,10 @@ class AnnotationNode(dai.node.HostNode):
         axis: str = None,
         roi_position: float = None,
         crossing_margin: float = None,
+        replay_frames: int = 0,
     ) -> "AnnotationNode":
         self.link_args(tracklets)
+        self._replay_frames = replay_frames
         if axis is not None:
             self.set_axis(axis)
         if roi_position is not None:
@@ -55,6 +59,14 @@ class AnnotationNode(dai.node.HostNode):
 
     def process(self, tracklets: dai.Buffer) -> None:
         assert isinstance(tracklets, dai.Tracklets)
+
+        # A tracker ID can outlive a whole clip. Keep totals, but start each
+        # replay with fresh crossing state even if the first frame was dropped.
+        if self._replay_frames > 0:
+            replay_pass = tracklets.getSequenceNum() // self._replay_frames
+            if replay_pass != self._replay_pass:
+                self._trackable_objects.clear()
+                self._replay_pass = replay_pass
 
         self._annotations = AnnotationHelper()
 

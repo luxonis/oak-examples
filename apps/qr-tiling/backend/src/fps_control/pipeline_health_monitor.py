@@ -142,6 +142,8 @@ class PipelineHealthMonitor(dai.node.ThreadedHostNode):
 
         while self.isRunning():
             time.sleep(self._config.poll_interval_sec)
+            if not self.isRunning():
+                break
             with self._lock:
                 now = time.monotonic()
                 if now < self._settle_until:
@@ -149,6 +151,8 @@ class PipelineHealthMonitor(dai.node.ThreadedHostNode):
                 try:
                     self._poll_and_adjust()
                 except Exception:
+                    if not self.isRunning():
+                        break
                     logger.exception("Error polling pipeline state.")
 
     def adjust_fps_from_tile_count(self, tile_count: int) -> None:

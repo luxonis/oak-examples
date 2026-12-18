@@ -1,7 +1,7 @@
 from typing import cast
 import collections
 from dataclasses import dataclass
-from typing import Dict, List
+from typing import List
 
 import depthai as dai
 import numpy as np
@@ -93,87 +93,47 @@ class FusionManager(dai.node.HostNode):
                 )
             )
 
-        groups = self._prune_redundant_detections(self._group_detections(detections))
+        groups = self._group_detections(detections)
 
         buffer = DetectionGroupBuffer(groups, camera_poses)
         buffer.setTimestamp(synced_detections.getTimestamp())
         buffer.setSequenceNum(synced_detections.getSequenceNum())
         self.output.send(buffer)
 
-    def _prune_redundant_detections(
-        self, groups: List[List[FusedDetection]]
-    ) -> List[List[FusedDetection]]:
-        """
-        For each group, ensure that each camera is represented by at most one detection
-        (the one with the highest confidence).
-        """
-        pruned_groups = []
-        for group in groups:
-            best_det_per_cam: Dict[int, FusedDetection] = {}
-
-            for det in group:
-                cam_id = det.camera_index
-                if (
-                    cam_id not in best_det_per_cam
-                    or det.confidence > best_det_per_cam[cam_id].confidence
-                ):
-                    best_det_per_cam[cam_id] = det
-
-            pruned_groups.append(list(best_det_per_cam.values()))
-
-        return pruned_groups
-
     def _group_detections(
         self, detections: List[FusedDetection]
     ) -> List[List[FusedDetection]]:
-        """
-        Groups detections using the Hungarian algorithm for optimal assignment,
-        then finds connected components to form final groups.
-        """
-        if not detections:
-            return []
-
-        detections_by_label = collections.defaultdict(list)
+        """Match one camera at a time so a group cannot contain two of its detections."""
+        by_label = collections.defaultdict(lambda: collections.defaultdict(list))
         for det in detections:
-            detections_by_label[det.label].append(det)
+            by_label[det.label][det.camera_index].append(det)
 
-        all_groups = []
+        result = []
+        for cameras in by_label.values():
+            groups: List[List[FusedDetection]] = []
+            for camera in sorted(cameras):
+                incoming = cameras[camera]
+                if not groups:
+                    groups = [[det] for det in incoming]
+                    continue
 
-        for _, dets in detections_by_label.items():
-            num_dets = len(dets)
-            if num_dets <= 1:
-                all_groups.append(dets)
-                continue
+                centers = np.array(
+                    [np.mean([d.position for d in group], axis=0) for group in groups]
+                )
+                positions = np.array([d.position for d in incoming])
+                distances = np.linalg.norm(positions[:, None] - centers, axis=2)
+                # Penalize an out-of-range pair more than all valid matches combined.
+                valid = distances < self.distance_threshold_m
+                penalty = (min(distances.shape) + 1) * self.distance_threshold_m
+                rows, cols = linear_sum_assignment(np.where(valid, distances, penalty))
+                matched = set()
+                for row, col in zip(rows, cols):
+                    if valid[row, col]:
+                        groups[col].append(incoming[row])
+                        matched.add(row)
+                groups.extend(
+                    [det] for i, det in enumerate(incoming) if i not in matched
+                )
 
-            cost_matrix = np.full((num_dets, num_dets), np.inf)
-            for i in range(num_dets):
-                for j in range(i + 1, num_dets):
-                    dist = np.linalg.norm(dets[i].position - dets[j].position)
-                    cost_matrix[i, j] = dist
-                    cost_matrix[j, i] = dist
-
-            row_ind, col_ind = linear_sum_assignment(cost_matrix)
-
-            adj = collections.defaultdict(list)
-            for r, c in zip(row_ind, col_ind):
-                if r < c and cost_matrix[r, c] < self.distance_threshold_m:
-                    adj[r].append(c)
-                    adj[c].append(r)
-
-            visited = set()
-            for i in range(num_dets):
-                if i not in visited:
-                    current_group_indices = []
-                    q = collections.deque([i])
-                    visited.add(i)
-                    while q:
-                        u = q.popleft()
-                        current_group_indices.append(u)
-                        for v in adj.get(u, []):
-                            if v not in visited:
-                                visited.add(v)
-                                q.append(v)
-
-                    all_groups.append([dets[idx] for idx in current_group_indices])
-
-        return all_groups
+            result.extend(groups)
+        return result

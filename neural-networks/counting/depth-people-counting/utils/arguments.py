@@ -44,6 +44,16 @@ def initialize_argparser():
         type=float,
     )
 
+    parser.add_argument(
+        "--disparity_threshold",
+        help="Keep normalized disparity above this value (0–254, replay 40, live 125).",
+        default=argparse.SUPPRESS,
+        type=int,
+    )
     args = parser.parse_args()
+    if not hasattr(args, "disparity_threshold"):
+        args.disparity_threshold = 40 if args.media_path else 125
+    if not 0 <= args.disparity_threshold < 255:
+        parser.error("--disparity_threshold must be between 0 and 254")
 
     return parser, args

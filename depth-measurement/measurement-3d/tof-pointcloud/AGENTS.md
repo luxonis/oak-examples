@@ -98,6 +98,7 @@ This is the ToF-specific depth and point-cloud tuning demo in the repo. Use it w
 
 ## Validation
 
+- Check that zero-depth pixels outside the status overlay remain black and that an all-zero frame produces a black image without NumPy warnings.
 - `Run:` `python3 main.py`
 - `Success looks like:` the Tkinter control panel opens, OpenCV shows raw and filtered depth, and Open3D shows separate raw and final point clouds
 - `Common failure meaning:` the device is not a ToF camera, Open3D/Tkinter desktop dependencies are missing, or the environment does not support the required graphics stack

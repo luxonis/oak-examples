@@ -59,6 +59,7 @@ This is the repository reference for person detection on thermal imagery. Use it
 
 ## Validation
 
+- Check both live thermal frames and a positive thermal replay. Set the frame rate at the source because the parser receives an output port.
 - `Run:` `python3 main.py`
 - `Success looks like:` the Visualizer shows `Video` and `Visualizations`, and people in thermal imagery are detected
 - `Common failure meaning:` the device is not a thermal OAK, the thermal conversion path is broken, or the chosen model does not match the input modality

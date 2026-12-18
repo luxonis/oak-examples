@@ -58,6 +58,7 @@ This is the repository reference for injecting frames from a USB UVC camera into
 
 ## Constraints
 
+- Each emitted frame gets a sequence number starting at zero. Regular files are paced using the video FPS when available.
 - Full HD BGR frames are large; downstream nodes and visualizer transport can become the bottleneck before the UVC camera does.
 - Auto-detection only treats Linux video nodes with USB-backed sysfs paths as candidates, then confirms them by reading a frame.
 - In peripheral mode, the UVC camera is opened on the host computer, not on the OAK device.

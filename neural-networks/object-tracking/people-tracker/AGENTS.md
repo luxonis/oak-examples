@@ -42,7 +42,7 @@ This is the repository reference for directional people flow counting with track
 ## Architecture
 
 - `ParsingNeuralNetwork` runs the person detector.
-- `ObjectTracker` maintains tracklets with a tracker threshold of `0.4`.
+- `ObjectTracker` maintains tracklets with a tracker threshold of `0.4`. On RVC2, it runs on the host alongside the SCRFD parser. Check replay through at least two passes for connection resets and skipped sequences.
 - [utils/tracklet_visualizer.py](utils/tracklet_visualizer.py) renders the tracked boxes.
 - [utils/people_counter.py](utils/people_counter.py) converts tracklet motion into directional counts using the configured threshold.
 
@@ -60,6 +60,7 @@ This is the repository reference for directional people flow counting with track
 
 ## Validation
 
+- Check immediate track loss and a missed first message. A movement ends after 11 lost frames or removal. Further loss or removal must not count twice. A reacquired ID starts a fresh movement.
 - `Run:` `python3 main.py`
 - `Success looks like:` the Visualizer shows tracked people and directional totals that change as people move through the frame
 - `Common failure meaning:` the selected model does not match the hardcoded label assumption, the tracker is unstable, or the threshold is inappropriate for the scene geometry

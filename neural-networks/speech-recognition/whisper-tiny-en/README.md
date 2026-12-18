@@ -24,10 +24,10 @@ There are seven nodes comprising the audio processing pipeline:
 
 ### Ubuntu prerequisites
 
-If you are using Ubuntu, make sure to install the following packages:
+File input uses Whisper’s FFmpeg decoder. Install `ffmpeg` and check `ffmpeg -version` in the same shell as the example. If the system binary reports a shared-library conflict, run it with its normal system library search path. Microphone recording also needs PortAudio.
 
-```
-    $ sudo apt-get install libportaudio2 libportaudiocpp0 portaudio19-dev
+```bash
+sudo apt-get install ffmpeg libportaudio2
 ```
 
 ## Usage
@@ -81,7 +81,7 @@ python3 main.py --device <device_ip> --audio_file <audio_file>
 
 ## Standalone Mode
 
-Standalone mode runs the entire example on the device. Currently, only pre-recored audio files are supported and the recording option will crash the device.
+Standalone mode runs the entire example on the device. Only pre-recorded audio is supported. The standalone command uses `--file_only` so pressing `r` does not try to open a microphone.
 
 Running the example in the standalone mode, app runs entirely on the device.
 To run the example in this mode, first install the `oakctl` tool using the installation instructions [here](https://docs.luxonis.com/software-v3/oak-apps/oakctl).

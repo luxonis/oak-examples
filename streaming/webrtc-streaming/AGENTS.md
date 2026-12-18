@@ -53,6 +53,7 @@ This is the repository reference for browser-based WebRTC streaming with runtime
 - The current repo state does not include the built `client/build/client.js` bundle; you must build the frontend before running or packaging this example.
 - [main.py](main.py) uses a single global `pipeline`, so new peer connections restart the pipeline rather than supporting multiple independent active sessions.
 - Depth mode streams colorized depth, not RGB.
+- Verify that a peer actually receives decoded frames when changing aiortc or cryptography. ICE connectivity alone does not confirm a working DTLS handshake.
 - This is a local-dev WebRTC example; HTTPS, TURN, and broader production networking concerns are outside the current implementation.
 
 ## Related Examples

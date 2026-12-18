@@ -1,7 +1,7 @@
 import logging
 
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from typing import List, Optional, Tuple
 
 import depthai as dai
@@ -46,9 +46,11 @@ class RoboflowNode(dai.node.HostNode):
         self.labels = labels
         return self
 
-    def process(self, preview: dai.ImgFrame, dets: dai.ImgDetections) -> None:
+    def process(self, preview: dai.Buffer, dets: dai.ImgDetections) -> None:
+        # The NN passthrough port is declared as Buffer even for image inputs.
+        if not isinstance(preview, dai.ImgFrame):
+            raise TypeError("Expected an image from the detector passthrough")
         frame = preview.getCvFrame()
-        shape = (frame.shape[1], frame.shape[0])
 
         self.current_dets = dets
         self.current_frame = frame
@@ -118,4 +120,13 @@ class RoboflowNode(dai.node.HostNode):
         bboxes: List[Tuple[int, int, int, int]],
     ):
         future = self.executor.submit(self.uploader.upload, frame, labels, bboxes)
-        future.add_done_callback(lambda _: logger.info("Upload finished!"))
+        future.add_done_callback(self._upload_finished)
+
+    @staticmethod
+    def _upload_finished(future: Future) -> None:
+        try:
+            future.result()
+        except Exception:
+            logger.exception("Roboflow upload failed")
+        else:
+            logger.info("Upload finished!")

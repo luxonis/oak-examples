@@ -4,6 +4,8 @@ This example uses [QRDet](https://models.luxonis.com/luxonis/qrdet/d1183a0f-e9a0
 
 This example supports RVC2 and RVC4 in peripheral mode, and RVC4 in standalone mode. QR decoding requires the zbar shared library as well as `pyzbar`.
 
+When a tile clips a QR code, the decoder retries with a wider crop from the original frame. If a large code spans several tiles and the detector misses it entirely, try a smaller grid such as `-r 1 -c 1`.
+
 ## Demo
 
 ![example](media/example.gif)
@@ -72,7 +74,7 @@ This will run the QR Code Detection with Tiling example with the default device 
 python3 main.py -media /path/to/media.mp4
 ```
 
-This will run the QR Code Detection with Tiling example with the default device and the specified media file.
+If tiled inference cannot keep up with replay, lower the source rate. For example, try `-fps 2` on an RVC2 device and check the decoded results before increasing the rate.
 
 ```bash
 python3 main.py -r 3 -c 3

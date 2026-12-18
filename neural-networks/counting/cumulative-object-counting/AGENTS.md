@@ -48,6 +48,7 @@ This example counts each track ID once, on its first line crossing. It reports d
 
 ## Constraints
 
+- For file input, the counter uses the source frame count and tracklet sequence number to clear per-ID state on each pass. Totals continue to accumulate. Detector and tracker lifetimes stay unchanged.
 - Counts depend on tracker continuity; this is not a detection-only counter.
 - Reliable counts require a detector that recognizes the target and a stable track ID across the line.
 - The result quality depends heavily on axis placement and replay/camera framing.
@@ -63,4 +64,5 @@ This example counts each track ID once, on its first line crossing. It reports d
 
 - `Run:` `python3 main.py`
 - `Success looks like:` the Visualizer shows `Video` and `Count`, and counts update only when tracked objects cross the configured boundary
+- `Replay check:` use a local file with known crossings and accurate frame-count metadata. Verify the same increase on each pass, even when a tracker ID spans passes.
 - `Common failure meaning:` the detector is unstable, the tracker is losing IDs, or the axis/ROI parameters are not appropriate for the scene

@@ -1,7 +1,7 @@
 # Depth people counting
 
 This example demonstrates how to count people crossing a virtual line using depth frames captured along a passageway.
-By relying solely on depth data (rather than RGB images), this approach preserves privacy while still providing accurate counts — making it well-suited for applications where strict privacy is required.
+The counter tracks the largest disparity blob inside a region of interest. It uses no RGB recognition model and works best when one person passes at a time.
 
 ## Demo
 
@@ -22,20 +22,18 @@ Here is a list of all available parameters:
                       Path to the directory containing the media files used by the application: `left.mp4`, `right.mp4`, `calib.json`. 
                       (default: live camera input).
 -a AXIS, --axis AXIS
-                      Axis for cumulative counting (either x or y). (default: x)
--pos AXIS_POSITION, --roi_position ROI_POSITION
+                      Axis for cumulative counting. Use x for up/down or y for left/right. (default: y)
+-pos AXIS_POSITION, --axis_position AXIS_POSITION
                       Position of the axis (if 0.5, axis is placed in the middle of the frame). (default: 0.5)
+--disparity_threshold DISPARITY_THRESHOLD
+                      Keep normalized disparity above this value, from 0 to 254. (default: 40 for replay, 125 for live input)
 ```
 
-**Note**: This example uses hard-coded values tuned for a specific **RVC2** [recording](./recordings/demo).
-They are generally compatible with **RVC4**, but best results are achieved with **RVC2**.
-You can test with the provided recordings or run it with your own recordings/camera stream—just be sure to adjust the hard-coded values for optimal performance.
-These values depend on factors such as:
+The replay default is tuned for the [bundled recording](./recordings/demo). The detector scales disparity to 0–255. For a different installation, use `--disparity_threshold` to separate nearby people from the floor. Lower it if people pass without tracked dots, or raise it if background objects are tracked. Check the directions and totals against known crossings.
 
-- The type of OAK camera
-- Installation specifics
-- Field of view (FOV)
-- Physical structure of the passageway
+A track counts once, after its center moves from more than 2% of the frame on one side of the line to more than 2% on the other. The counter ignores lost tracks and small movements around the line.
+
+The detection region, minimum area and opening kernel scale with the disparity resolution. Adjust the region in `main.py` for the passageway, using coordinates in the 640 × 400 input image.
 
 ### Creating Your Own Recordings
 
