@@ -11,8 +11,8 @@ class DisparityToDetections(dai.node.HostNode):
     Args:
         disparity (dai.Node.Output): Input disparity map.
         max_disparity (float): Maximum disparity value used for normalization or filtering.
-        reference_size (tuple): Width and height used to define ROI, area and opening kernel.
-        disparity_threshold (int): Minimum disparity, exclusive, on a 0–255 scale.
+        reference_size (tuple): Image dimensions for the ROI, box area and opening kernel.
+        disparity_threshold (int): Keep normalized disparity values above this cutoff.
         roi (Tuple[int, int, int, int]): Region of interest defined as (xmin, ymin, xmax, ymax).
             Bounding boxes will only be extracted within this area. By default, the whole frame is used.
         area_threshold (int): Minimum area of bounding boxes to be extracted.
@@ -48,7 +48,7 @@ class DisparityToDetections(dai.node.HostNode):
         disparity_frame = disparity_frame * (255 / self.max_disparity)
         disparity_frame = disparity_frame.astype(np.uint8)
 
-        # Stereo post-processing can decimate disparity relative to the input.
+        # StereoDepth can produce a smaller map than the input image.
         height, width = disparity_frame.shape
         sx, sy = width / self.reference_size[0], height / self.reference_size[1]
         contours = self.get_contours(disparity_frame, sx, sy)

@@ -41,8 +41,8 @@ class QRDecoder(BaseHostNode):
         if bbox[1] >= bbox[3] or bbox[0] >= bbox[2]:
             return ""
 
-        # A tile can cut through a code. Retry on a larger crop of the original
-        # frame, but only accept codes whose center is inside this detection.
+        # A wider crop can recover a clipped code or pick up a neighboring one.
+        # Check the center against the original box on both attempts.
         for margin in (5, 50):
             x1, y1, x2, y2 = self._expand_bbox(bbox, frame, margin)
             for code in pyzbar_decode(frame[y1:y2, x1:x2]):

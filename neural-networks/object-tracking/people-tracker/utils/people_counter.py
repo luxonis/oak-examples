@@ -41,7 +41,7 @@ class PeopleCounter(dai.node.HostNode):
             status = dai.Tracklet.TrackingStatus
             track = self.tracking_data.get(id)
             if t.status == status.NEW or (t.status == status.TRACKED and track is None):
-                # The first delivered message for an ID may already be TRACKED.
+                # A dropped NEW message can make TRACKED the first update.
                 self.tracking_data[id] = {"coords": centroid, "lost_count": 0}
                 continue
             if track is None:

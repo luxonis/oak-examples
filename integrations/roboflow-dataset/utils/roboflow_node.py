@@ -47,7 +47,7 @@ class RoboflowNode(dai.node.HostNode):
         return self
 
     def process(self, preview: dai.Buffer, dets: dai.ImgDetections) -> None:
-        # The NN passthrough port is declared as Buffer even for image inputs.
+        # The detector declares this port as Buffer even when it sends images.
         if not isinstance(preview, dai.ImgFrame):
             raise TypeError("Expected an image from the detector passthrough")
         frame = preview.getCvFrame()

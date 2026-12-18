@@ -60,8 +60,8 @@ class AnnotationNode(dai.node.HostNode):
     def process(self, tracklets: dai.Buffer) -> None:
         assert isinstance(tracklets, dai.Tracklets)
 
-        # A tracker ID can outlive a whole clip. Keep totals, but start each
-        # replay with fresh crossing state even if the first frame was dropped.
+        # IDs can span loops. The pass number changes even if the first
+        # frame of a loop never reaches the counter.
         if self._replay_frames > 0:
             replay_pass = tracklets.getSequenceNum() // self._replay_frames
             if replay_pass != self._replay_pass:

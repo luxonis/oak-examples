@@ -86,7 +86,7 @@ class AnnotationNode(dai.node.HostNode):
         return ((x2 - x1) / 2 + x1, (y2 - y1) / 2 + y1)
 
     def _side(self, centroid: Tuple[float, float]) -> int:
-        # Keep the last stable side while the blob jitters around the line.
+        # Ignore jitter inside the band until the center clears either edge.
         position = centroid[0] if self._axis == "y" else centroid[1]
         if position < self._axis_position - self._crossing_margin:
             return -1

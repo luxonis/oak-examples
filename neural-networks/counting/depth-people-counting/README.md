@@ -1,7 +1,6 @@
 # Depth people counting
 
-This example demonstrates how to count people crossing a virtual line using depth frames captured along a passageway.
-The counter tracks the largest disparity blob inside a region of interest. It uses no RGB recognition model and works best when one person passes at a time.
+The counter uses stereo depth to count people crossing a line. It tracks the largest shape in the selected region, so it works best when one person passes at a time. It does not use an RGB model.
 
 ## Demo
 
@@ -22,18 +21,18 @@ Here is a list of all available parameters:
                       Path to the directory containing the media files used by the application: `left.mp4`, `right.mp4`, `calib.json`. 
                       (default: live camera input).
 -a AXIS, --axis AXIS
-                      Axis for cumulative counting. Use x for up/down or y for left/right. (default: y)
+                      Use x for up and down or y for left and right. The default is y.
 -pos AXIS_POSITION, --axis_position AXIS_POSITION
                       Position of the axis (if 0.5, axis is placed in the middle of the frame). (default: 0.5)
 --disparity_threshold DISPARITY_THRESHOLD
-                      Keep normalized disparity above this value, from 0 to 254. (default: 40 for replay, 125 for live input)
+                      Set a cutoff between 0 and 254. The default is 40 for replay and 125 for live input.
 ```
 
-The replay default is tuned for the [bundled recording](./recordings/demo). The detector scales disparity to 0–255. For a different installation, use `--disparity_threshold` to separate nearby people from the floor. Lower it if people pass without tracked dots, or raise it if background objects are tracked. Check the directions and totals against known crossings.
+The detector scales disparity to a range of 0 to 255 and keeps values above `--disparity_threshold`. Start with 40 for the [demo recording](./recordings/demo) or 125 for live input. Lower the threshold if people walk past without a tracking dot. Raise it if the tracker follows the floor or other background objects.
 
-A track counts once, after its center moves from more than 2% of the frame on one side of the line to more than 2% on the other. The counter ignores lost tracks and small movements around the line.
+The counter ignores a narrow band around the line to avoid counting small movements. For a vertical line, the band extends 2% of the frame width to each side. For a horizontal line, it uses 2% of the height. A track counts once when its center moves across the entire band.
 
-The detection region, minimum area and opening kernel scale with the disparity resolution. Adjust the region in `main.py` for the passageway, using coordinates in the 640 × 400 input image.
+Set the detection region in `main.py` using coordinates in the 640 × 400 input image. The detector scales the region, minimum box area and opening kernel to the disparity resolution.
 
 ### Creating Your Own Recordings
 

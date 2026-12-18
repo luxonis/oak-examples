@@ -51,7 +51,7 @@ This is the repository reference for publishing detection telemetry to MQTT dire
 - The payload is only the average detection count over the last `10` seconds, not raw detections or class-level summaries.
 - The default broker/topic pair is public test infrastructure: `test.mosquitto.org:1883` and `test_topic/detections`.
 - MQTT credentials are passed into the generated script body in [main.py](main.py), so treat this as a simple example rather than a hardened secret-management pattern.
-- Keep proxy and WebSocket imports local to those features. RVC2 Script lacks `uuid`, and the default TCP path must run without it.
+- Import proxy and WebSocket dependencies only where those protocols need them. The RVC2 Script node lacks `uuid`, so importing it at startup prevents TCP connections.
 - When using TLS, keep certificate verification and `SSLContext.check_hostname` enabled in the MQTT client.
 
 ## Related Examples
@@ -65,5 +65,5 @@ This is the repository reference for publishing detection telemetry to MQTT dire
 - `Run:` `python3 main.py`
 - `Broker override:` `python3 main.py --broker <HOST> --port 1883 --topic my/topic`
 - `Success looks like:` the Visualizer shows `Video` and `Detections`, and an MQTT subscriber receives numeric average-count messages roughly every `10` seconds
-- For a local test, pass a reachable isolated broker and verify the QoS 2 exchange through PUBCOMP on the wire.
+- Point the example at a local broker. For a QoS 2 publish, check that the broker replies with `PUBCOMP`.
 - `Common failure meaning:` the broker is unreachable from the runtime, the topic or credentials are wrong, or the user expects per-detection events rather than aggregated counts

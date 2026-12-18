@@ -66,7 +66,7 @@ class IdentificationNode(dai.node.HostNode):
         self.out.send(dets_msg)
 
     def _match_labels(self, embeddings: list[np.ndarray]) -> list[str]:
-        """Match against the previous gallery, reserving each identity once per frame."""
+        """Assign each saved label at most once per frame."""
         candidates = []
         for index, embedding in enumerate(embeddings):
             for label, saved in self._embeddings_dict.items():
@@ -74,7 +74,7 @@ class IdentificationNode(dai.node.HostNode):
                 if similarity >= self._cos_sim_threshold:
                     candidates.append((similarity, index, label))
 
-        # Give the strongest match first choice, regardless of detection order.
+        # Resolve competing matches before updating any saved embedding.
         matches = {}
         used = set()
         for _, index, label in sorted(

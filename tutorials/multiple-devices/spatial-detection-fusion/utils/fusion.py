@@ -103,7 +103,7 @@ class FusionManager(dai.node.HostNode):
     def _group_detections(
         self, detections: List[FusedDetection]
     ) -> List[List[FusedDetection]]:
-        """Match one camera at a time so a group cannot contain two of its detections."""
+        """Group nearby detections of the same class, one per camera."""
         by_label = collections.defaultdict(lambda: collections.defaultdict(list))
         for det in detections:
             by_label[det.label][det.camera_index].append(det)
@@ -122,7 +122,7 @@ class FusionManager(dai.node.HostNode):
                 )
                 positions = np.array([d.position for d in incoming])
                 distances = np.linalg.norm(positions[:, None] - centers, axis=2)
-                # Penalize an out-of-range pair more than all valid matches combined.
+                # One invalid pair must cost more than all valid pairs combined.
                 valid = distances < self.distance_threshold_m
                 penalty = (min(distances.shape) + 1) * self.distance_threshold_m
                 rows, cols = linear_sum_assignment(np.where(valid, distances, penalty))

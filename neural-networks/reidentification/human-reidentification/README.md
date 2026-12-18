@@ -1,15 +1,11 @@
 # Human Re-Identification
 
-This example demonstrates how to build a 2-stage DepthAI pipeline for human pose / human face reidentification.
-The pipeline consists of a detection model (
-[SCRFD Person Detection](https://models.luxonis.com/luxonis/scrfd-person-detection/c3830468-3178-4de6-bc09-0543bbe28b1c),
-[SCRFD Face Detection](https://models.luxonis.com/luxonis/scrfd-face-detection/1f3d7546-66e4-43a8-8724-2fa27df1096f), or
-[YuNet Face Detection](https://models.luxonis.com/luxonis/yunet/5d635f3c-45c0-41d2-8800-7ca3681b1915)
-) predicting bounding boxes around the relevant objects, and a recognition model (
-[OSNet](https://models.luxonis.com/luxonis/osnet/6d853621-818b-4fa4-bd9a-d9bdcb5616e6) or
-[ArcFace](https://models.luxonis.com/luxonis/arcface/e24a577e-e2ff-4e4f-96b7-4afb63155eac)
-) providing embeddings for each of the detected objects.
-For each frame the node compares all embeddings to the previous gallery using cosine similarity. It assigns the strongest matches above the threshold first, using each identity at most once. Unmatched detections receive new labels. Similar appearances can still cause identity switches between frames.
+The example assigns labels to people it recognizes across video frames. Choose a detection and recognition model pair with `--identify`.
+
+- `pose` uses [SCRFD Person Detection](https://models.luxonis.com/luxonis/scrfd-person-detection/c3830468-3178-4de6-bc09-0543bbe28b1c) and [OSNet](https://models.luxonis.com/luxonis/osnet/6d853621-818b-4fa4-bd9a-d9bdcb5616e6).
+- `face` uses [SCRFD Face Detection](https://models.luxonis.com/luxonis/scrfd-face-detection/1f3d7546-66e4-43a8-8724-2fa27df1096f) and [ArcFace](https://models.luxonis.com/luxonis/arcface/e24a577e-e2ff-4e4f-96b7-4afb63155eac).
+
+The matcher compares each detection with saved embeddings and skips scores below `--cos_similarity_threshold`. It assigns labels in order of decreasing similarity. Each label can appear only once per frame. Unmatched detections get new labels. People who look alike can still swap labels between frames.
 
 ## Demo
 
@@ -35,7 +31,7 @@ Here is a list of all available parameters:
 -id IDENTIFY, --identify IDENTIFY
                     Determines what object to use for identification ('pose' or 'face'). (default: 'pose')
 -cos COS_SIMILARITY_THRESHOLD, --cos_similarity_threshold COS_SIMILARITY_THRESHOLD
-                    Cosine similarity between object embeddings above which detections are considered as belonging to the same object. (default: 0.5)
+                    Minimum cosine similarity for a match. The default is 0.8 for pose and 0.1 for face.
 ```
 
 ## Peripheral Mode

@@ -49,8 +49,8 @@ This is the repository reference for person or face re-identification using inte
 
 ## Constraints
 
-- The cosine-similarity threshold defaults differ sharply by mode: `0.8` for pose and `0.1` for face in [main.py](main.py).
-- Compare each frame to the previous gallery. Each saved identity can match at most one detection in a frame.
+- [main.py](main.py) sets the minimum cosine similarity to `0.8` for pose and `0.1` for face.
+- Match detections against saved embeddings before updating them. Assign each label to at most one detection per frame.
 - This is identity matching, not persistent object tracking.
 - The requested frame size is deliberately larger than the detector input to preserve crop quality for the embedding stage.
 

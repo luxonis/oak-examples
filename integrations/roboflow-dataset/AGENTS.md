@@ -100,7 +100,7 @@ This is the repository reference for building a Roboflow dataset from live Depth
 
 ## Validation
 
-- For offline checks, replace the SDK project with a local sink and verify the image size, VOC boxes and label names. The passthrough port advertises Buffer and must deliver an ImgFrame.
+- The detector declares its passthrough as `dai.Buffer`. Check that the callback receives a `dai.ImgFrame`. For an offline test, replace the SDK upload with a local function that checks the JPEG dimensions, VOC boxes and labels.
 - `Run:` `python3 main.py --api-key <API_KEY> --workspace <WORKSPACE> --dataset <DATASET>`
 - `Auto mode:` add `--auto-interval <SECONDS>`
 - `Standalone run:` edit [oakapp.toml](oakapp.toml), then run `oakctl app run .`

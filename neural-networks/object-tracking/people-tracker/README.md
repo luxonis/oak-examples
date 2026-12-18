@@ -1,9 +1,8 @@
 # People tracker
 
-This example counts how many people went up / down / left / right in the video stream, allowing you to
-receive an information about eg. how many people went into a room or went through a corridor. It uses [SCRFD Person detection](https://models.luxonis.com/luxonis/scrfd-person-detection/c3830468-3178-4de6-bc09-0543bbe28b1c)
+The tracker uses [SCRFD Person detection](https://models.luxonis.com/luxonis/scrfd-person-detection/c3830468-3178-4de6-bc09-0543bbe28b1c) to count people moving up, down, left or right in the video.
 
-A movement ends when a track is removed or lost for 11 consecutive observations. If that ID is tracked again later, the counter starts a new movement from the new position.
+The counter compares the start and end positions of each track. It counts the direction with the largest displacement if that displacement exceeds `--threshold`. A movement ends when the tracker removes the ID or marks it lost for 11 consecutive updates. If the ID returns, the counter starts measuring from its new position.
 
 ## Demo
 
@@ -34,7 +33,7 @@ Here is a list of all available parameters:
 
 ## Peripheral Mode
 
-On RVC2, the device runs the detection network. The host parses its output and tracks people, so the detections do not travel back to the device. RVC4 uses the on-device tracker.
+On RVC2, the camera runs the detector and the host parses the results and tracks people. This avoids sending detections back to the camera for each frame. RVC4 runs the tracker on the device.
 
 ### Installation
 
