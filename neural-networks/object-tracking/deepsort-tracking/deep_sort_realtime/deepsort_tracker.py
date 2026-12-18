@@ -44,15 +44,9 @@ class DeepSort(object):
         override_track_class : Optional[object] = None
             Giving this will override default Track class, this must inherit Track
         embedder : None
-            Embeddings come from the OAK ReID network; host embedders are not supported.
-        half : Optional[bool] = True
-            Unused; precision is configured on the OAK ReID network.
-        bgr : Optional[bool] = True
-            Unused; input format is configured on the OAK ReID network.
-        embedder_gpu: Optional[bool] = True
-            Unused; embeddings are computed by the OAK ReID network.
-        embedder_wts: Optional[str] = None
-            Unused; model weights are configured on the OAK ReID network.
+            Leave this set to None. The OAK ReID network computes the embeddings.
+        half, bgr, embedder_gpu, embedder_wts
+            The tracker ignores these host embedder options.
         polygon: Optional[bool] = False
             Whether detections are polygons (e.g. oriented bounding boxes)
         today: Optional[datetime.date]
@@ -137,10 +131,10 @@ class DeepSort(object):
             List of detections, each in tuples of ( [left,top,w,h] , confidence, detection_class)
         raw_detections (polygon) : List[ List[float], List[int or str], List[float] ]
             List of Polygons, Classes, Confidences. All 3 sublists of the same length. A polygon defined as a ndarray-like [x1,y1,x2,y2,...].
-        embeds : Optional[ List[] ] = None
-            List of appearance features corresponding to detections
+        embeds : array-like
+            Supply one ReID embedding per detection in detection order.
         frame : Optional [ np.ndarray ] = None
-            Unused; appearance features must be supplied in embeds.
+            The tracker ignores this argument.
         today: Optional[datetime.date]
             Provide today's date, for naming of tracks
 

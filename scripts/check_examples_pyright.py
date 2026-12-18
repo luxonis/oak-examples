@@ -136,8 +136,7 @@ def annotation(message, *, file=None, line=None, column=None):
     print(f"::error{properties}::{escape(message)}")
 
 
-# Script files are loaded by setScriptPath and receive these inputs from their pipelines.
-# Give only these files the injected `node`; undefined host-side names remain errors.
+# Only on-device scripts have a `node` global. Each pipeline defines its input types.
 SCRIPT_INPUTS = {
     "neural-networks/face-detection/gaze-estimation/utils/config_sender_script.py": {
         "frame_input": "ImgFrame",
@@ -155,7 +154,7 @@ SCRIPT_INPUTS = {
 
 
 def image_imports(root, output, workspace):
-    """Read package source from the declared image without running ARM code or replacing it."""
+    """Copy Python packages from the OAK base image without running ARM code."""
     settings = root / "pyright-environment.json"
     if not settings.is_file():
         return []
@@ -252,7 +251,7 @@ def run_pyright(env, output, python, repo=REPO):
 
 
 def _run_pyright(env, output, python, repo=REPO, stubs=None):
-    """Run the pinned tool outside the example venv, resolving imports through it."""
+    """Run Pyright with the example's Python interpreter for import resolution."""
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     root = repo / env["root"]
@@ -323,7 +322,6 @@ def run_check(env, output, workspace, repo=REPO):
     child_env = dict(os.environ, DEPTHAI_TELEMETRY="0", PYTHONNOUSERSITE="1")
     if env["root"] in LARGE_ENVIRONMENTS:
         child_env["UV_NO_CACHE"] = "1"
-    # Never inherit a developer's alternate Python module search path.
     child_env.pop("PYTHONPATH", None)
     child_env.pop("PYTHONHOME", None)
     venv = workspace / "venv"

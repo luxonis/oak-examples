@@ -20,30 +20,24 @@ Both workflows default to **Python 3.12**. Set `python_version` to `3.10`, `3.12
 
 ## Per-example Pyright checks
 
-Open **Example Pyright checks** to see which examples passed or failed. The run
-summary lists failures first, with error and warning counts for each example.
-Download `pyright-report` for diagnostics, logs and resolved package versions.
+On PRs to `main`, Pyright checks changed examples without hardware or the `testable` label.
+Manual runs and changes to `scripts/`, `tests/`, `.python-version` or the [Pyright workflow](../.github/workflows/pyright.yml) trigger a full check.
 
-PRs to `main` check changed examples without hardware or a `testable` label.
-Manual runs and changes to `scripts/`, `tests/`, `.python-version` or the workflow
-check all examples. Each check uses a fresh uv environment with the example's
-requirements and nearest `.python-version` (default 3.12).
+Open **Example Pyright checks** to see which examples passed and how many errors and warnings Pyright found in each.
+Download `pyright-report` for diagnostics, logs and package versions.
 
-On Linux, with uv and Python 3.12 installed, run from the repository root:
+To check one example on Linux, run these commands from the repository root with uv and Python 3.12 installed.
 
 ```bash
 python -m pip install -r tests/requirements-pyright.txt
 python scripts/check_examples_pyright.py run --example apps/data-collection --output /tmp/pyright-data-collection
 ```
 
-Omit `--example` to check all examples. Use `plan --base origin/main` to list
-examples affected by committed changes. See [pyrightconfig.json](../scripts/pyrightconfig.json)
-for the enabled rules.
+Omit `--example` to check all examples. Use `plan --base origin/main` to list examples affected by committed changes.
+See [pyrightconfig.json](../scripts/pyrightconfig.json) for the enabled rules.
 
-Device Script files receive scoped declarations for their injected `node` global.
-Optional `requirements-typing.txt` files supply type stubs without changing runtime
-dependencies. `pyright-environment.json` can name packages supplied by an OAK base
-image; Docker copies their sources from that image without executing ARM code.
+The runner creates a fresh uv environment per example using its `requirements.txt` and nearest `.python-version` (default 3.12).
+It installs type stubs from `requirements-typing.txt` when present. Examples with `pyright-environment.json` need Docker to copy packages from the OAK base image.
 
 ## oakctl version for standalone tests
 

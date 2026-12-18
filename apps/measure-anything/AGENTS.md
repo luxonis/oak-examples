@@ -86,10 +86,7 @@ The React frontend uses the same Luxonis viewer, service hooks, static build pat
 - Keep missing dimensions distinct from zero and distinguish failed frames from no-fit results. Store scene evidence only under ignored `evidence/`.
 - Keep benchmark sinks on the host; report capture and measurement rates separately. Latency samples include capture-to-output time. Enable IR only when supported and continue if enabling fails.
 - Keep Processing outside scrolling panels and overlays in Configuration. Compute camera-to-cuboid-center distance in the frontend from saved coordinates.
-
-## Non-Obvious Repo Conventions
-
-- `MeasurementController.last_error` holds the UI error text. Keep the inherited DepthAI `error()` logging method available. Custom queue messages are narrowed at the queue boundary.
+- Store UI errors in `MeasurementController.last_error`. Assigning to `self.error` would hide DepthAI's `error()` logging method.
 
 ## Related Examples
 

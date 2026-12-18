@@ -53,10 +53,7 @@ This is the repository reference for encoding video on the OAK device and muxing
 - There is no replay mode; this is only for live camera capture.
 - In standalone mode the output file is written inside the app runtime environment on the device side, not onto the host filesystem automatically.
 - The default output name is `video.mp4` regardless of codec, so container/codec expectations should be checked explicitly.
-
-## Non-Obvious Repo Conventions
-
-- Packet timestamps are rounded to integer microseconds with an explicit time base. `VideoSaver` validates that the selected codec creates a video stream before setting video properties.
+- In `VideoSaver`, round packet timestamps to whole microseconds and use a time base of `1/1_000_000` for both packets and the video stream.
 
 ## Related Examples
 

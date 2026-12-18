@@ -68,6 +68,7 @@ Standalone RVC4 ONNX Runtime example using MobileSAM point/box selection and Tra
 ## Constraints
 
 - The base tag in `oakapp.toml` must be published. Use its ONNX Runtime and required read-only mount at `/opt/luxonis/npu-runtime`; do not pip-install a replacement onnxruntime wheel.
+- When changing the base image, set `site_packages` in [pyright-environment.json](pyright-environment.json) to the parent directory of the image's `onnxruntime` package.
 - All model inference and memory matching use strict QNN on Hexagon HTP. Unsupported execution must fail visibly; no implicit CPU fallback or provider switch.
 - Services must stay responsive while inference runs; never execute model work in a service callback. Unload decoder sessions only on the inference worker and preserve their compiled contexts.
 - Models and compiled contexts belong inside the app container, not `OAKAGENT_STORAGE_APP` or another external model mount. Runtime must not download missing models; require rebuilding the image.
@@ -77,14 +78,9 @@ Standalone RVC4 ONNX Runtime example using MobileSAM point/box selection and Tra
 
 ## Non-Obvious Repo Conventions
 
-- [pyright-environment.json](pyright-environment.json) tells the Pyright runner to read ONNX Runtime from the declared base image. Keep the image site-packages path aligned with that image; do not add a host replacement wheel to runtime requirements.
-
 - The frontend uses `Track Action` and `Track State` services. Service callbacks must accept the request payload, including intentionally unused state payloads.
-
 - Match the other apps: full-height Luxonis `Streams` on the left and scrolling title, description, and controls on the right, using `@luxonis/ui-components` and shared theme tokens. Narrow screens stack the panes.
-
 - The main thread owns pipeline lifetime. Capture and inference run in workers; a shared stop event signals shutdown, and model execution runs outside the shared-state lock.
-
 - Shutdown must join capture/inference workers, stop the pipeline, then explicitly remove RemoteConnection topics. `removeTopic` releases the GIL while joining native publisher threads; relying on the connection destructor can deadlock on Python-backed messages.
 
 ## Related Examples

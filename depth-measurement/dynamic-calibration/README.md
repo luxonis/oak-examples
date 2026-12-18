@@ -122,9 +122,9 @@ python3 main.py --device 18443010C1BA9D1200
 
 This will run the example on a specific device.
 
-### OpenCV interactive script
+### Interactive calibration with OpenCV
 
-[utils/dynamic_calibration_interactive.py](utils/dynamic_calibration_interactive.py) provides a local OpenCV window for stereo calibration, quality checks, and keyboard controls. Run it from this example's `dynamic-calibration/` directory using the same Python environment:
+This script opens an OpenCV window with keyboard controls for checking and recalibrating the stereo cameras. Run it from `dynamic-calibration/` in the same Python environment.
 
 ```bash
 python3 -m utils.dynamic_calibration_interactive
