@@ -140,7 +140,7 @@ with dai.Pipeline(device) as pipeline:
     )
     ocr_nn.input.setBlocking(True)
     ocr_nn.out.link(ocr_crops.results)
-    ocr_nn.getParser(0).setIgnoredIndexes(
+    ocr_nn.getParser(dai.beta.node.ClassificationSequenceParser).setIgnoredIndexes(
         [
             0,
             11,

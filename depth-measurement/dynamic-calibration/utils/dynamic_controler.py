@@ -1,3 +1,4 @@
+from typing import cast
 import logging
 from typing import Optional, Tuple
 from collections import deque
@@ -732,7 +733,7 @@ class DynamicCalibrationControler(dai.node.HostNode):
         # 0) drain depth/disparity input so HUD has up-to-date pixels
         if self.in_depth is not None:
             while True:
-                dmsg = self.in_depth.tryGet()
+                dmsg = cast(dai.ImgFrame | None, self.in_depth.tryGet())
                 if dmsg is None:
                     break
                 try:

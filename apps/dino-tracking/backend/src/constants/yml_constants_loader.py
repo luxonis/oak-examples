@@ -12,8 +12,8 @@ class YamlFilesLoader:
 
     def __init__(self, base_dir: Path):
         self._base: Path = base_dir
-        self.nn: Box = None
-        self.camera: Box = None
+        self.nn: Box | None = None
+        self.camera: Box | None = None
 
     def load_all(self):
         logger.info(f"[YamlConfigManager] Loading from: {self._base.resolve()}")

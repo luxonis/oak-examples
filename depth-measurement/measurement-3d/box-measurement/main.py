@@ -74,8 +74,8 @@ with dai.Pipeline(device) as p:
     if platform == dai.Platform.RVC2:
         nn.setNNArchive(nn_archive, numShaves=7)
 
-    nn.getParser().setConfidenceThreshold(0.7)
-    nn.getParser().setIouThreshold(0.5)
+    nn.getParser(dai.node.DetectionParser).setConfidenceThreshold(0.7)
+    nn.getParser(dai.node.DetectionParser).setIouThreshold(0.5)
 
     box_processing = p.create(BoxProcessingNode)
 

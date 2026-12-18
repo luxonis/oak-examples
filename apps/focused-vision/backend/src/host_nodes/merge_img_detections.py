@@ -24,7 +24,7 @@ class MergeImgDetections(BaseHostNode):
             img_dets: dai.ImgDetections
             detections.extend(img_dets.detections)
         img_detections.detections = detections
-        if hasattr(reference, "getTransformation"):
+        if isinstance(reference, (dai.ImgFrame, dai.ImgDetections)):
             transformation = reference.getTransformation()
             if transformation is not None:
                 img_detections.setTransformation(transformation)

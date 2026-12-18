@@ -1,3 +1,4 @@
+from typing import cast
 import depthai as dai
 import numpy as np
 from typing import Tuple
@@ -155,7 +156,7 @@ class MeasureDistance(dai.node.HostNode):
     def _update_roi(self) -> None:
         rois = self.roi_input.tryGetAll()
         if rois:
-            self._roi = rois[-1]
+            self._roi = cast(RegionOfInterest, rois[-1])
         # print("ROI updated")
 
     def setLowerThreshold(self, threshold_low):

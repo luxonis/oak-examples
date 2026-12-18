@@ -34,7 +34,7 @@ class WhisperEncoder(dai.node.HostNode):
 
         return self
 
-    def process(self, encoder_out: dai.Buffer, decoder_tokens: dai.Buffer) -> None:
+    def process(self, encoder_out: dai.NNData, decoder_tokens: dai.Buffer) -> None:
         k_cache_cross = encoder_out.getTensor("k_cache_cross")
         v_cache_cross = encoder_out.getTensor("v_cache_cross")
         self.passthrough.send(encoder_out)

@@ -1,3 +1,4 @@
+from typing import cast
 from datetime import timedelta
 
 import depthai as dai
@@ -24,7 +25,7 @@ class StorageHostNode(dai.node.ThreadedHostNode):
 
     def run(self):
         while self.isRunning():
-            message = self.inputJobs.get(timedelta(seconds=1))
+            message = cast(SaveMessage | None, self.inputJobs.get(timedelta(seconds=1)))
             if message is None:
                 continue
             error = None

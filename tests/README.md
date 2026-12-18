@@ -18,6 +18,27 @@ Custom frontend tests require Node.js 22+ and npm. The peripheral Docker image i
 
 Both workflows default to **Python 3.12**. Set `python_version` to `3.10`, `3.12`, `3.14`, or `all` for Linux peripheral tests. PR tests, Windows/macOS jobs, and standalone runners use 3.12; standalone app runtimes are defined in `oakapp.toml`.
 
+## Per-example Pyright checks
+
+On PRs to `main`, Pyright checks changed examples without hardware or the `testable` label.
+Manual runs and changes to `scripts/`, `tests/`, `.python-version` or the [Pyright workflow](../.github/workflows/pyright.yml) trigger a full check.
+
+Open **Example Pyright checks** to see which examples passed and how many errors and warnings Pyright found in each.
+Download `pyright-report` for diagnostics, logs and package versions.
+
+To check one example on Linux, run these commands from the repository root with uv and Python 3.12 installed.
+
+```bash
+python -m pip install -r tests/requirements-pyright.txt
+python scripts/check_examples_pyright.py run --example apps/data-collection --output /tmp/pyright-data-collection
+```
+
+Omit `--example` to check all examples. Use `plan --base origin/main` to list examples affected by committed changes.
+See [pyrightconfig.json](../scripts/pyrightconfig.json) for the enabled rules.
+
+The runner creates a fresh uv environment per example using its `requirements.txt` and nearest `.python-version` (default 3.12).
+It installs type stubs from `requirements-typing.txt` when present. Examples with `pyright-environment.json` need Docker to copy packages from the OAK base image.
+
 ## oakctl version for standalone tests
 
 Standalone tests use the [latest public oakctl release](https://oakctl-releases.luxonis.com/version) by default. To pin a version, set `oakctl_version` in the [full workflow](../.github/workflows/tests.yml) or the [changed-examples workflow](../.github/workflows/tests_diff.yml). The job fails if the runner can't verify the requested version.

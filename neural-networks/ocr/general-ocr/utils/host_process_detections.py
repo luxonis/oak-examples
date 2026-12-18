@@ -1,3 +1,4 @@
+from typing import cast
 from typing import Optional, Tuple
 
 import depthai as dai
@@ -35,7 +36,7 @@ class CropConfigsCreator(dai.node.HostNode):
     def __init__(self) -> None:
         """Initializes the node."""
         super().__init__()
-        self.inputs["source"].getParent().setTimestampSource(
+        cast(dai.node.Sync, self.inputs["source"].getParent()).setTimestampSource(
             dai.node.Sync.TimestampSource.DEVICE
         )
         self.config_output = self.createOutput()
@@ -44,9 +45,9 @@ class CropConfigsCreator(dai.node.HostNode):
                 dai.Node.DatatypeHierarchy(dai.DatatypeEnum.Buffer, True)
             ]
         )
-        self._target_w: int = None
-        self._target_h: int = None
-        self.resize_mode: dai.ImageManipConfig.ResizeMode = None
+        self._target_w: int | None = None
+        self._target_h: int | None = None
+        self.resize_mode: dai.ImageManipConfig.ResizeMode | None = None
         self.confidence_threshold: float = 0.5
         self.min_crop_width: int = 50
         self.min_crop_height: int = 12

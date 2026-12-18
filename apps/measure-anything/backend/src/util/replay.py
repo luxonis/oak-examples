@@ -1,3 +1,4 @@
+from typing import cast
 from dataclasses import dataclass
 from datetime import timedelta
 import json
@@ -33,7 +34,7 @@ def load_replay_calibration(recording: str | None) -> ReplayCalibration | None:
             replay.setLoop(False)
             output = replay.out.createOutputQueue(maxSize=1, blocking=False)
             pipeline.start()
-            frame = output.get(timedelta(seconds=3))
+            frame = cast(dai.ImgFrame | None, output.get(timedelta(seconds=3)))
             if frame is None:
                 raise RuntimeError("The replay contains no RGB camera metadata.")
             device_id = frame.getTransformation().getExtrinsics().toDeviceId

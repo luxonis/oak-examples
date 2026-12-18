@@ -1,5 +1,8 @@
 """Calibrated multi-device panorama with per-camera YOLO detections merged by ImgDetectionsFilter."""
 
+from typing import cast
+
+
 import logging
 from datetime import timedelta
 from pathlib import Path
@@ -96,7 +99,10 @@ def calibrate(device_ids, output, sample_count, known_distance):
             sample_count,
         )
         control_queue.send(dai.beta.MultiDeviceCalibrationControl.start())
-        result = result_queue.get(timedelta(minutes=3))
+        result = cast(
+            dai.beta.MultiDeviceCalibrationResult | None,
+            result_queue.get(timedelta(minutes=3)),
+        )
 
     if result is None:
         raise RuntimeError("Calibration timed out")

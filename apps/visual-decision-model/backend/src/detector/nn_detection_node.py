@@ -70,7 +70,7 @@ class NNDetectionNode(dai.node.ThreadedHostNode):
             {"runtime": "dsp", "performance_profile": "default"}
         )
         self._nn.setNumInferenceThreads(1)
-        self._nn.getParser(0).setConfidenceThreshold(confidence)
+        self._nn.getParser(dai.node.DetectionParser).setConfidenceThreshold(confidence)
 
         # A slow detector must drop stale input instead of back-pressuring the
         # camera output that also feeds the independent encoded preview.

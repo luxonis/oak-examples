@@ -114,7 +114,7 @@ def log_detections(
         return
     centroids_mm = [
         [d.spatialCoordinates.x, d.spatialCoordinates.y, d.spatialCoordinates.z]
-        for d in dets
+        for d in detections.detections
     ]
     rr.log(
         f"oak/{camera_name}/detections",

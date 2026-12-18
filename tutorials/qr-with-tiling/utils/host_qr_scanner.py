@@ -66,9 +66,10 @@ class QRScanner(dai.node.HostNode):
 
         qr_dets.setBufferMetadataFrom(detections)
         grid_annot = self.draw_grid(frame, detections.getTimestamp())
-        grid_annot.setBufferMetadataFrom(preview)
-        grid_annot.setTransformation(preview.getTransformation())
-        self.out_grid.send(grid_annot)
+        if grid_annot is not None:
+            grid_annot.setBufferMetadataFrom(preview)
+            grid_annot.setTransformation(preview.getTransformation())
+            self.out_grid.send(grid_annot)
         self.out.send(qr_dets)
 
     def decode(self, frame, bbox):
@@ -92,7 +93,9 @@ class QRScanner(dai.node.HostNode):
             logger.warning("Decoding failed")
             return ""
 
-    def draw_grid(self, frame: np.ndarray, timestamp: timedelta) -> None:
+    def draw_grid(
+        self, frame: np.ndarray, timestamp: timedelta
+    ) -> dai.ImgAnnotations | None:
         if not self.tile_positions:
             logger.error("Error: Tile positions are not set.")
             return

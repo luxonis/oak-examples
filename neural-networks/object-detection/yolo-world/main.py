@@ -74,7 +74,9 @@ with dai.Pipeline(device) as pipeline:
         {"runtime": "dsp", "performance_profile": "default"}
     )
     nn_with_parser.setNumInferenceThreads(1)
-    nn_with_parser.getParser(0).setConfidenceThreshold(args.confidence_thresh)
+    nn_with_parser.getParser(dai.node.DetectionParser).setConfidenceThreshold(
+        args.confidence_thresh
+    )
 
     input_node.link(nn_with_parser.inputs["images"])
 

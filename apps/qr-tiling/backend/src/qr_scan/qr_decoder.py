@@ -23,7 +23,7 @@ class QRDecoder(BaseHostNode):
         self._decode_enabled = decode_enabled
         return self
 
-    def process(self, input_frame: dai.Buffer, input_detections: dai.Buffer) -> None:
+    def process(self, input_frame: dai.ImgFrame, input_detections: dai.Buffer) -> None:
         frame = input_frame.getCvFrame()
         assert isinstance(input_detections, dai.ImgDetections)
 

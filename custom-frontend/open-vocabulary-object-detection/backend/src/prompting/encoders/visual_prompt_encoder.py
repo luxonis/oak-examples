@@ -57,7 +57,10 @@ class VisualPromptEncoder(BasePromptEncoder):
         input_tensor = np.expand_dims(image_array, axis=0).astype(np.float32)
 
         outputs = self._session.run(None, {"images": input_tensor, "prompts": prompts})
-        return outputs[0].squeeze(0).reshape(1, -1)
+        embedding = outputs[0]
+        if not isinstance(embedding, np.ndarray):
+            raise TypeError("Visual encoder must return a dense tensor")
+        return embedding.squeeze(0).reshape(1, -1)
 
     def _extract_yolo_world(self, image: np.ndarray) -> np.ndarray:
         """YOLO-World visual encoding."""
@@ -73,7 +76,10 @@ class VisualPromptEncoder(BasePromptEncoder):
 
         input_name = self._session.get_inputs()[0].name
         outputs = self._session.run(None, {input_name: input_tensor})
-        return outputs[0].squeeze(0).reshape(1, -1)
+        embedding = outputs[0]
+        if not isinstance(embedding, np.ndarray):
+            raise TypeError("Visual encoder must return a dense tensor")
+        return embedding.squeeze(0).reshape(1, -1)
 
     def _build_mask_prompt(self, mask_prompt: Optional[np.ndarray]) -> np.ndarray:
         """Build the 80x80 mask prompt for YOLOE visual encoder."""

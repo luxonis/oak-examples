@@ -7,6 +7,7 @@ import time
 import uuid
 
 import cv2
+import depthai as dai
 import numpy as np
 
 from model_assets.prepare import MAX_POINTS, ensure_models
@@ -24,6 +25,10 @@ class TrackingController:
     Frame packets contain the DepthAI frame, its BGR image, and the host receipt
     time from the monotonic clock. Epochs invalidate work after a target changes.
     """
+
+    detections: dai.MessageQueue
+    segmentation: dai.MessageQueue
+    annotations: dai.MessageQueue
 
     def __init__(self):
         self.stop = threading.Event()

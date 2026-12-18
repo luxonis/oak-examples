@@ -51,7 +51,7 @@ This is the repository reference for serving a live H265 RTSP stream from an OAK
 
 - The endpoint is fixed to port `8554` and path `/preview`.
 - There is no replay mode and no model/inference branch.
-- The runtime depends on `gi`, `Gst`, and `GstRtspServer`, so this example is more environment-sensitive than the simpler HTTP or TCP ones.
+- The RTSP server needs PyGObject (`gi`) and the `Gst` and `GstRtspServer` libraries. Pyright uses [requirements-typing.txt](requirements-typing.txt) for their type stubs.
 - In standalone mode the RTSP server runs on the device-side app container, so clients must connect to the device IP.
 
 ## Related Examples

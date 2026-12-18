@@ -73,7 +73,9 @@ class NNDetectionNode(dai.node.ThreadedHostNode):
             {"runtime": cfg.runtime, "performance_profile": cfg.performance_profile}
         )
         self._nn.setNumInferenceThreads(cfg.num_inference_threads)
-        self._nn.getParser(0).setConfidenceThreshold(cfg.confidence_thr)
+        self._nn.getParser(dai.node.DetectionParser).setConfidenceThreshold(
+            cfg.confidence_thr
+        )
 
         input_frame.link(self._nn.inputs["images"])
 

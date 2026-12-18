@@ -1,5 +1,6 @@
 from typing import List
 import depthai as dai
+from depthai_nodes import GatheredData
 
 from depthai_nodes import SECONDARY_COLOR
 from depthai_nodes.utils import AnnotationHelper
@@ -24,7 +25,9 @@ class AnnotationNode(dai.node.ThreadedHostNode):
 
     def run(self) -> None:
         while self.isRunning():
-            gather_data_msg: dai.Buffer = self.input.get()
+            gather_data_msg = self.input.get()
+            if not isinstance(gather_data_msg, GatheredData):
+                raise TypeError("Expected gathered barcode results")
 
             img_detections_extended_msg: dai.ImgDetections = (
                 gather_data_msg.reference_data

@@ -1,0 +1,10 @@
+{
+  "typeCheckingMode": "off",
+  "analyzeUnannotatedFunctions": true,
+  "reportAttributeAccessIssue": "error",
+  "reportCallIssue": "none",
+  "reportArgumentType": "none",
+  "reportMissingImports": "error",
+  "reportUndefinedVariable": "error",
+  "reportInvalidTypeForm": "error"
+}

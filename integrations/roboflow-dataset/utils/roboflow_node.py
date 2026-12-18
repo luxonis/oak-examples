@@ -46,7 +46,7 @@ class RoboflowNode(dai.node.HostNode):
         self.labels = labels
         return self
 
-    def process(self, preview: dai.Buffer, dets: dai.ImgDetections) -> None:
+    def process(self, preview: dai.ImgFrame, dets: dai.ImgDetections) -> None:
         frame = preview.getCvFrame()
         shape = (frame.shape[1], frame.shape[0])
 

@@ -1,0 +1,2 @@
+# Static declarations for the dynamically loaded GStreamer namespaces.
+PyGObject-stubs==2.14.0

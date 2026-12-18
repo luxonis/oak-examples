@@ -34,7 +34,7 @@ class ColorizeDiff(dai.node.HostNode):
 
     def get_frame(self, data: dai.NNData, shape):
         diff = (
-            data.getFirstTensor(dequantize=True)
+            np.asarray(data.getFirstTensor(dequantize=True))
             .astype(np.float16)
             .flatten()
             .reshape(shape)

@@ -19,7 +19,7 @@ def create_manip(
 
 def convert_to_nv12(
     pipeline: dai.Pipeline, original: dai.Node.Output, width: int, height: int
-) -> dai.Node:
+) -> dai.node.ImageManip:
     """
     ImageManip to convert to NV12 at given size, returns the ImageManip node (use .out)
     """
