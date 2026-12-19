@@ -1,0 +1,106 @@
+"""Build the pipeline for one calibration group.
+
+Every color and mono camera streams an H.264 preview. Cameras in the active
+group also feed full-resolution frames to DynamicCalibration, with a coverage
+overlay on their previews. When the group holds a stereo pair, a colorized
+disparity preview, computed from the preview frames, shows the effect of the
+calibration on depth.
+"""
+
+from datetime import timedelta
+from typing import Optional
+
+import cv2
+import depthai as dai
+from depthai_nodes.node import ApplyDepthColormap
+
+from .coverage_overlay import CoverageOverlay
+from .device_profile import DeviceProfile
+
+SYNC_ATTEMPTS = 5
+COVERAGE_SUFFIX = " coverage"
+DEPTH_TOPIC = "Depth"
+
+
+class CalibrationPipeline:
+    def __init__(
+        self,
+        pipeline: dai.Pipeline,
+        profile: DeviceProfile,
+        calibration: dai.CalibrationHandler,
+        group: list[dai.CameraBoardSocket],
+        stereo_pair: Optional[tuple[dai.CameraBoardSocket, dai.CameraBoardSocket]],
+    ) -> None:
+        self._pipeline = pipeline
+        self._profile = profile
+        self._fps = profile.fps
+        self.topics: dict[str, tuple[dai.Node.Output, str]] = {}
+        self.dynamic_calibration: Optional[dai.node.DynamicCalibration] = None
+        self.coverage: Optional[CoverageOverlay] = None
+        calibration_outputs = {}
+        previews = {}
+        encoded_previews = {}
+        for socket in profile.calibratable_sockets:
+            camera = self._create_camera(socket, calibration)
+            previews[socket] = self._request(
+                camera, profile.camera(socket).preview_size
+            )
+            encoded_previews[socket] = self._encode(previews[socket])
+            self.topics[socket.name] = (encoded_previews[socket], socket.name)
+            if socket in group:
+                size = profile.camera(socket).calibration_size
+                calibration_outputs[socket] = self._request(camera, size)
+        if stereo_pair is not None:
+            self._add_depth_preview(previews[stereo_pair[0]], previews[stereo_pair[1]])
+        if len(group) >= 2:
+            self._add_dynamic_calibration(
+                calibration_outputs,
+                {socket: encoded_previews[socket] for socket in group},
+            )
+
+    def _create_camera(
+        self, socket: dai.CameraBoardSocket, calibration: dai.CalibrationHandler
+    ):
+        camera = self._pipeline.create(dai.node.Camera).build(socket)
+        info = self._profile.camera(socket)
+        if info.has_autofocus and socket in calibration.getEepromData().cameraData:
+            # Intrinsics are valid only at the lens position they were calibrated at.
+            camera.initialControl.setManualFocus(calibration.getLensPosition(socket))
+        return camera
+
+    def _request(self, camera: dai.node.Camera, size: tuple[int, int]):
+        return camera.requestOutput(
+            size, dai.ImgFrame.Type.NV12, fps=self._fps, enableUndistortion=False
+        )
+
+    def _encode(self, output: dai.Node.Output):
+        encoder = self._pipeline.create(dai.node.VideoEncoder)
+        encoder.setDefaultProfilePreset(
+            self._fps, dai.VideoEncoderProperties.Profile.H264_MAIN
+        )
+        output.link(encoder.input)
+        return encoder.out
+
+    def _add_dynamic_calibration(
+        self,
+        inputs: dict[dai.CameraBoardSocket, dai.Node.Output],
+        previews: dict[dai.CameraBoardSocket, dai.Node.Output],
+    ):
+        node = self._pipeline.create(dai.node.DynamicCalibration)
+        node.sync.setSyncThreshold(timedelta(seconds=1.0 / self._fps))
+        node.sync.setSyncAttempts(SYNC_ATTEMPTS)
+        for socket, output in inputs.items():
+            output.link(node.inputs[socket.name])
+        coverage = self._pipeline.create(CoverageOverlay).build(previews)
+        for socket, output in coverage.outputs.items():
+            self.topics[f"{socket.name}{COVERAGE_SUFFIX}"] = (output, socket.name)
+        self.dynamic_calibration = node
+        self.coverage = coverage
+
+    def _add_depth_preview(self, left: dai.Node.Output, right: dai.Node.Output):
+        stereo = self._pipeline.create(dai.node.StereoDepth).build(
+            left, right, dai.node.StereoDepth.PresetMode.DEFAULT
+        )
+        colored = self._pipeline.create(ApplyDepthColormap).build(stereo.disparity)
+        colored.setColormap(cv2.COLORMAP_JET)
+        self.topics[DEPTH_TOPIC] = (colored.out, DEPTH_TOPIC)
