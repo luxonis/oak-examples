@@ -10,7 +10,7 @@ set that lacks coverage cannot gain any.
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Callable, Optional
+from typing import Callable, Optional, TypeVar
 
 import depthai as dai
 
@@ -22,6 +22,7 @@ RESPONSE_TIMEOUT_S = 30.0
 INVALID_TRANSLATION_INFO = "A multisensor pairwise recalibration changed the translation direction by 15 degrees or more"
 
 Commands = dai.DynamicCalibrationControl.Commands
+Message = TypeVar("Message", dai.CoverageData, dai.DynamicCalibrationResult)
 
 
 @dataclass
@@ -120,7 +121,7 @@ class DynamicCalibrationRunner:
         self._configured = True
 
     def _poll_coverage(self, run: Run, now: float):
-        coverage = self._latest(self._coverage)
+        coverage = self._latest(self._coverage, dai.CoverageData)
         if coverage is not None:
             run.request_sent_at = None
             run.last_coverage_at = now
@@ -177,7 +178,7 @@ class DynamicCalibrationRunner:
             )
 
     def _poll_result(self, run: Run, now: float):
-        message = self._latest(self._results)
+        message = self._latest(self._results, dai.DynamicCalibrationResult)
         if message is None:
             if now - (run.request_sent_at or now) > RESPONSE_TIMEOUT_S:
                 raise _RunEnded(
@@ -205,16 +206,22 @@ class DynamicCalibrationRunner:
     def _reset(self):
         self._on_coverage(None)
         self._send(dai.DynamicCalibrationControl(Commands.ResetData()))
-        self._latest(self._coverage)
-        self._latest(self._results)
+        self._coverage.tryGetAll()
+        self._results.tryGetAll()
 
     def _send(self, command: dai.DynamicCalibrationControl):
         self._control.send(command)
 
     @staticmethod
-    def _latest(queue: dai.MessageQueue):
+    def _latest(queue: dai.MessageQueue, kind: type[Message]) -> Optional[Message]:
+        """The newest message in `queue`, dropping older ones; None when it is empty."""
         messages = queue.tryGetAll()
-        return messages[-1] if messages else None
+        if not messages:
+            return None
+        message = messages[-1]
+        if not isinstance(message, kind):
+            raise TypeError(f"Expected {kind.__name__}, got {type(message).__name__}.")
+        return message
 
 
 def _keeps_images(outcome: "RunResult | RunFailure"):
