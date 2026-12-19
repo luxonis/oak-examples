@@ -25,7 +25,7 @@ Offline setup app for OAK FFC devices. It shows which camera module sits in whic
 - `Entrypoint:` [backend/src/main.py](backend/src/main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
-- `Runs on:` RVC4 peripheral (tested on OAK-4-FFC with IMX586 and OV9282 modules); RVC2 and RVC4 standalone not tested yet
+- `Runs on:` RVC4 peripheral and RVC4 standalone (tested on OAK-4-FFC with IMX586 and OV9282 modules); RVC2 not tested yet
 - `Requires:` any OAK device; empty ports are listed only for boards in `BOARD_PORTS`
 - `Input:` every connected color and mono camera
 - `Output:` an H.264 preview and a label annotation topic per camera, and the `Get Setup State` and `Retry Pipeline` services
