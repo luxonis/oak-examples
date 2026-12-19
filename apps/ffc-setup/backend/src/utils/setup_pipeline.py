@@ -15,6 +15,9 @@ def label_topic(camera: Camera):
 class SetupPipeline:
     def __init__(self, pipeline: dai.Pipeline, cameras: list[Camera]) -> None:
         self._pipeline = pipeline
+        # DepthAI otherwise adds an AutoCalibration node that recalibrates the
+        # stereo cameras at every start. A setup app must not change calibration.
+        pipeline.setAutoCalibrationMode(dai.Pipeline.AutoCalibrationMode.OFF)
         self.topics: dict[str, dai.Node.Output] = {}
         for camera in cameras:
             if camera.streamable:
