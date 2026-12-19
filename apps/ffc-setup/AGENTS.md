@@ -72,7 +72,7 @@ Offline setup app for OAK FFC devices. It shows which camera module sits in whic
 
 - DepthAI 3.12 adds an implicit `AutoCalibration` node to every device pipeline and recalibrates the stereo cameras at each start (`ON_START`). `SetupPipeline` sets `AutoCalibrationMode.OFF`, because a setup app must not change calibration. Without it, an FFC rig whose new modules lack extrinsics logs `DynamicCalibration initialization failed with error code 4`.
 - ToF and thermal sensors are listed but not streamed. No ToF or thermal module is available for OAK 4 FFC yet.
-- `BOARD_PORTS["OAK-4-FFC"]` assumes the five ports are CAM_A to CAM_E. Verified so far: CAM_A (CSI_4), CAM_B (CSI_3) and CAM_E (CSI_0).
+- The five OAK 4 FFC ports are CAM_A to CAM_E (`BOARD_PORTS`). Detected on hardware: CAM_A on CSI_4, CAM_B on CSI_3, CAM_C on CSI_2, CAM_D on CSI_5 and CAM_E on CSI_0.
 - An OV9282 module without its own EEPROM reports `isCBAEepromAvailable` as true, and `readCBACalibration` returns the device's calibration for it.
 - The preview frame rate is clamped to the range every sensor mode supports, because the camera picks its sensor mode from the requested preview size.
 - The RVC2 H.264 encoder needs a width that is a multiple of 32 and a height that is a multiple of 8; `camera_ports._fit` rounds every preview size that way.
