@@ -1,0 +1,39 @@
+import logging
+import os
+import signal
+from pathlib import Path
+
+import depthai as dai
+from depthai_nodes.runtime import serve_frontend
+
+from utils.arguments import initialize_argparser
+from utils.ffc_setup_app import FfcSetupApp
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+shutdown_requested = False
+
+
+def _handle_shutdown_signal(_signum, _frame):
+    global shutdown_requested
+    logger.info("Application received a stop signal. Stopping the app...")
+    shutdown_requested = True
+
+
+signal.signal(signal.SIGINT, _handle_shutdown_signal)
+signal.signal(signal.SIGTERM, _handle_shutdown_signal)
+
+_, args = initialize_argparser()
+
+with serve_frontend(
+    args.frontend_dir or Path(__file__).resolve().parents[2] / "frontend" / "dist",
+    enabled=not args.no_frontend and not os.environ.get("OAKAPP_STATIC_FRONTEND_PORT"),
+):
+    visualizer = dai.RemoteConnection(serveFrontend=False)
+    device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
+    logger.info("Connected to %s (%s).", device.getProductName(), device.getDeviceId())
+
+    device_id = device.getDeviceId()
+    app = FfcSetupApp(device, lambda: dai.Device(dai.DeviceInfo(device_id)), visualizer)
+    app.register_services()
+    app.run(lambda: shutdown_requested)

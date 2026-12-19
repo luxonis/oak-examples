@@ -1,0 +1,55 @@
+import type {
+	DAIConnection,
+	DAIResponse,
+	DAIService,
+} from '@luxonis/depthai-viewer-common';
+
+export type SetupService = 'Get Setup State' | 'Retry Pipeline';
+
+export function postToSetupService(
+	connection: DAIConnection | null,
+	service: SetupService,
+	body: Record<string, unknown>,
+	onResponse: (payload: unknown) => void = () => {},
+) {
+	void connection?.postToService(
+		service as unknown as DAIService,
+		body,
+		(response: DAIResponse<unknown>) => onResponse(decodePayload(response)),
+		() => {},
+	);
+}
+
+function decodePayload(response: unknown): unknown {
+	let payload = response;
+	if (
+		typeof payload === 'object' &&
+		payload !== null &&
+		Object.hasOwn(payload, 'data')
+	) {
+		payload = (payload as { data: unknown }).data;
+	}
+	try {
+		if (typeof payload === 'string') {
+			return JSON.parse(payload);
+		}
+		if (payload instanceof ArrayBuffer) {
+			return JSON.parse(new TextDecoder().decode(payload));
+		}
+		if (ArrayBuffer.isView(payload)) {
+			return JSON.parse(
+				new TextDecoder().decode(
+					new Uint8Array(
+						payload.buffer,
+						payload.byteOffset,
+						payload.byteLength,
+					),
+				),
+			);
+		}
+	} catch (error) {
+		console.error('[FFC Setup] Failed to parse service response:', error);
+		return null;
+	}
+	return payload;
+}
