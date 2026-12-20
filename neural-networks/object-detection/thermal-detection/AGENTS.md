@@ -59,7 +59,6 @@ This is the repository reference for person detection on thermal imagery. Use it
 
 ## Validation
 
-- Check the live stream on an OAK Thermal. Replay a thermal clip with a person in view and check the detection box.
 - `Run:` `python3 main.py`
 - `Success looks like:` the Visualizer shows `Video` and `Visualizations`, and people in thermal imagery are detected
 - `Common failure meaning:` check the live sensor, YUV conversion and model input format

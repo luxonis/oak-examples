@@ -10,7 +10,7 @@ def initialize_argparser():
     parser.add_argument(
         "-d",
         "--device",
-        help="Optional name, DeviceID or IP of the camera to connect to.",
+        help="Camera name, device ID or IP address.",
         required=False,
         default=None,
         type=str,
@@ -22,13 +22,13 @@ def initialize_argparser():
         type=str,
         required=False,
         default=None,
-        help="The path to the audio file to process",
+        help="Audio file to transcribe once at startup.",
     )
 
     parser.add_argument(
         "--file_only",
         action="store_true",
-        help="Disable microphone recording when running on the device.",
+        help="Disable microphone recording. Requires --audio_file.",
     )
     args = parser.parse_args()
     if args.file_only and not args.audio_file:

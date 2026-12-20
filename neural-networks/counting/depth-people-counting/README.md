@@ -12,23 +12,32 @@ Running this example requires a **Luxonis device** connected to your computer. R
 
 You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-Here is a list of all available parameters:
+Run `python3 main.py --help` to see the available options.
 
-```
--d DEVICE, --device DEVICE
-                      Optional name, DeviceID or IP of the camera to connect to. (default: None)
--media MEDIA_PATH, --media_path MEDIA_PATH
-                      Path to the directory containing the media files used by the application: `left.mp4`, `right.mp4`, `calib.json`. 
-                      (default: live camera input).
--a AXIS, --axis AXIS
-                      Use x for up and down or y for left and right. The default is y.
--pos AXIS_POSITION, --axis_position AXIS_POSITION
-                      Position of the axis (if 0.5, axis is placed in the middle of the frame). (default: 0.5)
---disparity_threshold DISPARITY_THRESHOLD
-                      Set a cutoff between 0 and 254. The default is 40 for replay and 125 for live input.
+```text
+usage: main.py [-h] [-d DEVICE] [-media MEDIA_PATH] [-a {x,y}]
+               [-pos AXIS_POSITION]
+               [--disparity_threshold DISPARITY_THRESHOLD]
+
+options:
+  -h, --help            show this help message and exit
+  -d DEVICE, --device DEVICE
+                        Camera name, device ID or IP address. (default: None)
+  -media MEDIA_PATH, --media_path MEDIA_PATH
+                        Stereo recording folder containing left.mp4, right.mp4
+                        and calib.json. (default: None)
+  -a {x,y}, --axis {x,y}
+                        Use x for up and down or y for left and right.
+                        (default: y)
+  -pos AXIS_POSITION, --axis_position AXIS_POSITION
+                        Line position from 0 to 1, with 0.5 at the center.
+                        (default: 0.5)
+  --disparity_threshold DISPARITY_THRESHOLD
+                        Disparity cutoff from 0 to 254. Defaults to 40 for
+                        replay and 125 for live input.
 ```
 
-The detector scales disparity to a range of 0 to 255 and keeps values above `--disparity_threshold`. Start with 40 for the [demo recording](./recordings/demo) or 125 for live input. Lower the threshold if people walk past without a tracking dot. Raise it if the tracker follows the floor or other background objects.
+Lower `--disparity_threshold` if people pass without a tracking dot. Raise it if the tracker follows the floor or other background objects.
 
 The counter ignores a narrow band around the line to avoid counting small movements. For a vertical line, the band extends 2% of the frame width to each side. For a horizontal line, it uses 2% of the height. A track counts once when its center moves across the entire band.
 

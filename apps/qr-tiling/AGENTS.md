@@ -93,7 +93,7 @@ This is the reference for high-resolution tiled QR detection with runtime tiling
 
 ## Constraints
 
-- If a tile cuts through a QR code, retry with a wider crop. Accept the result only if the center of the code falls inside the original detection box.
+- The decoder retries clipped QR codes with a wider crop. The code center must lie inside the original detection box to exclude neighboring codes.
 - This example is RVC4 peripheral and standalone.
 - `libzbar-dev` is installed in [oakapp.toml](oakapp.toml) because QR decoding depends on it.
 - Tile count directly affects throughput, so the frontend may change FPS behavior when configuration changes.

@@ -60,8 +60,7 @@ class AnnotationNode(dai.node.HostNode):
     def process(self, tracklets: dai.Buffer) -> None:
         assert isinstance(tracklets, dai.Tracklets)
 
-        # IDs can span loops. The pass number changes even if the first
-        # frame of a loop never reaches the counter.
+        # ReplayVideo continues the sequence across loops, but track IDs can repeat.
         if self._replay_frames > 0:
             replay_pass = tracklets.getSequenceNum() // self._replay_frames
             if replay_pass != self._replay_pass:

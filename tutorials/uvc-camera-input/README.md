@@ -13,35 +13,47 @@ Connect a Luxonis device. For live input, attach a USB UVC camera to the compute
 
 The default source is `auto`, which searches Linux USB video nodes and uses the first one that produces frames. On Windows it falls back to OpenCV camera index `0`.
 
-To replay a file without a USB camera, use `--uvc-device path/to/clip.mp4`. The example uses the frame rate reported by OpenCV when available and stops at the end of the file. Both file and camera input start at sequence number zero.
+To replay a video, use `--uvc-device path/to/clip.mp4`. Playback follows the frame rate reported by OpenCV when available and stops at the end of the file.
 
-Available parameters:
+Run `python3 main.py --help` to see the available options.
 
 ```text
--d DEVICE, --device DEVICE
-                    Optional name, DeviceID, or IP of the DepthAI device to connect to.
---uvc-device UVC_DEVICE
-                    Use 'auto', a device path such as /dev/video2, an OpenCV index or a video file.
---width WIDTH
-                    Requested UVC capture width.
---height HEIGHT
-                    Requested UVC capture height.
---fps FPS
-                    Requested UVC capture FPS.
---fourcc FOURCC
-                    Optional camera FOURCC request, for example MJPG or YUYV.
---buffer-size BUFFER_SIZE
-                    Requested OpenCV capture buffer size. Use 0 to keep the backend default.
---output-width OUTPUT_WIDTH
-                    ImageManip output width. Defaults to the requested capture width.
---output-height OUTPUT_HEIGHT
-                    ImageManip output height. Defaults to the requested capture height.
---max-frames MAX_FRAMES
-                    Stop after this many frames. Use 0 to run until interrupted.
---fps-log-interval FPS_LOG_INTERVAL
-                    Print measured delivered FPS every N seconds. Use 0 to disable periodic logging.
---http-port HTTP_PORT
-                    HTTP port used by the DepthAI Visualizer connection.
+usage: main.py [-h] [-d DEVICE] [--uvc-device UVC_DEVICE] [--width WIDTH]
+               [--height HEIGHT] [--fps FPS] [--fourcc FOURCC]
+               [--buffer-size BUFFER_SIZE] [--output-width OUTPUT_WIDTH]
+               [--output-height OUTPUT_HEIGHT] [--max-frames MAX_FRAMES]
+               [--fps-log-interval FPS_LOG_INTERVAL] [--http-port HTTP_PORT]
+
+options:
+  -h, --help            show this help message and exit
+  -d DEVICE, --device DEVICE
+                        DepthAI device name, device ID or IP address.
+                        (default: None)
+  --uvc-device UVC_DEVICE
+                        Use 'auto', a device path such as /dev/video2, an
+                        OpenCV index or a video file. (default: auto)
+  --width WIDTH         Requested UVC capture width. (default: 1920)
+  --height HEIGHT       Requested UVC capture height. (default: 1080)
+  --fps FPS             Requested UVC capture FPS. (default: 5)
+  --fourcc FOURCC       Camera FOURCC such as MJPG or YUYV (default: '').
+  --buffer-size BUFFER_SIZE
+                        Requested OpenCV capture buffer size. Use 0 to keep
+                        the backend default. (default: 4)
+  --output-width OUTPUT_WIDTH
+                        ImageManip output width. Defaults to the requested
+                        capture width. (default: None)
+  --output-height OUTPUT_HEIGHT
+                        ImageManip output height. Defaults to the requested
+                        capture height. (default: None)
+  --max-frames MAX_FRAMES
+                        Stop after this many frames. Use 0 to run until
+                        interrupted. (default: 0)
+  --fps-log-interval FPS_LOG_INTERVAL
+                        Print measured delivered FPS every N seconds. Use 0 to
+                        disable periodic logging. (default: 5.0)
+  --http-port HTTP_PORT
+                        HTTP port used by the DepthAI Visualizer connection.
+                        (default: 8082)
 ```
 
 ## Peripheral Mode

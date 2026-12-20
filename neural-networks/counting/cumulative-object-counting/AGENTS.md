@@ -48,7 +48,7 @@ This example counts each track ID once, on its first line crossing. It reports d
 
 ## Constraints
 
-- On replay, divide the tracklet sequence number by the frame count to identify each pass. Clear the crossing history at the start of each pass. Keep the totals and leave the tracker running.
+- Replay resets the crossing history at each video loop and preserves the totals. Loop detection requires a valid frame count from OpenCV.
 - Counts depend on tracker continuity; this is not a detection-only counter.
 - Reliable counts require a detector that recognizes the target and a stable track ID across the line.
 - The result quality depends heavily on axis placement and replay/camera framing.
@@ -64,5 +64,4 @@ This example counts each track ID once, on its first line crossing. It reports d
 
 - `Run:` `python3 main.py`
 - `Success looks like:` the Visualizer shows `Video` and `Count`, and counts update only when tracked objects cross the configured boundary
-- Replay a file with a known frame count and known crossings. Each pass should add the same counts, even if a track ID carries over.
 - `Common failure meaning:` the detector is unstable, the tracker is losing IDs, or the axis/ROI parameters are not appropriate for the scene

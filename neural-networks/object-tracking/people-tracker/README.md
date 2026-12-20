@@ -14,21 +14,24 @@ Running this example requires a **Luxonis device** connected to your computer. R
 
 You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-Here is a list of all available parameters:
+Run `python3 main.py --help` to see the available options.
 
-```
--d DEVICE, --device DEVICE
-                    Optional name, DeviceID or IP of the camera to connect
-                    to. (default: None)
--fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                    FPS limit for the model runtime. (default: 10 for RVC2 and 30 for RVC4)
--media MEDIA_PATH, --media_path MEDIA_PATH
-                    Path to the media file you aim to run the model on. If
-                    not set, the model will run on the camera input.
-                    (default: None)
--t THRESHOLD, --threshold THRESHOLD
-                    Minimum distance the person has to move (across the x/y
-                    axis) to be considered a real movement. (default: 0.25)
+```text
+usage: main.py [-h] [-d DEVICE] [-fps FPS_LIMIT] [-media MEDIA_PATH]
+               [-t THRESHOLD]
+
+options:
+  -h, --help            show this help message and exit
+  -d DEVICE, --device DEVICE
+                        Camera name, device ID or IP address.
+  -fps FPS_LIMIT, --fps_limit FPS_LIMIT
+                        Frame rate limit in fps. Defaults to 10 on RVC2 and 30
+                        on RVC4.
+  -media MEDIA_PATH, --media_path MEDIA_PATH
+                        Video file to replay instead of live camera input.
+  -t THRESHOLD, --threshold THRESHOLD
+                        Minimum movement as a fraction of frame width or
+                        height (default: 0.25).
 ```
 
 ## Peripheral Mode

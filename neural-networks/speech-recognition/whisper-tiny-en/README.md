@@ -14,17 +14,25 @@ The example recognizes red, green, blue, yellow, cyan, magenta, white, black, or
 
 ## Usage
 
-Use `--audio_file` to transcribe a recording once at startup. In peripheral mode, press `r` in the viewer to record five seconds from the host microphone. You can also record a new command after playing a file.
+In peripheral mode, press `r` in the viewer to record five seconds from the host microphone. With `--audio_file`, you can still record another command unless you pass `--file_only`.
 
-| Option               | Effect                                                                                           |
-| -------------------- | ------------------------------------------------------------------------------------------------ |
-| `-d`, `--device`     | Select a camera by name, device ID or IP address.                                                |
-| `-a`, `--audio_file` | Read an audio file. The [sample commands](assets/audio_files/) include a request for a blue LED. |
-| `--file_only`        | Disable microphone recording. This option requires `--audio_file`.                               |
+```text
+usage: main.py [-h] [-d DEVICE] [-a AUDIO_FILE] [--file_only]
+
+options:
+  -h, --help            show this help message and exit
+  -d DEVICE, --device DEVICE
+                        Camera name, device ID or IP address. (default: None)
+  -a AUDIO_FILE, --audio_file AUDIO_FILE
+                        Audio file to transcribe once at startup. (default:
+                        None)
+  --file_only           Disable microphone recording. Requires --audio_file.
+                        (default: False)
+```
 
 ### Ubuntu prerequisites
 
-Whisper uses FFmpeg to decode files. To check for missing libraries, run `ffmpeg -version` in the shell you use for the example. If a custom library path causes a conflict, run FFmpeg with its system libraries. Only microphone input needs PortAudio.
+Install FFmpeg for audio files and PortAudio for microphone input.
 
 ```bash
 sudo apt-get install ffmpeg libportaudio2
@@ -53,7 +61,7 @@ To record from the host microphone, start the example and press `r` in the viewe
 python3 main.py --device <device_ip>
 ```
 
-To test file input without a microphone, run the bundled blue LED command.
+To transcribe a [sample command](assets/audio_files/) without a microphone, run
 
 ```bash
 python3 main.py --device <device_ip> --audio_file assets/audio_files/command_LED_blue.mp3 --file_only
@@ -61,7 +69,7 @@ python3 main.py --device <device_ip> --audio_file assets/audio_files/command_LED
 
 ## Standalone Mode
 
-The standalone app runs on the OAK 4 and transcribes the yellow LED command by default. The viewer still shows the recording prompt. Pressing `r` has no effect because the app sets `--file_only`.
+The standalone app transcribes the bundled yellow LED command on the OAK 4. It uses `--file_only`, so pressing `r` has no effect.
 
 Install [oakctl](https://docs.luxonis.com/software-v3/oak-apps/oakctl) before running the app.
 

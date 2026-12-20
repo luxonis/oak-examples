@@ -74,7 +74,6 @@ class IdentificationNode(dai.node.HostNode):
                 if similarity >= self._cos_sim_threshold:
                     candidates.append((similarity, index, label))
 
-        # Resolve competing matches before updating any saved embedding.
         matches = {}
         used = set()
         for _, index, label in sorted(

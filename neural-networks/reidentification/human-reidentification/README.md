@@ -19,19 +19,26 @@ Running this example requires a **Luxonis device** connected to your computer. R
 
 You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-Here is a list of all available parameters:
+Run `python3 main.py --help` to see the available options.
 
-```
--d DEVICE, --device DEVICE
-                    Optional name, DeviceID or IP of the camera to connect to. (default: None)
--fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                    FPS limit for the model runtime. (default: 2 for RVC2 and 10 for RVC4)
--media MEDIA_PATH, --media_path MEDIA_PATH
-                    Path to the media file you aim to run the model on. If not set, the model will run on the camera input. (default: None)
--id IDENTIFY, --identify IDENTIFY
-                    Determines what object to use for identification ('pose' or 'face'). (default: 'pose')
--cos COS_SIMILARITY_THRESHOLD, --cos_similarity_threshold COS_SIMILARITY_THRESHOLD
-                    Minimum cosine similarity for a match. The default is 0.8 for pose and 0.1 for face.
+```text
+usage: main.py [-h] [-d DEVICE] [-fps FPS_LIMIT] [-media MEDIA_PATH]
+               [-id {pose,face}] [-cos COS_SIMILARITY_THRESHOLD]
+
+options:
+  -h, --help            show this help message and exit
+  -d DEVICE, --device DEVICE
+                        Camera name, device ID or IP address.
+  -fps FPS_LIMIT, --fps_limit FPS_LIMIT
+                        Frame rate limit in fps. Defaults to 2 on RVC2 and 10
+                        on RVC4.
+  -media MEDIA_PATH, --media_path MEDIA_PATH
+                        Video file to replay instead of live camera input.
+  -id {pose,face}, --identify {pose,face}
+                        Match people by body or face (default: pose).
+  -cos COS_SIMILARITY_THRESHOLD, --cos_similarity_threshold COS_SIMILARITY_THRESHOLD
+                        Minimum cosine similarity. Defaults to 0.8 for pose
+                        and 0.1 for face.
 ```
 
 ## Peripheral Mode

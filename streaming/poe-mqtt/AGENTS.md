@@ -65,5 +65,4 @@ This is the repository reference for publishing detection telemetry to MQTT dire
 - `Run:` `python3 main.py`
 - `Broker override:` `python3 main.py --broker <HOST> --port 1883 --topic my/topic`
 - `Success looks like:` the Visualizer shows `Video` and `Detections`, and an MQTT subscriber receives numeric average-count messages roughly every `10` seconds
-- Point the example at a local broker. For a QoS 2 publish, check that the broker replies with `PUBCOMP`.
 - `Common failure meaning:` the broker is unreachable from the runtime, the topic or credentials are wrong, or the user expects per-detection events rather than aggregated counts

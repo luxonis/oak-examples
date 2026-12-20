@@ -48,11 +48,11 @@ This is the repository reference for tiling-based QR detection with host-side de
 
 ## Constraints
 
-- If a tile cuts through a QR code, retry with a wider crop. Accept the result only if the center of the code falls inside the original detection box.
+- The decoder retries clipped QR codes with a wider crop. The code center must lie inside the original detection box to exclude neighboring codes.
 - Both platforms support the tiling/cropping pipeline with the pinned dependencies; RVC2 runs host-side processing on the connected computer.
 - If `pyzbar` is unavailable, detections still exist but decoded labels remain empty in [utils/host_qr_scanner.py](utils/host_qr_scanner.py).
 - Without tile positions, `draw_grid()` returns `None`. Skip the grid overlay and keep publishing detections.
-- Each additional tile requires another inference. Reduce the replay rate with `-fps` if the pipeline skips frames.
+- Each tile needs a separate inference. Larger grids reduce throughput.
 
 ## Related Examples
 

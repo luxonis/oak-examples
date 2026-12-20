@@ -50,8 +50,7 @@ This is the repository reference for custom bidirectional TCP streaming between 
 
 ## Constraints
 
-- For live NV12 video, use `getConnectedCameraFeatures()` to read the dimensions of `CAM_A`. Limit the width to 1920 and the height to 1440. Replay uses 1920 × 1440 and ignores focus commands.
-- Stop `oak.py` with `SIGINT` and repeat with `SIGTERM`. After each run, check for exit code 0 and reopen the device to check for a crash report.
+- Live NV12 output is limited by `CAM_A` and capped at 1920 × 1440. File replay uses 1920 × 1440 and ignores focus commands.
 - The TCP port is fixed at `9876`.
 - The control protocol is hardcoded around focus commands only: `AUT` for autofocus or a manual lens position value.
 - In standalone mode [oakapp.toml](oakapp.toml) always starts [oak.py](oak.py) as the server, so you still need `python3 host.py client <DEVICE_IP>` to view the stream.

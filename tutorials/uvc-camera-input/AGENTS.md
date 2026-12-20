@@ -58,7 +58,7 @@ This is the repository reference for injecting frames from a USB UVC camera into
 
 ## Constraints
 
-- `UvcCamera` numbers frames from zero. For video files, it uses the frame rate reported by OpenCV when available.
+- File replay uses the frame rate reported by OpenCV when available and stops at the end of the video.
 - Full HD BGR frames are large; downstream nodes and visualizer transport can become the bottleneck before the UVC camera does.
 - Auto-detection only treats Linux video nodes with USB-backed sysfs paths as candidates, then confirms them by reading a frame.
 - In peripheral mode, the UVC camera is opened on the host computer, not on the OAK device.

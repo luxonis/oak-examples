@@ -212,7 +212,6 @@ class UvcCamera(dai.node.ThreadedHostNode):
                     pending_frame = None
 
                 failed_reads = 0
-                # Pace file playback only. Live cameras set their own frame rate.
                 if file_fps > 0:
                     deadline = run_start + frame_count / file_fps
                     while (delay := deadline - time.monotonic()) > 0:

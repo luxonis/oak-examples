@@ -55,7 +55,6 @@ with dai.Pipeline(device) as pipeline:
     tracker = pipeline.create(dai.node.ObjectTracker)
     tracker.setDetectionLabelsToTrack([0])
     if platform == "RVC2":
-        # Run tracking beside the host SCRFD parser so detections stay on the host.
         tracker.setRunOnHost(True)
         tracker.setTrackerType(dai.TrackerType.ZERO_TERM_COLOR_HISTOGRAM)
     else:

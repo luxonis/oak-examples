@@ -42,7 +42,6 @@ with dai.Pipeline(device) as pipeline:
     # media/camera input
     replay_frames = 0
     if args.media_path:
-        # ReplayVideo keeps incrementing the sequence number when it loops.
         capture = cv2.VideoCapture(args.media_path)
         replay_frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
         capture.release()

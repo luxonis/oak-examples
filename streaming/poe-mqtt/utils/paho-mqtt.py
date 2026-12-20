@@ -4734,7 +4734,6 @@ class Client(object):
         if self._proxy_is_valid(self._proxy):
             return self._proxy
 
-        # Load urllib only when looking up a proxy.
         from urllib import parse as urllib_dot_parse
         from urllib import request as urllib_dot_request
 
@@ -4832,7 +4831,7 @@ class WebsocketWrapper(object):
         self._readbuffer = None
 
     def _do_handshake(self, extra_headers):
-        # Only the WebSocket handshake needs uuid. RVC2 lacks this module.
+        # RVC2 lacks uuid. A top-level import would also break plain TCP.
         import uuid
 
         try:

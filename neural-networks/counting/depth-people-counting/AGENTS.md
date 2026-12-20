@@ -62,6 +62,6 @@ This is the repository reference for privacy-preserving people counting from dis
 ## Validation
 
 - `Run:` `python3 main.py`
-- Run `python3 main.py --media_path recordings/demo`. On the first pass, the counter should record three people moving left and one moving right.
+- `Replay run:` point `--media_path` at a folder containing `left.mp4`, `right.mp4`, and `calib.json`
 - `Success looks like:` the Visualizer shows `Disparity` and `Count`, and tracked disparity blobs increment counts when they cross the configured line
-- `Common failure meaning:` the replay folder is missing stereo assets, stereo quality is poor, or the fixed ROI does not match the walkway scene
+- `Common failure meaning:` the replay folder is missing stereo assets, stereo quality is poor, or the detection region or disparity threshold does not suit the scene

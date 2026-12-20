@@ -19,7 +19,6 @@ logger.addHandler(logging.StreamHandler(sys.stdout))
 
 
 parser, args = initialize_argparser()
-# Decode before opening the camera so the caller can report FFmpeg errors.
 try:
     audio = load_audio(args.audio_file) if args.audio_file else None
 except (RuntimeError, OSError) as exc:

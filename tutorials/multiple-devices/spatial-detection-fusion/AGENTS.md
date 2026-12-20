@@ -66,8 +66,6 @@ This is the repository reference for fusing spatial detections from multiple cal
 
 ## Validation
 
-- Check that a missing calibration file or fewer than two distinct device IDs produces exit code 2.
-- Place two objects of the same class close together. Each should keep its own group when a second camera sees them.
 - `Run:` `python3 main.py`
 - `Success looks like:` the Visualizer shows per-device detection streams plus the BEV topics, and an object seen by several cameras appears as one group
 - `Common failure meaning:` the calibration file is missing or stale, a selected device is not in the calibration, the devices are not stereo-capable, or the user expects a standalone solution or a `Stitching` node panorama instead of 3D fusion

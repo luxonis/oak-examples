@@ -49,7 +49,7 @@ This is the repository reference for building a Roboflow dataset from live Depth
   - a live camera node
   - a `ReplayVideo` node when `--media_path` is set
 - `ParsingNeuralNetwork` produces the detection stream and passthrough preview frames.
-- `RoboflowUploader` wraps the Roboflow SDK and uploads a temporary JPG plus VOC XML annotation file.
+- `RoboflowUploader` removes the temporary JPEG and VOC XML files after each upload attempt, including failures.
 - The custom [utils/roboflow_node.py](utils/roboflow_node.py) host node:
   - caches the latest frame and detections
   - optionally auto-uploads at an interval when detections pass a confidence threshold
@@ -100,7 +100,6 @@ This is the repository reference for building a Roboflow dataset from live Depth
 
 ## Validation
 
-- The detector declares its passthrough as `dai.Buffer`. Check that the callback receives a `dai.ImgFrame`. For an offline test, replace the SDK upload with a local function that checks the JPEG dimensions, VOC boxes and labels.
 - `Run:` `python3 main.py --api-key <API_KEY> --workspace <WORKSPACE> --dataset <DATASET>`
 - `Auto mode:` add `--auto-interval <SECONDS>`
 - `Standalone run:` edit [oakapp.toml](oakapp.toml), then run `oakctl app run .`

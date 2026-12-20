@@ -48,7 +48,6 @@ class DisparityToDetections(dai.node.HostNode):
         disparity_frame = disparity_frame * (255 / self.max_disparity)
         disparity_frame = disparity_frame.astype(np.uint8)
 
-        # StereoDepth can produce a smaller map than the input image.
         height, width = disparity_frame.shape
         sx, sy = width / self.reference_size[0], height / self.reference_size[1]
         contours = self.get_contours(disparity_frame, sx, sy)

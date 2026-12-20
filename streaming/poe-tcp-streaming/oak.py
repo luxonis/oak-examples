@@ -69,5 +69,4 @@ with dai.Pipeline(device) as pipeline:
     pipeline.start()
     logger.info("Pipeline started.")
     while pipeline.isRunning() and not stop_requested.is_set():
-        # Check for stop signals even when the host has no tasks to run.
         pipeline.processTasks(waitForTasks=True, timeoutSeconds=0.1)

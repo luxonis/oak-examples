@@ -41,8 +41,7 @@ class QRDecoder(BaseHostNode):
         if bbox[1] >= bbox[3] or bbox[0] >= bbox[2]:
             return ""
 
-        # A wider crop can recover a clipped code or pick up a neighboring one.
-        # Check the center against the original box on both attempts.
+        # A wider crop can include a neighboring QR code.
         for margin in (5, 50):
             x1, y1, x2, y2 = self._expand_bbox(bbox, frame, margin)
             for code in pyzbar_decode(frame[y1:y2, x1:x2]):

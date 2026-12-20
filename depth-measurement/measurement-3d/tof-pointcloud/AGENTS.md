@@ -43,6 +43,7 @@ This is the ToF-specific depth and point-cloud tuning demo in the repo. Use it w
 
 - The entire example lives in [main.py](main.py).
 - `camera_pipeline()` builds one `dai.node.ToF` pipeline on `CAM_A`.
+- `colorizeDepth()` leaves zero-depth pixels black outside the status overlay.
 - An explicit `ToFDepthConfidenceFilter` feeds the ToF image filters. Its `inputConfig` receives confidence updates; `rawDepth` remains the unfiltered comparison stream.
 - The Tkinter `FilterGUI` owns the runtime controls for:
   - ToF base configuration
@@ -98,7 +99,6 @@ This is the ToF-specific depth and point-cloud tuning demo in the repo. Use it w
 
 ## Validation
 
-- Check that pixels with zero depth stay black outside the status overlay. A frame with no valid depth should produce a black image without NumPy warnings.
 - `Run:` `python3 main.py`
 - `Success looks like:` the Tkinter control panel opens, OpenCV shows raw and filtered depth, and Open3D shows separate raw and final point clouds
 - `Common failure meaning:` the device is not a ToF camera, Open3D/Tkinter desktop dependencies are missing, or the environment does not support the required graphics stack

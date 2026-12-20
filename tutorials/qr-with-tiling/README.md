@@ -16,21 +16,26 @@ Running this example requires a **Luxonis device** connected to your computer. R
 
 You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-Here is a list of all available parameters:
+Run `python3 main.py --help` to see the available options.
 
-```
--d DEVICE, --device DEVICE
-                    Optional name, DeviceID or IP of the camera to connect to. (default: None)
--fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                    FPS limit for the model runtime. (default: 15)
--media MEDIA_PATH, --media_path MEDIA_PATH
-                    Path to the media file you aim to run the model on. If not set, the model will run on the camera input.
--r ROWS, --rows ROWS
-                    Number of rows in the grid for dividing the output into smaller frames. (default: 2)
--c COLUMNS, --columns COLUMNS
-                    Number of columns in the grid for dividing the output into smaller frames. (default: 2)
--is INPUT_SIZE, --input_size INPUT_SIZE
-                    Input video stream resolution. {2160p, 1080p, 720p} (default: 1080p)
+```text
+usage: main.py [-h] [-d DEVICE] [-fps FPS_LIMIT] [-media MEDIA_PATH] [-r ROWS]
+               [-c COLUMNS] [-is {2160p,1080p,720p}]
+
+options:
+  -h, --help            show this help message and exit
+  -d DEVICE, --device DEVICE
+                        Camera name, device ID or IP address. (default: None)
+  -fps FPS_LIMIT, --fps_limit FPS_LIMIT
+                        FPS limit for the model runtime. (default: 15)
+  -media MEDIA_PATH, --media_path MEDIA_PATH
+                        Video file to replay instead of live camera input.
+                        (default: None)
+  -r ROWS, --rows ROWS  Number of rows in the grid. (default: 2)
+  -c COLUMNS, --columns COLUMNS
+                        Number of columns in the grid. (default: 2)
+  -is {2160p,1080p,720p}, --input_size {2160p,1080p,720p}
+                        Input video resolution. (default: 1080p)
 ```
 
 ## Peripheral Mode
@@ -74,13 +79,13 @@ This will run the QR Code Detection with Tiling example with the default device 
 python3 main.py -media /path/to/media.mp4
 ```
 
-If the detector skips frames during replay, lower the input rate. On RVC2, try `-fps 2` and increase the rate while checking the decoded results.
+Use `-fps` to lower the replay rate if the detector skips frames.
 
 ```bash
 python3 main.py -r 3 -c 3
 ```
 
-This grid has three rows and three columns. To split the image into three vertical strips, use `-r 1 -c 3`.
+This splits the image into three rows and three columns.
 
 ## Standalone Mode (RVC4 only)
 
