@@ -29,7 +29,7 @@ This is the repository reference for browser-based WebRTC streaming with runtime
 - `Input:` RGB camera with optional NN model, or depth when `camera_type=depth`
 - `Output:` WebRTC video stream and a small control datachannel
 - `Models:` optional runtime-selected model slugs from the browser UI
-- `Visualizer / UI:` browser on `http://<host-or-device>:8080`
+- `Visualizer / UI:` `http://<host>:8080` in peripheral mode or the port assigned by the OAK Agent in standalone mode
 
 ## Read First
 
