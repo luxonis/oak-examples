@@ -2,7 +2,7 @@
 
 The tracker uses [SCRFD Person detection](https://models.luxonis.com/luxonis/scrfd-person-detection/c3830468-3178-4de6-bc09-0543bbe28b1c) to count people moving up, down, left or right in the video.
 
-The counter compares the start and end positions of each track. It counts the direction with the largest displacement if that displacement exceeds `--threshold`. A movement ends when the tracker removes the ID or marks it lost for 11 consecutive updates. If the ID returns, the counter starts measuring from its new position.
+The counter compares each track's start and end positions once, on removal or after 11 consecutive `LOST` updates. It counts the direction with the largest displacement above `--threshold`.
 
 ## Demo
 

@@ -1,6 +1,4 @@
 import logging
-
-import re
 import socket
 
 import cv2
@@ -13,14 +11,30 @@ logger = logging.getLogger(__name__)
 _, args = initialize_argparser()
 
 
-def receive_exact(connection, size):
+def receive_jpegs(connection):
+    marker = b"ABCDE "
+    max_size = 1920 * 1440 * 3
     data = bytearray()
-    while len(data) < size:
-        chunk = connection.recv(size - len(data))
-        if not chunk:
-            raise ConnectionError("Stream closed")
+    while chunk := connection.recv(65536):
         data.extend(chunk)
-    return data
+        while len(data) >= 32:
+            try:
+                if not data.startswith(marker):
+                    raise ValueError
+                float(data[6:24])  # Validate the timestamp.
+                size = int(data[24:32])
+                if not 0 < size <= max_size:
+                    raise ValueError
+            except ValueError:
+                logger.warning("Skipping invalid frame header")
+                start = data.find(marker, 1)
+                # The marker can span two reads.
+                del data[: start if start >= 0 else 1 - len(marker)]
+                continue
+            if len(data) < 32 + size:
+                break
+            yield data[32 : 32 + size]
+            del data[: 32 + size]
 
 
 def send_lens_pos(socket, value):
@@ -49,17 +63,17 @@ else:
 
 lens_pos = 100
 
-while True:
-    try:
-        header = receive_exact(connection, 32).decode("ascii")
-        chunks = re.split(" +", header)
-        if chunks[0] == "ABCDE":
-            ts = float(chunks[1])
-            img_size = int(chunks[2])
-            img = receive_exact(connection, img_size)
-            buf = np.frombuffer(img, dtype=np.uint8)
-            frame = cv2.imdecode(buf, cv2.IMREAD_COLOR)
-            cv2.imshow("Color", frame)
+try:
+    for img in receive_jpegs(connection):
+        try:
+            frame = cv2.imdecode(np.frombuffer(img, dtype=np.uint8), cv2.IMREAD_COLOR)
+        except cv2.error as e:
+            logger.warning("Skipping invalid JPEG: %s", e)
+            continue
+        if frame is None:
+            logger.warning("Skipping invalid JPEG")
+            continue
+        cv2.imshow("Color", frame)
 
         key = cv2.waitKey(1)
         if key == ord("q"):
@@ -72,10 +86,9 @@ while True:
             send_lens_pos(connection, lens_pos)
         elif key == ord("a"):
             send_autofocus(connection)
-    except OSError as e:
-        logger.error("Connection closed: %s", e)
-        break
-
-if connection is not sock:
-    connection.close()
-sock.close()
+except OSError as e:
+    logger.error("Connection closed: %s", e)
+finally:
+    if connection is not sock:
+        connection.close()
+    sock.close()

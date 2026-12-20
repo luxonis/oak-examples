@@ -27,8 +27,8 @@ def main():
 
     calibrated_ids = {edge.fromDeviceId for edge in graph}
     calibrated_ids |= {edge.extrinsics.toDeviceId for edge in graph}
-    identifiers = args.devices or sorted(calibrated_ids)
-    if len(set(identifiers)) < 2:
+    identifiers = list(dict.fromkeys(args.devices)) or sorted(calibrated_ids)
+    if len(identifiers) < 2:
         parser.error("At least two distinct calibrated devices are required.")
 
     # One pipeline spans all devices; every node is created on the device it runs on.

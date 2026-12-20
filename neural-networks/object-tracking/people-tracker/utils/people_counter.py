@@ -46,16 +46,19 @@ class PeopleCounter(dai.node.HostNode):
                 continue
             if track is None:
                 continue
-            if t.status == status.TRACKED:
+            if t.status == status.REMOVED:
+                if not track.get("finished"):
+                    self.terminate_tracklet(id, centroid)
+                del self.tracking_data[id]
+            elif track.get("finished"):
+                continue
+            elif t.status == status.TRACKED:
                 track["lost_count"] = 0
             elif t.status == status.LOST:
                 track["lost_count"] += 1
-
-            if t.status == status.REMOVED or (
-                t.status == status.LOST and track["lost_count"] > 10
-            ):
-                self.terminate_tracklet(id, centroid)
-                del self.tracking_data[id]
+                if track["lost_count"] > 10:
+                    self.terminate_tracklet(id, centroid)
+                    track["finished"] = True
 
     def get_img_annotations(self, timestamp: timedelta, sequence_num: int):
         annotation_helper = AnnotationHelper()

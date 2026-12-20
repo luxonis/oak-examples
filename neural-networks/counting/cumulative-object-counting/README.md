@@ -46,7 +46,7 @@ Here is a list of all available parameters:
 
 The counter records a crossing when the same track ID moves across the entire `--crossing_margin` band. It remembers the last side while the track is `LOST` and forgets it on `REMOVED`. Use `--axis x` for up and down or `--axis y` for left and right.
 
-With `--media_path`, the video loops and the totals keep growing. Each ID can count again on the next pass. The counter uses the frame count from OpenCV to detect each loop. If OpenCV cannot report a frame count, the counter logs a warning and keeps the crossing history across loops.
+With `--media_path`, the counter scans the video before playback. It counts at most one crossing per ID per loop and keeps a running total.
 
 Reliable counts require a detector that recognizes the target and a track ID that persists across the line. Use `--model` to choose a suitable detector and `--track_labels` to filter its classes. Class filtering cannot recover missed detections or changed track IDs.
 

@@ -48,7 +48,7 @@ This example counts each track ID once, on its first line crossing. It reports d
 
 ## Constraints
 
-- Replay resets the crossing history at each video loop and preserves the totals. Loop detection requires a valid frame count from OpenCV.
+- Each loop resets the crossing history and keeps the totals.
 - Counts depend on tracker continuity; this is not a detection-only counter.
 - Reliable counts require a detector that recognizes the target and a stable track ID across the line.
 - The result quality depends heavily on axis placement and replay/camera framing.

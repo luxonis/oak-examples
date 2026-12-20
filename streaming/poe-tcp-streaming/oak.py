@@ -28,12 +28,12 @@ with dai.Pipeline(device) as pipeline:
         replay.setSize(1920, 1440)
         cam_out = replay.out
     else:
-        cam = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
-        sensor = next(
-            feature
-            for feature in device.getConnectedCameraFeatures()
-            if feature.socket == dai.CameraBoardSocket.CAM_A
-        )
+        for sensor in device.getConnectedCameraFeatures():
+            if sensor.socket == dai.CameraBoardSocket.CAM_A:
+                break
+        else:
+            raise RuntimeError("No camera on CAM_A. Use --media_path for replay.")
+        cam = pipeline.create(dai.node.Camera).build(sensor.socket)
         size = min(1920, sensor.width), min(1440, sensor.height)
         cam_out = cam.requestOutput(
             size, type=dai.ImgFrame.Type.NV12, fps=args.fps_limit
