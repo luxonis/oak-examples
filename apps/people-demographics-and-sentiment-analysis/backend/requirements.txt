@@ -1,4 +1,4 @@
-depthai==3.12.1
+depthai==3.13.0
 depthai-nodes==0.10.0
 numpy==2.2.6; python_version < "3.14"
 numpy==2.3.5; python_version >= "3.14"

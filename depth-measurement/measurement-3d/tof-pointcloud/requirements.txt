@@ -1,4 +1,4 @@
-depthai==3.11.0
+depthai==3.13.0
 numpy>=1.22
 open3d==0.20.0
 opencv-python~=4.10.0
