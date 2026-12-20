@@ -28,9 +28,6 @@ import string
 import struct
 import threading
 import time
-import uuid
-from urllib import parse as urllib_dot_parse
-from urllib import request as urllib_dot_request
 
 
 class MQTTException(Exception):
@@ -4737,6 +4734,9 @@ class Client(object):
         if self._proxy_is_valid(self._proxy):
             return self._proxy
 
+        from urllib import parse as urllib_dot_parse
+        from urllib import request as urllib_dot_request
+
         # Next, check for an mqtt_proxy environment variable as long as the host
         # we're trying to connect to isn't listed under the no_proxy environment
         # variable (matches built-in module urllib's behavior)
@@ -4831,6 +4831,9 @@ class WebsocketWrapper(object):
         self._readbuffer = None
 
     def _do_handshake(self, extra_headers):
+        # RVC2 lacks uuid. A top-level import would also break plain TCP.
+        import uuid
+
         try:
             sec_websocket_key = uuid.uuid4().bytes
             sec_websocket_key = base64.b64encode(sec_websocket_key)

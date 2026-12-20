@@ -34,14 +34,14 @@ def initialize_argparser():
     parser.add_argument(
         "-d",
         "--device",
-        help="Optional name, DeviceID, or IP of the DepthAI device to connect to.",
+        help="DepthAI device name, device ID or IP address.",
         required=False,
         default=os.getenv("DEPTHAI_DEVICE"),
         type=str,
     )
     parser.add_argument(
         "--uvc-device",
-        help="UVC source to open. Use 'auto', a Linux path like /dev/video2, or an OpenCV index like 0.",
+        help="Use 'auto', a device path such as /dev/video2, an OpenCV index or a video file.",
         required=False,
         default=os.getenv("UVC_DEVICE", "auto"),
         type=str,
@@ -69,7 +69,7 @@ def initialize_argparser():
     )
     parser.add_argument(
         "--fourcc",
-        help="Optional camera FOURCC request, for example MJPG or YUYV.",
+        help="Camera FOURCC such as MJPG or YUYV (default: %(default)r).",
         required=False,
         default=os.getenv("UVC_FOURCC", ""),
         type=fourcc,

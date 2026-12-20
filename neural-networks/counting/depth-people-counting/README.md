@@ -1,7 +1,6 @@
 # Depth people counting
 
-This example demonstrates how to count people crossing a virtual line using depth frames captured along a passageway.
-By relying solely on depth data (rather than RGB images), this approach preserves privacy while still providing accurate counts — making it well-suited for applications where strict privacy is required.
+The counter uses stereo depth to count people crossing a line. It tracks the largest shape in the selected region, so it works best when one person passes at a time. It does not use an RGB model.
 
 ## Demo
 
@@ -17,25 +16,22 @@ Here is a list of all available parameters:
 
 ```
 -d DEVICE, --device DEVICE
-                      Optional name, DeviceID or IP of the camera to connect to. (default: None)
+                      Camera name, device ID or IP address. (default: None)
 -media MEDIA_PATH, --media_path MEDIA_PATH
-                      Path to the directory containing the media files used by the application: `left.mp4`, `right.mp4`, `calib.json`. 
-                      (default: live camera input).
--a AXIS, --axis AXIS
-                      Axis for cumulative counting (either x or y). (default: x)
--pos AXIS_POSITION, --roi_position ROI_POSITION
-                      Position of the axis (if 0.5, axis is placed in the middle of the frame). (default: 0.5)
+                      Stereo recording folder containing left.mp4, right.mp4 and calib.json. (default: None)
+-a {x,y}, --axis {x,y}
+                      Use x for up and down or y for left and right. (default: y)
+-pos AXIS_POSITION, --axis_position AXIS_POSITION
+                      Line position from 0 to 1, with 0.5 at the center. (default: 0.5)
+--disparity_threshold DISPARITY_THRESHOLD
+                      Disparity cutoff from 0 to 254. Defaults to 40 for replay and 125 for live input.
 ```
 
-**Note**: This example uses hard-coded values tuned for a specific **RVC2** [recording](./recordings/demo).
-They are generally compatible with **RVC4**, but best results are achieved with **RVC2**.
-You can test with the provided recordings or run it with your own recordings/camera stream—just be sure to adjust the hard-coded values for optimal performance.
-These values depend on factors such as:
+Lower `--disparity_threshold` if people pass without a tracking dot. Raise it if the tracker follows the floor or other background objects.
 
-- The type of OAK camera
-- Installation specifics
-- Field of view (FOV)
-- Physical structure of the passageway
+The counter ignores a narrow band around the line to avoid counting small movements. For a vertical line, the band extends 2% of the frame width to each side. For a horizontal line, it uses 2% of the height. A track counts once when its center moves across the entire band.
+
+Set the detection region in `main.py` using coordinates in the 640 × 400 input image. The detector scales the region, minimum box area and opening kernel to the disparity resolution.
 
 ### Creating Your Own Recordings
 

@@ -49,7 +49,7 @@ This is the repository reference for building a Roboflow dataset from live Depth
   - a live camera node
   - a `ReplayVideo` node when `--media_path` is set
 - `ParsingNeuralNetwork` produces the detection stream and passthrough preview frames.
-- `RoboflowUploader` wraps the Roboflow SDK and uploads a temporary JPG plus VOC XML annotation file.
+- `RoboflowUploader` removes the temporary JPEG and VOC XML files after each upload attempt, including failures.
 - The custom [utils/roboflow_node.py](utils/roboflow_node.py) host node:
   - caches the latest frame and detections
   - optionally auto-uploads at an interval when detections pass a confidence threshold

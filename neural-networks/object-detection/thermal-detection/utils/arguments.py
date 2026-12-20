@@ -3,14 +3,12 @@ import argparse
 
 def initialize_argparser():
     """Initialize the argument parser for the script."""
-    parser = argparse.ArgumentParser(
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter
-    )
+    parser = argparse.ArgumentParser()
 
     parser.add_argument(
         "-m",
         "--model",
-        help="HubAI model reference.",
+        help="HubAI model (default: %(default)s).",
         default="luxonis/thermal-person-detection:256x192",
         type=str,
     )
@@ -18,7 +16,7 @@ def initialize_argparser():
     parser.add_argument(
         "-d",
         "--device",
-        help="Optional name, DeviceID or IP of the camera to connect to.",
+        help="Camera name, device ID or IP address.",
         required=False,
         default=None,
         type=str,
@@ -27,7 +25,7 @@ def initialize_argparser():
     parser.add_argument(
         "-fps",
         "--fps_limit",
-        help="FPS limit for the model runtime.",
+        help="Camera or replay frame rate limit. Defaults to 20 fps.",
         required=False,
         default=None,
         type=int,
@@ -36,7 +34,7 @@ def initialize_argparser():
     parser.add_argument(
         "-media",
         "--media_path",
-        help="Path to the media file you aim to run the model on. If not set, the model will run on the camera input.",
+        help="Thermal video to replay instead of live input from an OAK Thermal.",
         required=False,
         default=None,
         type=str,

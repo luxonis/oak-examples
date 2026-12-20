@@ -14,6 +14,6 @@ This section contains step-by-step guides and educational content to help you ge
 | [multiple-devices](multiple-devices/)       | ✅   | ✅                | 🚧                | [gen2-multiple-devices](https://github.com/luxonis/oak-examples/tree/master/gen2-multiple-devices)       | Tutorial on working with multiple OAK devices         |
 | [play-encoded-stream](play-encoded-stream/) | ✅   | ✅                | ✅                | [gen2-play-encoded-stream](https://github.com/luxonis/oak-examples/tree/master/gen2-play-encoded-stream) | Guide on playing back encoded video streams           |
 | [uvc-camera-input](uvc-camera-input/)       | ✅   | ✅                | ✅                |                                                                                                          | Tutorial on injecting USB UVC frames into a pipeline  |
-| [qr-with-tiling](qr-with-tiling/)           | ❌   | ✅                | ✅                |                                                                                                          | Tutorial on QR code detection using camera tiling     |
+| [qr-with-tiling](qr-with-tiling/)           | ✅   | ✅                | ✅                |                                                                                                          | Tutorial on QR code detection using camera tiling     |
 
 ✅: available; ❌: not available; 🚧: work in progress

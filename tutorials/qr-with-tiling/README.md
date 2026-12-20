@@ -1,8 +1,10 @@
 # QR Code Detection with Tiling
 
-This example uses [QRDet](https://models.luxonis.com/luxonis/qrdet/d1183a0f-e9a0-4fa2-8437-f2f5b0181739) neural network to detect QR codes. These QR codes are then decoded on the host. The example utilizes tiling to divide the input frame into multiple smaller frames. Each smaller frame is passed to the QR detection network and processed independently. Some sources call this technique [SAHI](https://github.com/obss/sahi) (Slicing Aided Hyper Inference). With it you can detect much smaller objects compared to running inference on the full image but you are running inference multiple times per frame so the FPS is expected to be lower. You can modify this exepriment to detect other classes as well by simply changing the detection model.
+[QRDet](https://models.luxonis.com/luxonis/qrdet/d1183a0f-e9a0-4fa2-8437-f2f5b0181739) looks for QR codes in each tile of the image. This helps it find small codes, but each extra tile adds another inference per frame. The host decodes the detected codes. See [SAHI](https://github.com/obss/sahi) for more on tiled detection.
 
 This example supports RVC2 and RVC4 in peripheral mode, and RVC4 in standalone mode. QR decoding requires the zbar shared library as well as `pyzbar`.
+
+If a tile cuts through a code, the decoder tries a wider crop of the original frame. It accepts a code only if its center falls inside the detection box. If the detector misses a large code across several tiles, try the full frame with `-r 1 -c 1`.
 
 ## Demo
 
@@ -18,17 +20,16 @@ Here is a list of all available parameters:
 
 ```
 -d DEVICE, --device DEVICE
-                    Optional name, DeviceID or IP of the camera to connect to. (default: None)
+                      Camera name, device ID or IP address. (default: None)
 -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                    FPS limit for the model runtime. (default: 15)
+                      FPS limit for the model runtime. (default: 15)
 -media MEDIA_PATH, --media_path MEDIA_PATH
-                    Path to the media file you aim to run the model on. If not set, the model will run on the camera input.
--r ROWS, --rows ROWS
-                    Number of rows in the grid for dividing the output into smaller frames. (default: 2)
+                      Video file to replay instead of live camera input. (default: None)
+-r ROWS, --rows ROWS  Number of rows in the grid. (default: 2)
 -c COLUMNS, --columns COLUMNS
-                    Number of columns in the grid for dividing the output into smaller frames. (default: 2)
--is INPUT_SIZE, --input_size INPUT_SIZE
-                    Input video stream resolution. {2160p, 1080p, 720p} (default: 1080p)
+                      Number of columns in the grid. (default: 2)
+-is {2160p,1080p,720p}, --input_size {2160p,1080p,720p}
+                      Input video resolution. (default: 1080p)
 ```
 
 ## Peripheral Mode
@@ -72,13 +73,13 @@ This will run the QR Code Detection with Tiling example with the default device 
 python3 main.py -media /path/to/media.mp4
 ```
 
-This will run the QR Code Detection with Tiling example with the default device and the specified media file.
+Use `-fps` to lower the replay rate if the detector skips frames.
 
 ```bash
 python3 main.py -r 3 -c 3
 ```
 
-This will run the QR Code Detection with Tiling example with the default device and the specified grid size.
+This splits the image into three rows and three columns.
 
 ## Standalone Mode (RVC4 only)
 

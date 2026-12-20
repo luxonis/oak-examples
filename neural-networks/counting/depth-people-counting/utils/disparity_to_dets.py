@@ -11,6 +11,8 @@ class DisparityToDetections(dai.node.HostNode):
     Args:
         disparity (dai.Node.Output): Input disparity map.
         max_disparity (float): Maximum disparity value used for normalization or filtering.
+        reference_size (tuple): Image dimensions for the ROI, box area and opening kernel.
+        disparity_threshold (int): Keep normalized disparity values above this cutoff.
         roi (Tuple[int, int, int, int]): Region of interest defined as (xmin, ymin, xmax, ymax).
             Bounding boxes will only be extracted within this area. By default, the whole frame is used.
         area_threshold (int): Minimum area of bounding boxes to be extracted.
@@ -27,10 +29,14 @@ class DisparityToDetections(dai.node.HostNode):
         self,
         disparity: dai.Node.Output,
         max_disparity: float,
+        reference_size: tuple[int, int],
+        disparity_threshold: int,
         roi: tuple = None,
         area_threshold: int = 5000,
     ) -> "DisparityToDetections":
         self.max_disparity = max_disparity
+        self.reference_size = reference_size
+        self.disparity_threshold = disparity_threshold
         self.roi = roi
         self.area_threshold = area_threshold
         self.link_args(disparity)
@@ -42,25 +48,26 @@ class DisparityToDetections(dai.node.HostNode):
         disparity_frame = disparity_frame * (255 / self.max_disparity)
         disparity_frame = disparity_frame.astype(np.uint8)
 
-        contours = self.get_contours(disparity_frame)
-        dets_msg = self.get_detections(contours, disparity_frame)
+        height, width = disparity_frame.shape
+        sx, sy = width / self.reference_size[0], height / self.reference_size[1]
+        contours = self.get_contours(disparity_frame, sx, sy)
+        dets_msg = self.get_detections(contours, disparity_frame, sx * sy)
         dets_msg.setTimestamp(disparity_msg.getTimestamp())
         dets_msg.setSequenceNum(disparity_msg.getSequenceNum())
         dets_msg.setTimestampDevice(disparity_msg.getTimestampDevice())
         dets_msg.setTransformation(disparity_msg.getTransformation())
         self.out.send(dets_msg)
 
-    def get_detections(self, contours, disparity_frame) -> dai.ImgDetections:
+    def get_detections(
+        self, contours, disparity_frame, area_scale
+    ) -> dai.ImgDetections:
         dets = dai.ImgDetections()
         if len(contours) != 0:
             c = max(contours, key=cv2.contourArea)
             xmin, ymin, w, h = cv2.boundingRect(c)
-            if self.roi is not None:
-                xmin += self.roi[0]
-                ymin += self.roi[1]
             area = w * h
 
-            if area > self.area_threshold:
+            if area > self.area_threshold * area_scale:
                 det = dai.ImgDetection()
                 det.label = 0
                 det.confidence = 1.0
@@ -73,17 +80,26 @@ class DisparityToDetections(dai.node.HostNode):
 
         return dets
 
-    def get_contours(self, disparity_frame) -> Sequence[np.ndarray]:
+    def get_contours(self, disparity_frame, sx, sy) -> Sequence[np.ndarray]:
+        offset = (0, 0)
         if self.roi is not None:
             xmin, ymin, xmax, ymax = self.roi
-            disparity_frame = disparity_frame[ymin:ymax, xmin:xmax]
-        _, thresh = cv2.threshold(disparity_frame, 125, 145, cv2.THRESH_BINARY)
+            offset = (round(xmin * sx), round(ymin * sy))
+            disparity_frame = disparity_frame[
+                offset[1] : round(ymax * sy), offset[0] : round(xmax * sx)
+            ]
+        _, thresh = cv2.threshold(
+            disparity_frame, self.disparity_threshold, 255, cv2.THRESH_BINARY
+        )
+        kernel_size = (2 * round(18 * sx) + 1, 2 * round(18 * sy) + 1)
         blob = cv2.morphologyEx(
             thresh,
             cv2.MORPH_OPEN,
-            cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (37, 37)),
+            cv2.getStructuringElement(cv2.MORPH_ELLIPSE, kernel_size),
         )
         edged = cv2.Canny(blob, 20, 80)
-        contours, _ = cv2.findContours(edged, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+        contours, _ = cv2.findContours(
+            edged, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE, offset=offset
+        )
 
         return contours

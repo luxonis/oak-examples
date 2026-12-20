@@ -1,15 +1,11 @@
 # Human Re-Identification
 
-This example demonstrates how to build a 2-stage DepthAI pipeline for human pose / human face reidentification.
-The pipeline consists of a detection model (
-[SCRFD Person Detection](https://models.luxonis.com/luxonis/scrfd-person-detection/c3830468-3178-4de6-bc09-0543bbe28b1c),
-[SCRFD Face Detection](https://models.luxonis.com/luxonis/scrfd-face-detection/1f3d7546-66e4-43a8-8724-2fa27df1096f), or
-[YuNet Face Detection](https://models.luxonis.com/luxonis/yunet/5d635f3c-45c0-41d2-8800-7ca3681b1915)
-) predicting bounding boxes around the relevant objects, and a recognition model (
-[OSNet](https://models.luxonis.com/luxonis/osnet/6d853621-818b-4fa4-bd9a-d9bdcb5616e6) or
-[ArcFace](https://models.luxonis.com/luxonis/arcface/e24a577e-e2ff-4e4f-96b7-4afb63155eac)
-) providing embeddings for each of the detected objects.
-Object reidentification is achieved by calculating cosine similarity between the embeddings.
+The example assigns labels to people it recognizes across video frames. Choose a detection and recognition model pair with `--identify`.
+
+- `pose` uses [SCRFD Person Detection](https://models.luxonis.com/luxonis/scrfd-person-detection/c3830468-3178-4de6-bc09-0543bbe28b1c) and [OSNet](https://models.luxonis.com/luxonis/osnet/6d853621-818b-4fa4-bd9a-d9bdcb5616e6).
+- `face` uses [SCRFD Face Detection](https://models.luxonis.com/luxonis/scrfd-face-detection/1f3d7546-66e4-43a8-8724-2fa27df1096f) and [ArcFace](https://models.luxonis.com/luxonis/arcface/e24a577e-e2ff-4e4f-96b7-4afb63155eac).
+
+The matcher compares each detection with saved embeddings and skips scores below `--cos_similarity_threshold`. It assigns labels in order of decreasing similarity. Each label can appear only once per frame. Unmatched detections get new labels. People who look alike can still swap labels between frames.
 
 ## Demo
 
@@ -27,15 +23,15 @@ Here is a list of all available parameters:
 
 ```
 -d DEVICE, --device DEVICE
-                    Optional name, DeviceID or IP of the camera to connect to. (default: None)
+                      Camera name, device ID or IP address.
 -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                    FPS limit for the model runtime. (default: 2 for RVC2 and 10 for RVC4)
+                      Frame rate limit in fps. Defaults to 2 on RVC2 and 10 on RVC4.
 -media MEDIA_PATH, --media_path MEDIA_PATH
-                    Path to the media file you aim to run the model on. If not set, the model will run on the camera input. (default: None)
--id IDENTIFY, --identify IDENTIFY
-                    Determines what object to use for identification ('pose' or 'face'). (default: 'pose')
+                      Video file to replay instead of live camera input.
+-id {pose,face}, --identify {pose,face}
+                      Match people by body or face (default: pose).
 -cos COS_SIMILARITY_THRESHOLD, --cos_similarity_threshold COS_SIMILARITY_THRESHOLD
-                    Cosine similarity between object embeddings above which detections are considered as belonging to the same object. (default: 0.5)
+                      Minimum cosine similarity. Defaults to 0.8 for pose and 0.1 for face.
 ```
 
 ## Peripheral Mode

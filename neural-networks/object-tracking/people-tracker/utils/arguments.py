@@ -3,14 +3,12 @@ import argparse
 
 def initialize_argparser():
     """Initialize the argument parser for the script."""
-    parser = argparse.ArgumentParser(
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter
-    )
+    parser = argparse.ArgumentParser()
 
     parser.add_argument(
         "-d",
         "--device",
-        help="Optional name, DeviceID or IP of the camera to connect to.",
+        help="Camera name, device ID or IP address.",
         required=False,
         default=None,
         type=str,
@@ -19,7 +17,7 @@ def initialize_argparser():
     parser.add_argument(
         "-fps",
         "--fps_limit",
-        help="FPS limit for the model runtime.",
+        help="Frame rate limit in fps. Defaults to 10 on RVC2 and 30 on RVC4.",
         required=False,
         default=None,
         type=int,
@@ -28,7 +26,7 @@ def initialize_argparser():
     parser.add_argument(
         "-media",
         "--media_path",
-        help="Path to the media file you aim to run the model on. If not set, the model will run on the camera input.",
+        help="Video file to replay instead of live camera input.",
         required=False,
         default=None,
         type=str,
@@ -39,7 +37,7 @@ def initialize_argparser():
         "--threshold",
         default=0.25,
         type=float,
-        help="Minimum distance the person has to move (across the x/y axis) to be considered a real movement.",
+        help="Minimum movement as a fraction of frame width or height (default: %(default)s).",
     )
 
     args = parser.parse_args()

@@ -44,7 +44,7 @@ This is the repository reference for fusing spatial detections from multiple cal
 
 - [main.py](main.py) builds one `dai.Pipeline(createImplicitDevice=False)`, loads the calibration with `MultiDeviceCalibrationHandler` and applies it with `pipeline.setMultiDeviceCalibration`.
 - Each device runs a `SpatialDetectionNetwork` created with `pipeline.create(node, device)`; a host `Sync` node groups one `SpatialImgDetections` per device.
-- [utils/fusion.py](utils/fusion.py) moves every message into the first device's camera frame with `SpatialImgDetections.transformTo`, groups nearby detections of the same label, and prunes duplicates per camera.
+- [utils/fusion.py](utils/fusion.py) uses `SpatialImgDetections.transformTo` to express each detection in the first camera's coordinates. It groups nearby detections with the same label. Each camera can contribute at most one detection to a group.
 - [utils/birds_eye_view.py](utils/birds_eye_view.py) renders the fused results, camera poses, and history trails into BEV annotation topics.
 
 ## Constraints

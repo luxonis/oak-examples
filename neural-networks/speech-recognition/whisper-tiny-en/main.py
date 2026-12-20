@@ -2,6 +2,7 @@ import logging
 import sys
 import depthai as dai
 from pathlib import Path
+from whisper.audio import load_audio
 
 from utils.constants import Config
 from utils.arguments import initialize_argparser
@@ -17,7 +18,11 @@ logger = logging.getLogger()
 logger.addHandler(logging.StreamHandler(sys.stdout))
 
 
-_, args = initialize_argparser()
+parser, args = initialize_argparser()
+try:
+    audio = load_audio(args.audio_file) if args.audio_file else None
+except (RuntimeError, OSError) as exc:
+    parser.error(f"Cannot decode {args.audio_file} with FFmpeg: {exc}")
 
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
@@ -45,7 +50,7 @@ with dai.Pipeline(device) as pipeline:
     camera = pipeline.create(dai.node.Camera).build()
     camera_out = camera.requestOutput((1080, 720), dai.ImgFrame.Type.NV12, fps=30)
 
-    audio_encoder = pipeline.create(AudioEncoder, args.audio_file)
+    audio_encoder = pipeline.create(AudioEncoder, audio)
 
     encoder_nn = pipeline.create(dai.node.NeuralNetwork)
     encoder_nn.setNNArchive(dai.NNArchive(archivePath=encoder_archive_path))
@@ -91,5 +96,5 @@ with dai.Pipeline(device) as pipeline:
         if key == ord("q"):
             logger.info("Got q key. Exiting...")
             break
-        else:
+        elif not args.file_only:
             audio_encoder.handle_key_press(key)
