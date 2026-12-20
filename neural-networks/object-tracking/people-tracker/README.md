@@ -14,24 +14,17 @@ Running this example requires a **Luxonis device** connected to your computer. R
 
 You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-Run `python3 main.py --help` to see the available options.
+Here is a list of all available parameters:
 
-```text
-usage: main.py [-h] [-d DEVICE] [-fps FPS_LIMIT] [-media MEDIA_PATH]
-               [-t THRESHOLD]
-
-options:
-  -h, --help            show this help message and exit
-  -d DEVICE, --device DEVICE
-                        Camera name, device ID or IP address.
-  -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                        Frame rate limit in fps. Defaults to 10 on RVC2 and 30
-                        on RVC4.
-  -media MEDIA_PATH, --media_path MEDIA_PATH
-                        Video file to replay instead of live camera input.
-  -t THRESHOLD, --threshold THRESHOLD
-                        Minimum movement as a fraction of frame width or
-                        height (default: 0.25).
+```
+-d DEVICE, --device DEVICE
+                      Camera name, device ID or IP address.
+-fps FPS_LIMIT, --fps_limit FPS_LIMIT
+                      Frame rate limit in fps. Defaults to 10 on RVC2 and 30 on RVC4.
+-media MEDIA_PATH, --media_path MEDIA_PATH
+                      Video file to replay instead of live camera input.
+-t THRESHOLD, --threshold THRESHOLD
+                      Minimum movement as a fraction of frame width or height (default: 0.25).
 ```
 
 ## Peripheral Mode

@@ -16,18 +16,14 @@ The example recognizes red, green, blue, yellow, cyan, magenta, white, black, or
 
 In peripheral mode, press `r` in the viewer to record five seconds from the host microphone. With `--audio_file`, you can still record another command unless you pass `--file_only`.
 
-```text
-usage: main.py [-h] [-d DEVICE] [-a AUDIO_FILE] [--file_only]
+Here is a list of all available parameters:
 
-options:
-  -h, --help            show this help message and exit
-  -d DEVICE, --device DEVICE
-                        Camera name, device ID or IP address. (default: None)
-  -a AUDIO_FILE, --audio_file AUDIO_FILE
-                        Audio file to transcribe once at startup. (default:
-                        None)
-  --file_only           Disable microphone recording. Requires --audio_file.
-                        (default: False)
+```
+-d DEVICE, --device DEVICE
+                      Camera name, device ID or IP address. (default: None)
+-a AUDIO_FILE, --audio_file AUDIO_FILE
+                      Audio file to transcribe once at startup. (default: None)
+--file_only           Disable microphone recording. Requires --audio_file. (default: False)
 ```
 
 ### Ubuntu prerequisites

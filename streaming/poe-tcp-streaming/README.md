@@ -18,40 +18,28 @@ Live video uses the resolution reported by `CAM_A`, up to 1920 × 1440. File rep
 
 In the video window, press `.` to increase manual focus, `,` to decrease it or `a` to enable autofocus. Press `q` to close the viewer. In peripheral mode, press Ctrl+C in the terminal running `oak.py` to stop the pipeline.
 
-Run `python3 oak.py --help` to see the available options.
+`oak.py`
 
-```text
-usage: oak.py [-h] [-d DEVICE] [-media MEDIA_PATH] [-fps FPS_LIMIT]
-              {server,client} ...
+Here is a list of all available parameters:
 
-positional arguments:
-  {server,client}       Mode of the script.
-    server              Run in server mode.
-    client              Run in client mode.
-
-options:
-  -h, --help            show this help message and exit
-  -d DEVICE, --device DEVICE
-                        Camera name, device ID or IP address. (default: None)
-  -media MEDIA_PATH, --media_path MEDIA_PATH
-                        Video file to stream instead of live camera input.
-                        (default: None)
-  -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                        FPS limit. (default: 30)
+```
+{server,client}       Mode of the script.
+  server              Run in server mode.
+  client              Run in client mode.
+-d DEVICE, --device DEVICE
+                      Camera name, device ID or IP address. (default: None)
+-media MEDIA_PATH, --media_path MEDIA_PATH
+                      Video file to stream instead of live camera input. (default: None)
+-fps FPS_LIMIT, --fps_limit FPS_LIMIT
+                      FPS limit. (default: 30)
 ```
 
-Run `python3 host.py --help` to see the viewer options.
+`host.py`
 
-```text
-usage: host.py [-h] {server,client} ...
-
-positional arguments:
-  {server,client}  Mode of the script.
-    server         Run in server mode.
-    client         Run in client mode.
-
-options:
-  -h, --help       show this help message and exit
+```
+{server,client}  Mode of the script.
+  server         Run in server mode.
+  client         Run in client mode.
 ```
 
 ## Peripheral Mode

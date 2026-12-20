@@ -16,26 +16,20 @@ Running this example requires a **Luxonis device** connected to your computer. R
 
 You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-Run `python3 main.py --help` to see the available options.
+Here is a list of all available parameters:
 
-```text
-usage: main.py [-h] [-d DEVICE] [-fps FPS_LIMIT] [-media MEDIA_PATH] [-r ROWS]
-               [-c COLUMNS] [-is {2160p,1080p,720p}]
-
-options:
-  -h, --help            show this help message and exit
-  -d DEVICE, --device DEVICE
-                        Camera name, device ID or IP address. (default: None)
-  -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                        FPS limit for the model runtime. (default: 15)
-  -media MEDIA_PATH, --media_path MEDIA_PATH
-                        Video file to replay instead of live camera input.
-                        (default: None)
-  -r ROWS, --rows ROWS  Number of rows in the grid. (default: 2)
-  -c COLUMNS, --columns COLUMNS
-                        Number of columns in the grid. (default: 2)
-  -is {2160p,1080p,720p}, --input_size {2160p,1080p,720p}
-                        Input video resolution. (default: 1080p)
+```
+-d DEVICE, --device DEVICE
+                      Camera name, device ID or IP address. (default: None)
+-fps FPS_LIMIT, --fps_limit FPS_LIMIT
+                      FPS limit for the model runtime. (default: 15)
+-media MEDIA_PATH, --media_path MEDIA_PATH
+                      Video file to replay instead of live camera input. (default: None)
+-r ROWS, --rows ROWS  Number of rows in the grid. (default: 2)
+-c COLUMNS, --columns COLUMNS
+                      Number of columns in the grid. (default: 2)
+-is {2160p,1080p,720p}, --input_size {2160p,1080p,720p}
+                      Input video resolution. (default: 1080p)
 ```
 
 ## Peripheral Mode

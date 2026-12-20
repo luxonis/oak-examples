@@ -29,24 +29,15 @@ Running this example requires at least two calibrated, stereo-capable **Luxonis 
 
 You can run the example using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-Run `python3 main.py --help` to see the available options.
+Here is a list of all available parameters:
 
-```text
-usage: main.py [-h] [-c CALIBRATION] [-d DEVICES [DEVICES ...]]
-               [--fps_limit FPS_LIMIT]
-
-Combine 3D detections from calibrated cameras in a bird's-eye view.
-
-options:
-  -h, --help            show this help message and exit
-  -c CALIBRATION, --calibration CALIBRATION
-                        Calibration file. Defaults to calibration.json next to
-                        main.py.
-  -d DEVICES [DEVICES ...], --devices DEVICES [DEVICES ...]
-                        Device IDs or IP addresses. Defaults to all calibrated
-                        devices.
-  --fps_limit FPS_LIMIT
-                        Frame rate limit in fps (default: 30).
+```
+-c CALIBRATION, --calibration CALIBRATION
+                      Calibration file. Defaults to calibration.json next to main.py.
+-d DEVICES [DEVICES ...], --devices DEVICES [DEVICES ...]
+                      Device IDs or IP addresses. Defaults to all calibrated devices.
+--fps_limit FPS_LIMIT
+                      Frame rate limit in fps (default: 30).
 ```
 
 ### Peripheral Mode

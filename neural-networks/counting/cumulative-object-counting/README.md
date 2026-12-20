@@ -19,40 +19,27 @@ Running this example requires a **Luxonis device** connected to your computer. R
 You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 The Visualizer displays 1080p H.264 video with tracked boxes and counts. Raw detector boxes are hidden by default; use `--show_raw_detections` to display them. Inference uses the model's input resolution.
 
-Run `python3 main.py --help` to see the available options.
+Here is a list of all available parameters:
 
-```text
-usage: main.py [-h] [-m MODEL] [-d DEVICE] [-fps FPS_LIMIT]
-               [-media MEDIA_PATH] [-a {x,y}] [-roi ROI_POSITION]
-               [--crossing_margin CROSSING_MARGIN]
-               [--track_labels TRACK_LABELS [TRACK_LABELS ...]]
-               [--show_raw_detections]
-
-options:
-  -h, --help            show this help message and exit
-  -m MODEL, --model MODEL
-                        HubAI detection model (default:
-                        luxonis/yolov6-nano:r2-coco-512x288).
-  -d DEVICE, --device DEVICE
-                        Camera name, device ID or IP address.
-  -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                        Frame rate limit in fps. Defaults to 25.
-  -media MEDIA_PATH, --media_path MEDIA_PATH
-                        Video file to replay instead of live camera input.
-  -a {x,y}, --axis {x,y}
-                        Use x for up and down or y for left and right
-                        (default: x).
-  -roi ROI_POSITION, --roi_position ROI_POSITION
-                        Line position from 0 to 1 (default: 0.5).
-  --crossing_margin CROSSING_MARGIN
-                        Normalized half-width of the crossing band (default:
-                        0.02).
-  --track_labels TRACK_LABELS [TRACK_LABELS ...]
-                        Model class IDs to count. By default, count every
-                        detected class.
-  --show_raw_detections
-                        Show raw detector boxes in the Visualizer alongside
-                        tracked boxes.
+```
+-m MODEL, --model MODEL
+                      HubAI detection model (default: luxonis/yolov6-nano:r2-coco-512x288).
+-d DEVICE, --device DEVICE
+                      Camera name, device ID or IP address.
+-fps FPS_LIMIT, --fps_limit FPS_LIMIT
+                      Frame rate limit in fps. Defaults to 25.
+-media MEDIA_PATH, --media_path MEDIA_PATH
+                      Video file to replay instead of live camera input.
+-a {x,y}, --axis {x,y}
+                      Use x for up and down or y for left and right (default: x).
+-roi ROI_POSITION, --roi_position ROI_POSITION
+                      Line position from 0 to 1 (default: 0.5).
+--crossing_margin CROSSING_MARGIN
+                      Normalized half-width of the crossing band (default: 0.02).
+--track_labels TRACK_LABELS [TRACK_LABELS ...]
+                      Model class IDs to count. By default, count every detected class.
+--show_raw_detections
+                      Show raw detector boxes in the Visualizer alongside tracked boxes.
 ```
 
 ## Counting behavior and model limits

@@ -12,29 +12,19 @@ Running this example requires a **Luxonis device** connected to your computer. R
 
 You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-Run `python3 main.py --help` to see the available options.
+Here is a list of all available parameters:
 
-```text
-usage: main.py [-h] [-d DEVICE] [-media MEDIA_PATH] [-a {x,y}]
-               [-pos AXIS_POSITION]
-               [--disparity_threshold DISPARITY_THRESHOLD]
-
-options:
-  -h, --help            show this help message and exit
-  -d DEVICE, --device DEVICE
-                        Camera name, device ID or IP address. (default: None)
-  -media MEDIA_PATH, --media_path MEDIA_PATH
-                        Stereo recording folder containing left.mp4, right.mp4
-                        and calib.json. (default: None)
-  -a {x,y}, --axis {x,y}
-                        Use x for up and down or y for left and right.
-                        (default: y)
-  -pos AXIS_POSITION, --axis_position AXIS_POSITION
-                        Line position from 0 to 1, with 0.5 at the center.
-                        (default: 0.5)
-  --disparity_threshold DISPARITY_THRESHOLD
-                        Disparity cutoff from 0 to 254. Defaults to 40 for
-                        replay and 125 for live input.
+```
+-d DEVICE, --device DEVICE
+                      Camera name, device ID or IP address. (default: None)
+-media MEDIA_PATH, --media_path MEDIA_PATH
+                      Stereo recording folder containing left.mp4, right.mp4 and calib.json. (default: None)
+-a {x,y}, --axis {x,y}
+                      Use x for up and down or y for left and right. (default: y)
+-pos AXIS_POSITION, --axis_position AXIS_POSITION
+                      Line position from 0 to 1, with 0.5 at the center. (default: 0.5)
+--disparity_threshold DISPARITY_THRESHOLD
+                      Disparity cutoff from 0 to 254. Defaults to 40 for replay and 125 for live input.
 ```
 
 Lower `--disparity_threshold` if people pass without a tracking dot. Raise it if the tracker follows the floor or other background objects.

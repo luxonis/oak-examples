@@ -10,22 +10,17 @@ The [Thermal Person Detection](https://models.luxonis.com/luxonis/thermal-person
 
 Connect an [OAK Thermal](https://docs.luxonis.com/hardware/products/OAK%20Thermal) to your computer for live input. To replay a thermal recording, connect an RVC2 or RVC4 device and pass the video path with `--media_path`. Both modes run in [peripheral mode](#peripheral-mode).
 
-```text
-usage: main.py [-h] [-m MODEL] [-d DEVICE] [-fps FPS_LIMIT]
-               [-media MEDIA_PATH]
+Here is a list of all available parameters:
 
-options:
-  -h, --help            show this help message and exit
-  -m MODEL, --model MODEL
-                        HubAI model (default: luxonis/thermal-person-
-                        detection:256x192).
-  -d DEVICE, --device DEVICE
-                        Camera name, device ID or IP address.
-  -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                        Camera or replay frame rate limit. Defaults to 20 fps.
-  -media MEDIA_PATH, --media_path MEDIA_PATH
-                        Thermal video to replay instead of live input from an
-                        OAK Thermal.
+```
+-m MODEL, --model MODEL
+                      HubAI model (default: luxonis/thermal-person-detection:256x192).
+-d DEVICE, --device DEVICE
+                      Camera name, device ID or IP address.
+-fps FPS_LIMIT, --fps_limit FPS_LIMIT
+                      Camera or replay frame rate limit. Defaults to 20 fps.
+-media MEDIA_PATH, --media_path MEDIA_PATH
+                      Thermal video to replay instead of live input from an OAK Thermal.
 ```
 
 ## Peripheral Mode

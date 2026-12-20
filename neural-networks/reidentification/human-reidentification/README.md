@@ -19,26 +19,19 @@ Running this example requires a **Luxonis device** connected to your computer. R
 
 You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-Run `python3 main.py --help` to see the available options.
+Here is a list of all available parameters:
 
-```text
-usage: main.py [-h] [-d DEVICE] [-fps FPS_LIMIT] [-media MEDIA_PATH]
-               [-id {pose,face}] [-cos COS_SIMILARITY_THRESHOLD]
-
-options:
-  -h, --help            show this help message and exit
-  -d DEVICE, --device DEVICE
-                        Camera name, device ID or IP address.
-  -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                        Frame rate limit in fps. Defaults to 2 on RVC2 and 10
-                        on RVC4.
-  -media MEDIA_PATH, --media_path MEDIA_PATH
-                        Video file to replay instead of live camera input.
-  -id {pose,face}, --identify {pose,face}
-                        Match people by body or face (default: pose).
-  -cos COS_SIMILARITY_THRESHOLD, --cos_similarity_threshold COS_SIMILARITY_THRESHOLD
-                        Minimum cosine similarity. Defaults to 0.8 for pose
-                        and 0.1 for face.
+```
+-d DEVICE, --device DEVICE
+                      Camera name, device ID or IP address.
+-fps FPS_LIMIT, --fps_limit FPS_LIMIT
+                      Frame rate limit in fps. Defaults to 2 on RVC2 and 10 on RVC4.
+-media MEDIA_PATH, --media_path MEDIA_PATH
+                      Video file to replay instead of live camera input.
+-id {pose,face}, --identify {pose,face}
+                      Match people by body or face (default: pose).
+-cos COS_SIMILARITY_THRESHOLD, --cos_similarity_threshold COS_SIMILARITY_THRESHOLD
+                      Minimum cosine similarity. Defaults to 0.8 for pose and 0.1 for face.
 ```
 
 ## Peripheral Mode
