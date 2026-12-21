@@ -1,4 +1,5 @@
 import { Streams, useDaiConnection } from '@luxonis/depthai-viewer-common';
+import { LongLogoSvg } from '@luxonis/ui-components';
 import { useEffect, useRef, useState } from 'react';
 import { AppShell, LoadingState } from './AppShell.tsx';
 import { Chart } from './Chart.tsx';
@@ -113,12 +114,15 @@ function App() {
 			title="IMU Calibration"
 			fitContent
 			status={
-				step && (
-					<div className="imu-status">
-						<StepBadges step={step} />
-						<ViewSwitch view={view} setView={setView} />
-					</div>
-				)
+				<>
+					<LongLogoSvg className="imu-logo" aria-label="Luxonis" role="img" />
+					{step && (
+						<div className="imu-status">
+							<StepBadges step={step} />
+							<ViewSwitch view={view} setView={setView} />
+						</div>
+					)}
+				</>
 			}
 			streams={
 				<MainArea

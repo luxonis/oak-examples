@@ -168,6 +168,26 @@
 	}
 }
 
+/* The logo goes left of the title: the shared shell has no slot there, so the status
+   slot that carries it lets its items join the header row. */
+.app-header {
+	justify-content: flex-start;
+}
+
+.app-header .app-status {
+	display: contents;
+}
+
+.imu-logo {
+	height: 1.75rem;
+	order: -1;
+	width: auto;
+}
+
+.imu-status {
+	margin-left: auto;
+}
+
 .imu-status,
 .imu-view {
 	align-items: center;
