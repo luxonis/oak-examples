@@ -16,15 +16,17 @@ Running this example requires a **Luxonis device** connected to your computer. R
 
 You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-Depth defaults to `AUTO`. Check the startup log for the selected algorithm and configuration. If depth is sparse, try `--depth-backend stereo` or, on a compatible RVC4 device, `--depth-backend neural --depth-model NEURAL_DEPTH_576X360`.
+Here is a list of all available parameters:
 
 ```
 -d DEVICE, --device DEVICE
                       Optional name, DeviceID or IP of the camera to connect to. (default: None)
 -fps FPS_LIMIT, --fps_limit FPS_LIMIT
                       FPS limit for the model runtime. (default: 10)
---depth-backend NAME  Depth algorithm (default: AUTO). See --help for choices.
---depth-model MODEL   Optional device model for the NEURAL backend.
+--depth-backend {AUTO,STEREO,NEURAL,NEURAL_ASSISTED_STEREO,TOF,TOF_STEREO_FUSION,GPU_STEREO}
+                      Depth algorithm. Availability depends on the device. (default: AUTO)
+--depth-model {NEURAL_DEPTH_1248X780,NEURAL_DEPTH_1056X660,NEURAL_DEPTH_960X600,NEURAL_DEPTH_864X540,NEURAL_DEPTH_768X480,NEURAL_DEPTH_576X360,NEURAL_DEPTH_480X300,NEURAL_DEPTH_384X240,NEURAL_DEPTH_288X180,NEURAL_DEPTH_192X120,NEURAL_DEPTH_EXTRA_LARGE,NEURAL_DEPTH_LARGE,NEURAL_DEPTH_MEDIUM,NEURAL_DEPTH_SMALL,NEURAL_DEPTH_NANO}
+                      Pin a device model for the NEURAL backend. (default: None)
 ```
 
 ## Peripheral Mode
