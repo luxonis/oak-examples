@@ -2,7 +2,7 @@
 
 This example applies host-side WLS filtering to stereo disparity, using the rectified right image as guidance, and converts the result to depth in millimeters.
 
-On RVC2, post-processing can normalize disparity beyond its subpixel precision. The conversion includes this normalization and uses the disparity frame's intrinsics for the configured CAM_C alignment.
+On RVC2, post-processing can normalize disparity beyond its subpixel precision. On RVC4, the scale depends on whether extended disparity is enabled. Both use the disparity frame's intrinsics for the configured CAM_C alignment.
 
 ## Demo
 
