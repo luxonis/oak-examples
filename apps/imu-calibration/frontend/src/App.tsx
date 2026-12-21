@@ -136,6 +136,11 @@ function App() {
 			{stored && (
 				<>
 					{step === 'poses' && <PoseCard state={state} act={act} />}
+					{step === 'motion' && (
+						<div className="imu-side-camera">
+							<Streams defaultTopics={['Camera']} allowedTopics={['Camera']} />
+						</div>
+					)}
 					{step !== 'poses' && (
 						<TargetCard
 							key={state.motion.target}
@@ -196,8 +201,17 @@ function MainArea({
 	const camera = (
 		<Streams defaultTopics={['Camera']} allowedTopics={['Camera']} />
 	);
-	// The camera alone while recording, like the full-system calibration app.
-	if (state.step === 'motion') return camera;
+	// Show the calibration target in the main area while the live camera preview sits in the sidebar.
+	if (state.step === 'motion') {
+		const target = state.motion.target;
+		const src =
+			target === 'aprilgrid' ? 'aprilgrid_6x6.webp' : `targets/${target}.webp`;
+		return (
+			<div className="imu-target-stage">
+				<img src={src} alt={`Calibration target (${target})`} />
+			</div>
+		);
+	}
 	return (
 		<div className="imu-viewer">
 			<div className="imu-camera">

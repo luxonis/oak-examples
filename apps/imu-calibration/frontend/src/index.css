@@ -244,6 +244,33 @@
 	gap: 0.25rem;
 }
 
+.imu-target-stage {
+	align-items: center;
+	background: var(--lux-background);
+	border: 1px solid var(--lux-border);
+	border-radius: var(--lux-radius-lg);
+	display: flex;
+	flex: 1;
+	justify-content: center;
+	min-height: 0;
+	overflow: hidden;
+	padding: 0.75rem;
+}
+
+.imu-target-stage img {
+	height: 100%;
+	image-rendering: pixelated;
+	object-fit: contain;
+	width: 100%;
+}
+
+.imu-side-camera {
+	display: flex;
+	flex-direction: column;
+	height: 15rem;
+	min-width: 0;
+}
+
 .imu-rig {
 	cursor: grab;
 	touch-action: none;
@@ -251,7 +278,8 @@
 
 /* The canvas takes its size from the card, so the card needs a height of its own. */
 @media (max-width: 48rem) {
-	.imu-rig-card {
+	.imu-rig-card,
+	.imu-target-stage {
 		height: clamp(16rem, 75vw, 60vh);
 	}
 }

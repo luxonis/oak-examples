@@ -253,8 +253,8 @@ export function TargetCard({
 				<SubLabel
 					text={
 						charuco
-							? 'Print it, or show it full screen (F11) on a flat monitor. Measure the edge of one chessboard square.'
-							: 'Full screen (F11) on a flat monitor. Measure the outer edge of one black tag.'
+							? 'Measure the edge of one chessboard square on screen (or open in a separate window / print).'
+							: 'Measure the outer edge of one black tag on screen (or open in a separate window).'
 					}
 				/>
 			</div>
