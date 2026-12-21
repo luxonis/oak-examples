@@ -4,8 +4,6 @@ from depthai_nodes.node.base_host_node import BaseHostNode
 
 
 class MergeImgDetections(BaseHostNode):
-    """Merge aligned tiles until the next frame arrives, even as the grid changes."""
-
     def __init__(self) -> None:
         super().__init__()
         self._pending: dai.ImgDetections | None = None
