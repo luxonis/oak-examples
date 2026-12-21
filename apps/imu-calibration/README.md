@@ -1,38 +1,38 @@
 # IMU Calibration
 
-Guided six-pose IMU calibration for OAK devices, with the same poses as the [Intel RealSense D435i IMU calibration](https://www.realsenseai.com/wp-content/uploads/2019/07/Intel_RealSense_Depth_D435i_IMU_Calibration.pdf). The app walks you through six static poses, computes the IMU calibration, previews it on live data next to the calibration stored on the device, and flashes it to the device EEPROM only after you confirm.
+Guided IMU calibration for OAK devices in two steps:
+
+1. **Six still poses** (the poses of the [Intel RealSense D435i IMU calibration](https://www.realsenseai.com/wp-content/uploads/2019/07/Intel_RealSense_Depth_D435i_IMU_Calibration.pdf)) calibrate the accelerometer and the gyroscope.
+2. **A target recording**: the camera films an AprilGrid shown on a monitor while you tilt and shift the device for about a minute. This measures how the IMU sits relative to the camera.
+
+The app previews the result on live data next to the calibration stored on the device, and flashes it to the device EEPROM only after you confirm.
+
+The target recording is what makes the result correct for any device. The poses only line the camera up with gravity when the enclosure is a flat box with the camera square inside it; a camera mounted at an angle, a rounded enclosure, or an IMU on another board gave a wrong rotation before. The recording measures the rotation directly, to a fraction of a degree, whatever the enclosure.
 
 It computes and flashes:
 
-- **IMU -> camera rotation** (`imuExtrinsics.rotationMatrix`), found from the measured gravity directions.
-- **Accelerometer `[Q|b]`**: per-axis scale and bias, applied after the rotation. They are fitted so that gravity has the same magnitude (9.81 m/s²) in every pose. The poses do not have to be exactly axis-aligned, so holding the device a few degrees off does not bias the result.
-- **Gyroscope `[I|b]`**: static bias, applied after the rotation.
-- **IMU -> camera translation** (`translation` and `specTranslation`), taken from the board design in [depthai-boards](https://github.com/luxonis/depthai-boards). A static procedure cannot measure the translation.
+- **IMU -> camera rotation and translation** (`imuExtrinsics`) from the target recording. The camera-IMU time shift is measured too, but only shown and saved in the report: the EEPROM has no field for it. The translation measured there is stored as `translation`; the board design from [depthai-boards](https://github.com/luxonis/depthai-boards) stays in `specTranslation` when there is one.
+- **Accelerometer `[Q|b]`**: per-axis scale and bias, fitted so that gravity has the same magnitude (9.81 m/s²) in every pose. The poses do not have to be exactly axis-aligned or match the camera axes.
+- **Gyroscope `[I|b]`**: static bias.
 
 DepthAI applies the stored values as `calibrated = Q @ (R @ raw) + b`.
 
-## User Interface
-
-The app has its own web frontend:
-
-- **Left: live data.** The charts sit next to the camera on wide screens and under it on smaller ones.
-  - The camera stream, so you can see the app is not lagging.
-  - Live charts of the accelerometer, gyroscope, and magnetometer (x/y/z).
-  - After the results, the accelerometer and gyroscope charts show the **stored** calibration (dashed) and the **new** calibration (solid) on the same samples.
-- **Right: one card per task.**
-  - **Pose:** the photo and instructions for the current pose, live status ("Device is still", orientation check), and **Capture** / **Back** buttons.
-  - **Results:** replaces the pose card after six poses. It shows the sanity checks, the rotation (and whether it matches the depthai-boards design), `[Q|b]`, gyroscope bias, per-pose tilt, and **Flash to device** / **Redo**.
-  - **Live check:** the mean of the last second of `|g|` (target 9.81 m/s²) and of the gyroscope per axis (target 0). It shows the calibration stored on the device next to the new one. After calibrating, tilt the device to any angle: the new `|g|` should stay at 9.81 m/s².
-  - **Charts:** after the results, switches to show or hide the stored and the new calibration.
-  - **Device and stored calibration:** device name and ID, platform, product, board, detected IMU and its firmware, and whether the IMU extrinsics, accelerometer calibration, and gyroscope calibration are missing, default, or calibrated in EEPROM.
+The recording is solved in Python ([utils/camera_imu.py](utils/camera_imu.py)): the device pose is a B-spline in time, fitted to the target corners and the IMU samples together ([Kalibr](https://github.com/ethz-asl/kalibr)'s method, ported from Luxonis Dynamic Calibration). On simulated recordings it agrees with the C++ implementation to 0.002 deg, 0.1 mm and 0.004 ms.
 
 ## Flow
 
-1. For each of the six poses, place the device as shown in the photo and press **Capture**. The device must stay still for the capture (4 s by default). A capture is rejected when the device moved or the orientation does not match the poses captured so far. **Back** redoes the previous pose.
-2. Check the results and the live preview. Flashing is disabled when a sanity check fails. A warning appears when the rotation differs from the board design, which usually means the first pose did not match the photo.
-3. Press **Flash to device**. The previous EEPROM calibration is backed up to a JSON file first. Flashing only replaces the user calibration; the factory calibration stays on the device. After flashing, the stored and new curves coincide.
+The header shows the step.
 
-Every finished capture is saved as `imu_calibration_<timestamp>.json` in the output directory (pose means and computed matrices).
+1. **Poses.** Place the device as shown in the photo and press **Capture**; it must stay still for 4 s. A capture is rejected when the device moved or the pose repeats an earlier one. **Back** redoes the previous pose.
+2. **Target.** Press **Open target** and show it full screen (F11) on a flat monitor at full brightness. Measure the outer edge of one black tag with a ruler and enter it. Hold the device 0.5-1 m from the monitor until the card says "Target in view", then press **Start recording** and follow the list: hold still for 2 s, tilt it around all three axes and shift it in all directions for about a minute with the target always in view, briskly but smoothly, hold still for 2 s, press **Stop**. The result appears after a few seconds. **Calibrate again** solves the same recording with another tag size; **Record again** starts a new recording.
+3. **Flash.** Check the result: the target error should be well below 1 px and the IMU position plausible (the board design is shown next to it). Flashing is disabled when a check fails. Press **Flash to device**. The previous EEPROM calibration is backed up to a JSON file first; flashing only replaces the user calibration and the factory calibration stays on the device. After flashing, the stored and new curves in the charts coincide.
+
+Every finished calibration is saved as `imu_calibration_<timestamp>.json` in the output directory, and the recording (target corners and IMU samples) as `imu_recording_<timestamp>.npz`. To solve a recording again on a computer, for example with another tag size: `python3 -m utils.camera_imu imu_recording_<timestamp>.npz <tag size in cm>`.
+
+## User Interface
+
+- **Left: live data.** The pose photo or the camera, and live accelerometer and gyroscope charts. After the result, the charts show the **stored** calibration (dashed) and the **new** one (solid) on the same samples.
+- **Right: one card per task.** The current pose, the target recording (tag size, start/stop with a timer and the motion to make), the result, the live check (mean `|g|` and gyroscope of the last second, stored next to new), chart switches, and the device with its stored calibration.
 
 ## Usage
 
@@ -47,6 +47,8 @@ Here is a list of all available parameters:
                       Optional name, DeviceID or IP of the camera to connect to. (default: None)
 --board-config BOARD_CONFIG
                       Local depthai-boards board JSON (e.g. boards/OAK-D-PRO.json). By default it is looked up on GitHub. (default: None)
+--camera CAMERA       Camera that records the target, e.g. CAM_B. The IMU extrinsics are stored against it. By default
+                      the camera the board design names. (default: None)
 --capture-seconds CAPTURE_SECONDS
                       Capture duration per pose. (default: 4.0)
 --output-dir OUTPUT_DIR
@@ -56,7 +58,9 @@ Here is a list of all available parameters:
                       Directory containing the built frontend index.html. (default: None)
 ```
 
-The board config is looked up by the product and board name stored in the device EEPROM. If the lookup fails (no network, unknown board), the app keeps the translation already in EEPROM and shows the source in the device panel. Pass `--board-config` to use a local depthai-boards checkout instead.
+The board config is looked up by the product and board name stored in the device EEPROM. It names the camera the IMU extrinsics refer to and gives the design rotation and translation shown next to the result. If the lookup fails (no network, unknown board), the app uses the camera stored in EEPROM and shows no design values. Pass `--board-config` to use a local depthai-boards checkout instead.
+
+The default camera of most boards is the color camera. A global-shutter camera gives a slightly more accurate result when you move fast; pick one with `--camera`.
 
 ## Peripheral Mode (RVC2 or RVC4)
 

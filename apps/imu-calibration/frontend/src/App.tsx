@@ -1,10 +1,8 @@
 import { Streams, useDaiConnection } from '@luxonis/depthai-viewer-common';
-import { Card } from '@luxonis/ui-components';
 import { useEffect, useRef, useState } from 'react';
-import { AppShell, LoadingState, Steps } from './AppShell.tsx';
+import { AppShell, LoadingState } from './AppShell.tsx';
 import { Chart } from './Chart.tsx';
 import {
-	type Action,
 	type CalibrationResult,
 	type ImuState,
 	type Sample,
@@ -15,12 +13,15 @@ import {
 	meanVec,
 } from './api.ts';
 import {
+	type Act,
 	ChartsCard,
 	DeviceCard,
 	type LiveCheck,
 	LiveCheckCard,
 	PoseCard,
 	ResultsCard,
+	StepBadges,
+	TargetCard,
 } from './panels.tsx';
 
 const WINDOW = 250; // graph samples (10 s at 25 Hz), matches the backend buffer
@@ -91,8 +92,8 @@ function App() {
 		return () => window.clearInterval(id);
 	}, [connected, daiConnection]);
 
-	const act = (action: Action) =>
-		callService(daiConnection, 'IMU Action', { action });
+	const act: Act = (action, tagCm) =>
+		callService(daiConnection, 'IMU Action', { action, tagCm });
 
 	const stored = state && calibrated(rows, state.device.calibration);
 	const preview = state?.result ? calibrated(rows, state.result) : null;
@@ -101,22 +102,31 @@ function App() {
 		traces.push({ ...stored, dashed: preview !== null });
 	}
 	if (preview && showNew) traces.push(preview);
+	const step = state?.step;
 
 	return (
 		<AppShell
 			title="IMU Calibration"
 			fitContent
+			status={step && <StepBadges step={step} />}
 			streams={
 				stored ? (
 					<div className="imu-viewer">
 						<div className="imu-camera">
-							<Streams defaultTopics={['Camera']} allowedTopics={['Camera']} />
+							{step === 'poses' ? (
+								<img
+									src={`poses/${state.pose.index}.webp`}
+									alt={`Pose ${state.pose.index}`}
+									className="imu-pose"
+								/>
+							) : (
+								<Streams
+									defaultTopics={['Camera']}
+									allowedTopics={['Camera']}
+								/>
+							)}
 						</div>
-						<Charts
-							traces={traces}
-							mag={rows.map((r) => r.mag)}
-							magnetometer={state.device.magnetometer}
-						/>
+						<Charts traces={traces} />
 					</div>
 				) : (
 					<LoadingState
@@ -127,27 +137,16 @@ function App() {
 		>
 			{stored && (
 				<>
-					{state.result ? (
+					{step === 'poses' && <PoseCard state={state} act={act} />}
+					{step === 'results' && state.result && (
 						<ResultsCard
 							result={state.result}
 							device={state.device}
 							message={state.message}
 							act={act}
 						/>
-					) : (
-						<>
-							<Card title="How to use" variant="outline" intent="white">
-								<Steps
-									items={[
-										'Match the photo, above all in pose 1.',
-										'Press Capture and hold the device still.',
-										'After pose 6, review the results and flash.',
-									]}
-								/>
-							</Card>
-							<PoseCard state={state} act={act} />
-						</>
 					)}
+					{step !== 'poses' && <TargetCard state={state} act={act} />}
 					<LiveCheckCard
 						stored={liveCheck(stored)}
 						preview={preview && liveCheck(preview)}
@@ -168,15 +167,7 @@ function App() {
 	);
 }
 
-function Charts({
-	traces,
-	mag,
-	magnetometer,
-}: {
-	traces: Trace[];
-	mag: Vec3[];
-	magnetometer: boolean;
-}) {
+function Charts({ traces }: { traces: Trace[] }) {
 	const series = (key: 'accel' | 'gyro') =>
 		traces.map((t) => ({ values: t[key], dashed: t.dashed }));
 
@@ -195,14 +186,6 @@ function Charts({
 				series={series('gyro')}
 				window={WINDOW}
 				minSpan={0.05}
-			/>
-			<Chart
-				title="Magnetometer"
-				unit="µT"
-				series={[{ values: mag }]}
-				window={WINDOW}
-				minSpan={5}
-				placeholder={magnetometer ? undefined : 'No magnetometer on this IMU'}
 			/>
 		</>
 	);

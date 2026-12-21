@@ -1,4 +1,4 @@
-import { Card, Label, NormalText, SubLabel } from '@luxonis/ui-components';
+import { Card, NormalText, SubLabel } from '@luxonis/ui-components';
 import { useEffect, useRef } from 'react';
 import type { Vec3 } from './api.ts';
 
@@ -16,18 +16,10 @@ interface ChartProps {
 	window: number;
 	/** Smallest y-range shown, so sensor noise is not blown up to full height. */
 	minSpan: number;
-	placeholder?: string;
 }
 
 /** Live x/y/z plot, framed like a Streams panel. */
-export function Chart({
-	title,
-	unit,
-	series,
-	window,
-	minSpan,
-	placeholder,
-}: ChartProps) {
+export function Chart({ title, unit, series, window, minSpan }: ChartProps) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 
 	useEffect(() => {
@@ -112,13 +104,7 @@ export function Chart({
 				</span>
 			}
 		>
-			{placeholder ? (
-				<div className="flex flex-1 items-center justify-center">
-					<Label text={placeholder} />
-				</div>
-			) : (
-				<canvas ref={canvasRef} className="min-h-0 w-full flex-1" />
-			)}
+			<canvas ref={canvasRef} className="min-h-0 w-full flex-1" />
 		</Card>
 	);
 }

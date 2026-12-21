@@ -2,67 +2,72 @@
 
 ## Summary
 
-This is the reference for guided on-device IMU calibration: a six-pose static capture with a custom frontend that computes the IMU -> camera rotation, accelerometer scale and bias, and gyroscope bias, previews them on live data, then flashes them with the depthai-boards IMU translation after user confirmation.
+This is the reference for guided on-device IMU calibration: six static poses give the accelerometer scale and bias and the gyroscope bias; a recording of an AprilGrid on a monitor while the device moves gives the IMU -> camera rotation, translation and time shift (a Python port of the Kalibr-style spline calibration of Luxonis Dynamic Calibration). It previews the result on live data, then flashes it after user confirmation.
 
 ## Use This Example When
 
-- You need to recalibrate or fix the IMU extrinsics rotation or accelerometer/gyroscope calibration stored in EEPROM.
-- You want a custom frontend that plots live IMU data and drives a backend state machine through services, in both peripheral and standalone modes.
+- You need to recalibrate or fix the IMU extrinsics or the accelerometer/gyroscope calibration stored in EEPROM, including devices whose camera sits at an angle in the enclosure or whose IMU is on another board.
+- You want a custom frontend that plots live IMU data, shows a camera, and drives a backend state machine through services, in both peripheral and standalone modes.
 - You need to read or write IMU calibration through `CalibrationHandler`.
 
 ## Do Not Use This Example When
 
 - You only need to read IMU data; start from a simpler IMU example instead.
-- You need camera intrinsics/extrinsics or stereo calibration.
-- You need IMU-camera translation or time-offset calibration; this static procedure cannot measure them.
+- You need camera intrinsics/extrinsics or stereo calibration; the camera intrinsics must already be in EEPROM.
 
 ## Quick Facts
 
 - `Category:` `apps/imu-calibration`
 - `Shape:` `frontend`
-- `Primary task:` six-pose IMU calibration and EEPROM flashing
+- `Primary task:` IMU calibration (poses + target recording) and EEPROM flashing
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
 - `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` a device with an IMU and existing EEPROM calibration; Node.js 22+ and a built frontend (`npm ci && npm run build`) for peripheral mode; network access to GitHub for the depthai-boards lookup (optional)
-- `Input:` `ACCELEROMETER_RAW`, `GYROSCOPE_RAW`, and `MAGNETOMETER_RAW` (when present) at 100 Hz; `CAM_A` camera
-- `Output:` `Camera` topic (H.264), `IMU State` / `IMU Action` services, JSON reports and EEPROM backups in `--output-dir`, flashed calibration
+- `Requires:` a device with an IMU and camera intrinsics in EEPROM; a monitor to show the target; Node.js 22+ and a built frontend (`npm ci && npm run build`) for peripheral mode; network access to GitHub for the depthai-boards lookup (optional)
+- `Input:` `ACCELEROMETER_RAW` and `GYROSCOPE_RAW` at 200 Hz; the calibration camera (board design or `--camera`) as GRAY8 at 20 fps, width \<= 1280, and as H.264 for the viewer
+- `Output:` `Camera` topic (H.264), `IMU State` / `IMU Action` services, JSON reports, `.npz` recordings and EEPROM backups in `--output-dir`, flashed calibration
 - `Models:` none
-- `Visualizer / UI:` custom React frontend using `@luxonis/depthai-viewer-common`; served by `depthai_nodes.runtime.serve_frontend` on port 8082 in peripheral mode and by the OAK agent in standalone mode
+- `Visualizer / UI:` custom React frontend using `@luxonis/depthai-viewer-common`; served by `depthai_nodes.runtime.serve_frontend` on port 8082 in peripheral mode and by the OAK agent in standalone mode; `frontend/public/target.html` shows the target
 
 ## Read First
 
 - [main.py](main.py): frontend hosting, device connection, mounting lookup, camera + IMU pipeline, service registration
-- [utils/calibrator_node.py](utils/calibrator_node.py): capture state machine, `state()` / `action()` service handlers, report and flash
-- [utils/calibration.py](utils/calibration.py): poses, gravity-magnitude fit, rotation extraction, sanity checks
-- [utils/device_info.py](utils/device_info.py): device and stored-calibration summary
+- [utils/calibrator_node.py](utils/calibrator_node.py): steps (poses, target recording, results), `state()` / `action()` service handlers, solve thread, report and flash
+- [utils/camera_imu.py](utils/camera_imu.py): camera-IMU spline calibration (Levenberg-Marquardt on the target corners and IMU samples)
+- [utils/aprilgrid.py](utils/aprilgrid.py): AprilGrid layout, printable image, detection and pose
+- [utils/calibration.py](utils/calibration.py): poses, gravity-magnitude fit, `[Q|b]` for a given rotation, sanity checks
+- [utils/device_info.py](utils/device_info.py): calibration camera setup, device and stored-calibration summary
 - [utils/board_config.py](utils/board_config.py): depthai-boards lookup and EEPROM fallback
-- [frontend/src/App.tsx](frontend/src/App.tsx): polling, sample buffer, layout, stored vs new curves
-- [frontend/src/panels.tsx](frontend/src/panels.tsx): pose, results, live check, and device cards
+- [frontend/src/App.tsx](frontend/src/App.tsx): polling, sample buffer, layout per step, stored vs new curves
+- [frontend/src/panels.tsx](frontend/src/panels.tsx): step badges, pose, target recording, results, live check, and device cards
 - [frontend/src/api.ts](frontend/src/api.ts): service types, `applyCalibration`
 
 ## Architecture
 
-- `IMU` streams raw samples into the `ImuCalibrator` threaded host node; `CAM_A` goes through a `VideoEncoder` (H.264) to the `Camera` topic.
-- The frontend polls `IMU State` every 100 ms with `{since}` and gets the phase, pose status, device info, result, and RAW samples newer than `since` (every 4th packet, 25 Hz, 10 s buffer).
-- Buttons call `IMU Action` with `capture`, `back`, `redo`, or `flash`.
+- `IMU` streams RAW samples into the `ImuCalibrator` threaded host node; the calibration camera feeds it GRAY8 frames (non-blocking input) and goes through a `VideoEncoder` (H.264) to the `Camera` topic.
+- The frontend polls `IMU State` every 100 ms with `{since}` and gets the step, pose status, recording status, device info, result, and RAW samples newer than `since` (25 Hz, 10 s buffer).
+- Buttons call `IMU Action` with `capture`, `back`, `start` / `calibrate` (with `tagCm`), `stop`, `record`, `redo`, or `flash`.
+- The steps follow the state: `poses` until six poses give a sane fit, then `motion`, then `results` once a recording is solved.
+- During `motion` every frame is searched for the grid with unit tag size; while recording, detections and RAW IMU samples are kept with device timestamps (exposure middle for frames). Stop starts `camera_imu.calibrate` in a thread, on the accelerometer corrected with the pose fit and the detections scaled to the tag size.
+- `calibrate` follows Dynamic Calibration: time shift from the correlation of rotation speeds, rotation and gyroscope bias from the rotation rates (Kabsch), gravity from the mean force, then Levenberg-Marquardt over the body-pose spline (100 knots/s) with gravity, IMU -> camera pose, time shift and constant biases as border unknowns, eliminated with a Schur complement around a banded solve.
+- The flashed values are `R` and `t` from the recording, `Q = R diag(scale) R^T`, `b = -R (scale * offset)`, and gyro bias `-R @ mean(raw_gyro)` from the poses.
 - The frontend applies the stored calibration and the new result to the same RAW samples with `applyCalibration`, so stored vs new comparison never changes device state.
-- After six accepted poses, `calibrate()` fits per-axis `scale` and `offset` on the per-pose means so that `|scale * (raw - offset)| = g` (Gauss-Newton). `R` is the proper signed permutation that best maps the corrected gravity directions onto the guide directions. The flashed values are `Q = R diag(scale) R^T`, `b = -R (scale * offset)`, and gyro bias `-R @ mean(raw_gyro)`.
-- `ImuCalibrator._flash()` backs up the EEPROM JSON, calls `setAccelerometerCalibration`, `setGyroscopeCalibration`, `setImuExtrinsics`, and `flashCalibration`, then re-reads device info.
+- `ImuCalibrator._flash()` backs up the EEPROM JSON, calls `setAccelerometerCalibration`, `setGyroscopeCalibration`, `setImuExtrinsics` (measured translation, design translation as `specTranslation` when there is one), and `flashCalibration`, then re-reads device info.
 
 ## Constraints
 
 - DepthAI applies `calibrated = Q @ (R @ raw) + b` (plus sign); RAW streams are sensor-native since DepthAI 3.6. Fitting on non-RAW streams would bake the current extrinsics into the result.
-- Poses are only checked against each other, so a wrong first pose gives a wrong `R` with no entry in `problems`. Only `specMatch` (against depthai-boards) catches it; it warns instead of blocking, because the board design can be wrong.
-- `setImuExtrinsics` rejects reflections, so `R` is restricted to det = +1.
-- Pose targets in `POSES` are in the camera RDF frame and must match the photos in [frontend/public/poses](frontend/public/poses).
-- Flashing is blocked when `ImuCalibration.problems` is non-empty, for example when a pose is more than 20 deg from the guide (wrong or mirrored pose).
+- Do not take `R` from the poses again: they line the camera up with gravity only in a flat, square enclosure. The pose fit uses gravity magnitudes only, so pose order and mirroring do not matter to it.
+- Do not enable the magnetometer: IMU packets come at the rate of the slowest enabled sensor, so it decimated the accelerometer and gyroscope (and at 200 Hz it stopped all IMU data on RVC4).
+- The target is Kalibr's 6x6 AprilGrid (36h11, two-cell border, tag 0 bottom left, gap 0.3 tag sizes). OpenCV's 36h11 bits are turned by half a turn against the printed tags, hence `_OPENCV_TO_GRID_CORNER`. Targets printed by Kalibr or shown by the Full System Calibration app work too.
+- Corners are refined from where the first pose puts them (`cornerSubPix`, 4 px window); without that the target error was 0.33 px instead of 0.20 px on simulated images.
+- Camera intrinsics come from EEPROM for the GRAY8 size, a power-of-two division of the sensor size, so the field of view is the calibrated one.
+- `setImuExtrinsics` rejects reflections; the Kabsch start and the updates keep det = +1.
 - Do not go back to fitting exact pose targets (`targets = Q @ raw + b`): a few degrees of hand tilt then biases the fit. A real capture gave |g| = 9.98 face down and 9.62 face up that way.
-- With six poses and six unknowns the magnitude fit is exact, so `fit_error` only shows non-convergence; check quality with the live `|g|` at orientations that were not captured.
-- Service callbacks run on the RemoteConnection thread; all node state is guarded by one lock.
-- Raw NV12 camera frames delayed IMU packets by about 2 s on RVC4 peripheral; keep the camera H.264-encoded.
-- RVC4 reports the IMU as `accel`, so only there board sensor matching uses the first listed sensor (the accel/gyro chip); any other unlisted IMU falls back to the EEPROM mounting. BMI270 has no magnetometer, so it is not enabled there.
+- Service callbacks run on the RemoteConnection thread and the solve in its own thread; all node state is guarded by one lock. Detection runs outside it.
+- Raw NV12 preview frames delayed IMU packets by about 2 s on RVC4 peripheral; the viewer stream stays H.264. The GRAY8 frames only feed the detector, which drops frames it cannot keep up with.
+- RVC4 reports the IMU as `accel`, so only there board sensor matching uses the first listed sensor (the accel/gyro chip); any other unlisted IMU falls back to the EEPROM mounting.
 - The frontend connects to the websocket on port 8765 of the page host; only one instance can run per host.
 
 ## Related Examples
@@ -74,6 +79,6 @@ This is the reference for guided on-device IMU calibration: a six-pose static ca
 ## Validation
 
 - `Run:` `cd frontend && npm ci && npm run build`, then `python3 main.py` (peripheral) or `oakctl app run .` (RVC4 standalone)
-- `Math self-check:` `python3 -m utils.calibration` (synthetic device with hand tilt; run it after changing `utils/calibration.py`)
-- `Success looks like:` the page shows the camera, moving IMU charts, and a filled device panel; captures advance through six poses; the results panel shows "The fit is good." without a rotation warning; with the device still, the new `|gravity|` is about 9.81 m/s² and the new gyro means are about 0
-- `Common failure meaning:` "Waiting for IMU data" for more than 10 s means the IMU is not streaming; "Wrong orientation" means the pose does not match the photo; an EEPROM-sourced translation means the depthai-boards lookup failed
+- `Math self-checks:` `python3 -m utils.calibration` (poses of a camera mounted at an angle, with hand tilt) and `python3 -m utils.camera_imu` (simulated 25 s recording with a tilted IMU, time shift and biases; recovers the rotation to \< 0.05 deg, translation \< 2 mm, time shift \< 0.5 ms in about 5 s), `python3 -m utils.aprilgrid` (the shipped target image matches `render()`, and a warped grid is found with the right pose); `python3 -m utils.camera_imu <recording.npz> <tag cm>` solves a saved recording again
+- `Success looks like:` the page shows the pose photo, moving IMU charts, and a filled device panel; captures advance through six poses; the target card says "Target in view"; after Stop the result shows a target error well below 1 px and a plausible IMU position; with the device still, the new `|g|` is about 9.81 m/s² at any orientation and the new gyro means are about 0
+- `Common failure meaning:` "Waiting for IMU data" for more than 10 s means the IMU is not streaming; "Wrong orientation" means the pose repeats an earlier one; "too few images" means the target was not in view; a large target error usually means a wrong tag size (fix it and press Calibrate again) or a window resized after measuring

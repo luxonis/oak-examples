@@ -1,15 +1,18 @@
 import {
 	Alert,
+	Badge,
 	Button,
 	Card,
 	Flex,
+	Header,
+	Input,
 	Label,
 	NormalText,
 	Progress,
 	SubLabel,
 	Switch,
 } from '@luxonis/ui-components';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import {
 	type Action,
 	type CalibrationResult,
@@ -17,9 +20,12 @@ import {
 	type DeviceInfo,
 	type ImuState,
 	type Matrix,
+	type Step,
 	type Vec3,
 	norm,
 } from './api.ts';
+
+export type Act = (action: Action, tagCm?: number) => void;
 
 const GRAVITY = 9.80665;
 
@@ -57,33 +63,48 @@ function MatrixView({ label, matrix }: { label: string; matrix: Matrix }) {
 	);
 }
 
-export function PoseCard({
-	state,
-	act,
-}: { state: ImuState; act: (action: Action) => void }) {
-	const { pose, phase } = state;
-	const capturing = phase === 'capturing';
+const STEPS: [Step, string][] = [
+	['poses', 'Poses'],
+	['motion', 'Target'],
+	['results', 'Flash'],
+];
+
+export function StepBadges({ step }: { step: Step }) {
+	const current = STEPS.findIndex(([key]) => key === step);
+	return (
+		<ol className="imu-step-badges" aria-label="Steps">
+			{STEPS.map(([key, name], i) => (
+				<li key={key} aria-current={i === current ? 'step' : undefined}>
+					<Badge
+						variant={i === current ? 'filled' : 'light'}
+						intent={i < current ? 'success' : i === current ? 'active' : 'gray'}
+						label={`${i + 1} ${name}`}
+					/>
+				</li>
+			))}
+		</ol>
+	);
+}
+
+export function PoseCard({ state, act }: { state: ImuState; act: Act }) {
+	const { pose } = state;
 	return (
 		<Panel title={`Pose ${pose.index} of ${pose.count}`}>
+			<SubLabel text="Six still poses calibrate the accelerometer scale and bias and the gyroscope bias." />
 			<Progress
 				aria-label="Poses captured"
 				value={((pose.index - 1) / pose.count) * 100}
 			/>
-			<img
-				src={`poses/${pose.index}.webp`}
-				alt={`Pose ${pose.index}`}
-				className="w-full rounded-md border border-border"
-			/>
 			<NormalText text={pose.instruction} />
-			{capturing ? (
+			{pose.capturing ? (
 				<div className="flex flex-col gap-1">
 					<Label
 						color="success"
-						text={`Capturing ${Math.round(state.progress * 100)}%, hold still.`}
+						text={`Capturing ${Math.round(pose.progress * 100)}%, hold still.`}
 					/>
 					<Progress
 						aria-label="Capture progress"
-						value={state.progress * 100}
+						value={pose.progress * 100}
 						color="success"
 					/>
 				</div>
@@ -97,8 +118,8 @@ export function PoseCard({
 					/>
 					{pose.index > 1 && (
 						<Label
-							color={state.orientationError ? 'warning' : 'success'}
-							text={state.orientationError ?? 'Orientation matches the guide.'}
+							color={pose.orientationError ? 'warning' : 'success'}
+							text={pose.orientationError ?? 'Orientation matches the guide.'}
 						/>
 					)}
 				</div>
@@ -107,20 +128,23 @@ export function PoseCard({
 				<Button
 					className="flex-1"
 					onClick={() => act('capture')}
-					disabled={capturing || !state.imuReady}
+					disabled={pose.capturing || !state.imuReady}
 				>
-					Capture
+					{pose.problems.length ? 'Start again' : 'Capture'}
 				</Button>
 				<Button
 					className="flex-1"
 					variant="outline"
 					intent="gray"
 					onClick={() => act('back')}
-					disabled={capturing || pose.index === 1}
+					disabled={pose.capturing || pose.index === 1}
 				>
 					Back
 				</Button>
 			</div>
+			{pose.problems.map((p) => (
+				<Alert key={p} intent="error" variant="light" description={p} />
+			))}
 			{state.message && (
 				<Alert intent="error" variant="light" description={state.message} />
 			)}
@@ -128,13 +152,157 @@ export function PoseCard({
 	);
 }
 
-/** Keyed by `specMatch`. The poses are only checked against each other, so a wrong first pose passes the fit. */
-const ROTATION_WARNING: Record<string, string> = {
-	true: '',
-	false:
-		'The rotation differs from the board design. Did you start in pose 1 as in the photo?',
-	null: 'The rotation could not be checked against the board design. Make sure pose 1 matched the photo.',
-};
+/** Seconds into the recording at which each instruction ends. */
+const MOVES: [number, string, string][] = [
+	[2, 'Hold still', '2 s'],
+	[
+		62,
+		'Tilt around all axes and shift in all directions, target in view',
+		'1 min',
+	],
+	[64, 'Hold still', '2 s'],
+	[Number.POSITIVE_INFINITY, 'Press Stop', ''],
+];
+const TAG_KEY = 'imu-calibration-tag-cm';
+
+const clock = (seconds: number) =>
+	`${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+export function TargetCard({ state, act }: { state: ImuState; act: Act }) {
+	const { motion } = state;
+	const [tag, setTag] = useState(
+		() => localStorage.getItem(TAG_KEY) ?? String(motion.tagCm ?? ''),
+	);
+	const tagCm = Number(tag);
+	const tagValid = tagCm > 0;
+	const busy = motion.recording || motion.solving;
+	const now = MOVES.findIndex(([until]) => motion.seconds < until);
+	const changeTag = (value: string) => {
+		setTag(value);
+		localStorage.setItem(TAG_KEY, value);
+	};
+	return (
+		<Panel title="Target recording">
+			<SubLabel
+				text={`The ${motion.socket} camera films the target while you move the device. This measures the IMU rotation and position, also for a camera mounted at an angle.`}
+			/>
+			<div className="flex flex-col gap-1">
+				<Label text="Target tag size" />
+				<div className="flex gap-2">
+					<div className="imu-unit flex-1">
+						<Input
+							type="number"
+							min="0.1"
+							step="any"
+							inputMode="decimal"
+							aria-label="Tag size in centimetres"
+							value={tag}
+							disabled={busy}
+							onChange={(e) => changeTag(e.target.value)}
+						/>
+						<SubLabel text="cm" />
+					</div>
+					<Button
+						variant="outline"
+						intent="gray"
+						onClick={() => window.open('target.html', '_blank')}
+					>
+						Open target
+					</Button>
+				</div>
+				<SubLabel text="Show the target full screen (F11) on a flat monitor and measure the outer edge of one black tag. Do not resize the window afterwards." />
+			</div>
+			{!motion.recorded && !motion.solving && (
+				<Label
+					color={motion.tagsSeen ? 'success' : 'warning'}
+					text={
+						motion.tagsSeen
+							? `Target in view: ${motion.tagsSeen} of 36 tags.`
+							: 'Target not in view.'
+					}
+				/>
+			)}
+			{motion.recording ? (
+				<>
+					<div className="flex items-center gap-4">
+						<Button
+							className="flex-1"
+							intent="error"
+							onClick={() => act('stop')}
+						>
+							Stop
+						</Button>
+						<Header text={clock(motion.seconds)} />
+					</div>
+					<ol className="imu-moves">
+						{MOVES.map(([, text, time], i) => (
+							<li key={text} aria-current={i === now ? 'step' : undefined}>
+								<Badge
+									intent={i < now ? 'success' : i === now ? 'active' : 'gray'}
+									variant={i === now ? 'filled' : 'light'}
+									label={i + 1}
+								/>
+								<Label color={i === now ? 'normal' : undefined} text={text} />
+								<SubLabel text={time} />
+							</li>
+						))}
+					</ol>
+					<SubLabel text={`${motion.images} images with the target.`} />
+				</>
+			) : motion.solving ? (
+				<div className="flex flex-col gap-1">
+					<Label text="Calibrating..." />
+					<Progress
+						aria-label="Calibration progress"
+						value={motion.solveProgress * 100}
+					/>
+				</div>
+			) : motion.recorded ? (
+				<div className="flex gap-2">
+					<Button
+						className="flex-1"
+						disabled={!tagValid}
+						onClick={() => act('calibrate', tagCm)}
+					>
+						Calibrate again
+					</Button>
+					<Button
+						className="flex-1"
+						variant="outline"
+						intent="gray"
+						onClick={() => act('record')}
+					>
+						Record again
+					</Button>
+				</div>
+			) : (
+				<Button disabled={!tagValid} onClick={() => act('start', tagCm)}>
+					Start recording
+				</Button>
+			)}
+			{state.message && (
+				<Alert intent="error" variant="light" description={state.message} />
+			)}
+		</Panel>
+	);
+}
+
+function Stat({
+	value,
+	label,
+	color,
+}: { value: string; label: string; color?: 'success' | 'warning' | 'error' }) {
+	return (
+		<div className="flex flex-col">
+			<Header text={value} color={color ?? 'normal'} />
+			<SubLabel text={label} />
+		</div>
+	);
+}
+
+const quality = (value: number, good: number, fair: number) =>
+	value <= good ? 'success' : value <= fair ? 'warning' : 'error';
+const cm = (v: number[]) => v.map((x) => x.toFixed(1)).join(', ');
 
 export function ResultsCard({
 	result,
@@ -145,35 +313,61 @@ export function ResultsCard({
 	result: CalibrationResult;
 	device: DeviceInfo;
 	message: string;
-	act: (action: Action) => void;
+	act: Act;
 }) {
-	const rotationWarning = ROTATION_WARNING[String(result.specMatch)];
 	const flash = () => {
-		const question = `Flash the new IMU calibration to ${device.name}?`;
-		if (window.confirm([rotationWarning, question].join(' ').trim())) {
+		if (window.confirm(`Flash the new IMU calibration to ${device.name}?`)) {
 			act('flash');
 		}
 	};
 	return (
-		<Panel title="Results">
-			{result.problems.length ? (
-				result.problems.map((p) => (
-					<Alert key={p} intent="error" variant="light" description={p} />
-				))
-			) : (
+		<Panel title="Result">
+			<div className="imu-stats">
+				<Stat
+					value={`${cm(result.translationCm)} cm`}
+					label={`IMU position in ${result.socket}${
+						result.designTranslationCm
+							? `, design ${cm(result.designTranslationCm)}`
+							: ''
+					}`}
+				/>
+				<Stat
+					value={`${result.reprojectionPx.toFixed(2)} px`}
+					label="Target error"
+					color={quality(result.reprojectionPx, 0.5, 1)}
+				/>
+				<Stat
+					value={`${result.timeShiftMs.toFixed(1)} ms`}
+					label="Time shift"
+				/>
+				{result.designAngleDeg !== null && (
+					<Stat
+						value={`${result.designAngleDeg.toFixed(1)}°`}
+						label="Rotation from design"
+					/>
+				)}
+				<Stat
+					value={`${result.accelFitError.toFixed(3)} m/s²`}
+					label="Accelerometer fit"
+					color={quality(result.accelFitError, 0.02, 0.05)}
+				/>
+				<Stat value={String(result.images)} label="Images" />
+			</div>
+			{result.problems.map((p) => (
+				<Alert key={p} intent="error" variant="light" description={p} />
+			))}
+			{result.warnings.map((w) => (
+				<Alert key={w} intent="warning" variant="light" description={w} />
+			))}
+			{!result.problems.length && !result.flashed && (
 				<Alert
 					intent="success"
 					variant="light"
-					description={`The fit is good. Tilt the device to any angle: the new |g| should stay at ${GRAVITY.toFixed(2)} m/s².`}
+					description={`Tilt the device to any angle: the new |g| should stay at ${GRAVITY.toFixed(2)} m/s².`}
 				/>
 			)}
-			{rotationWarning && (
-				<Alert intent="warning" variant="light" description={rotationWarning} />
-			)}
 			<MatrixView
-				label={`IMU → ${device.socket} rotation${
-					result.specMatch ? ' (matches depthai-boards)' : ''
-				}`}
+				label={`IMU → ${result.socket} rotation`}
 				matrix={result.rotation}
 			/>
 			<MatrixView
@@ -183,11 +377,6 @@ export function ResultsCard({
 			<MatrixView
 				label="Gyroscope bias b, rad/s"
 				matrix={[result.gyroscope.map((row) => row[3])]}
-			/>
-			<Label
-				text={`Pose tilt vs guide: ${result.poseTilts
-					.map((t) => `${t.toFixed(1)}°`)
-					.join(', ')}`}
 			/>
 			<div className="flex gap-2">
 				<Button
@@ -203,7 +392,7 @@ export function ResultsCard({
 					intent="gray"
 					onClick={() => act('redo')}
 				>
-					Redo
+					Start over
 				</Button>
 			</div>
 			{message && (

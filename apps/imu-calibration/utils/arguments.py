@@ -2,6 +2,8 @@ import argparse
 import os
 from pathlib import Path
 
+import depthai as dai
+
 
 def initialize_argparser():
     """Initialize the argument parser for the script."""
@@ -9,8 +11,8 @@ def initialize_argparser():
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
     parser.description = (
-        "Guided six-pose IMU calibration. Computes the IMU -> camera rotation and the accelerometer and "
-        "gyroscope [Q|b] calibration, then flashes them together with the depthai-boards IMU translation."
+        "Guided IMU calibration: six static poses for the accelerometer and gyroscope, then a recording of an "
+        "AprilGrid for the IMU -> camera rotation, translation and time shift. Flashes them after confirmation."
     )
     parser.add_argument(
         "-d",
@@ -25,6 +27,13 @@ def initialize_argparser():
         help="Local depthai-boards board JSON (e.g. boards/OAK-D-PRO.json). By default it is looked up on GitHub.",
         default=None,
         type=Path,
+    )
+    parser.add_argument(
+        "--camera",
+        help="Camera that records the target, e.g. CAM_B. The IMU extrinsics are stored against it. "
+        "By default the camera the board design names.",
+        default=None,
+        type=lambda name: dai.CameraBoardSocket.__members__[name.upper()],
     )
     parser.add_argument(
         "--capture-seconds",

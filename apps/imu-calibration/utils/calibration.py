@@ -1,4 +1,4 @@
-"""Six-pose IMU calibration math.
+"""Six-pose accelerometer and gyroscope calibration.
 
 DepthAI applies the stored calibration as
     calibrated = Q @ (R @ raw) + b
@@ -6,14 +6,14 @@ where R is the IMU -> camera rotation stored in the IMU extrinsics and [Q|b] is 
 accelerometer or gyroscope calibration. Inputs here are ACCELEROMETER_RAW and
 GYROSCOPE_RAW samples, which are in the sensor-native frame.
 
-The accelerometer fit only assumes that gravity has the same magnitude in every pose,
-not that each pose is exactly axis-aligned, so a device held a few degrees off does not
-bias the result.
+The fit only assumes that gravity has the same magnitude in every pose, not that a pose
+lines the camera up with gravity, so neither a device held a few degrees off nor a camera
+mounted at an angle in its enclosure biases it. R comes from the camera-IMU recording
+(utils.camera_imu).
 """
 
 import logging
 from dataclasses import dataclass
-from itertools import permutations, product
 from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -56,36 +56,39 @@ POSES = (
 
 
 @dataclass(frozen=True)
-class ImuCalibration:
-    rotation: np.ndarray  # 3x3 IMU -> camera rotation (signed permutation)
-    accelerometer: np.ndarray  # 3x4 [Q|b], applied after rotation
-    gyroscope: np.ndarray  # 3x4 [I|b], applied after rotation
-    pose_tilts: (
-        np.ndarray
-    )  # per-pose angle (deg) between measured gravity and the guide
+class Intrinsics:
+    """Accelerometer scale and offset and gyroscope bias, in the IMU frame."""
+
+    scale: np.ndarray
+    offset: np.ndarray
+    gyro_bias: np.ndarray
     fit_error: float  # worst per-pose | |calibrated| - g | in m/s^2
-    problems: List[str]  # reasons not to flash; empty when the result looks sane
+    problems: List[str]  # reasons not to go on; empty when the result looks sane
+
+    def accelerometer(self, raw: np.ndarray) -> np.ndarray:
+        return (raw - self.offset) * self.scale
+
+    def stored(self, rotation: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        """Accelerometer [Q|b] and gyroscope [I|b] for the IMU -> camera rotation."""
+        # R @ diag(scale) @ (raw - offset) == Q @ (R @ raw) + b
+        accel_bias = -rotation @ (self.scale * self.offset)
+        accelerometer = np.hstack(
+            [rotation @ np.diag(self.scale) @ rotation.T, accel_bias[:, None]]
+        )
+        # A static device has zero angular rate, so the bias cancels the mean rotated reading.
+        gyroscope = np.hstack([np.eye(3), (-rotation @ self.gyro_bias)[:, None]])
+        return accelerometer, gyroscope
 
 
 def _find_problems(
-    scale: np.ndarray,
-    accel_bias: np.ndarray,
-    gyro_means: np.ndarray,
-    pose_tilts: np.ndarray,
-    fit_error: float,
+    scale: np.ndarray, offset: np.ndarray, gyro_means: np.ndarray, fit_error: float
 ) -> List[str]:
     problems = []
-    worst = int(pose_tilts.argmax())
-    if pose_tilts[worst] > POSE_ANGLE_TOLERANCE_DEG:
-        problems.append(
-            f"Pose {worst + 1} is {pose_tilts[worst]:.0f} deg away from the guide. "
-            "Were the poses rotated clockwise, or face up/face down swapped?"
-        )
     if not fit_error <= MAX_FIT_ERROR:  # also catches NaN from a diverged fit
-        problems.append("The accelerometer fit did not converge. Redo the capture.")
+        problems.append("The accelerometer fit did not converge. Redo the poses.")
     if np.abs(scale - 1).max() > MAX_SCALE_CORRECTION:
         problems.append("Accelerometer scale correction is larger than 10%.")
-    if np.linalg.norm(accel_bias) > MAX_ACCEL_BIAS:
+    if np.linalg.norm(scale * offset) > MAX_ACCEL_BIAS:
         problems.append(f"Accelerometer bias is larger than {MAX_ACCEL_BIAS} m/s^2.")
     if np.linalg.norm(gyro_means.mean(axis=0)) > MAX_GYRO_BIAS:
         problems.append(
@@ -109,8 +112,8 @@ def orientation_error(
 ) -> Optional[str]:
     """Check the next pose against the poses already captured.
 
-    Angles between gravity directions do not depend on the IMU mounting, so this
-    works before R is known.
+    Angles between gravity directions depend neither on the IMU mounting nor on how the
+    camera sits in its enclosure, so this works before R is known.
     """
     up = np.asarray(POSES[len(captured_means)].up, dtype=float)
     for idx, captured in enumerate(captured_means):
@@ -119,16 +122,6 @@ def orientation_error(
         if abs(measured - expected) > POSE_ANGLE_TOLERANCE_DEG:
             return f"Wrong orientation: expected {expected:.0f} deg from pose {idx + 1}, measured {measured:.0f} deg."
     return None
-
-
-def _nearest_rotation_permutation(m: np.ndarray) -> np.ndarray:
-    """Proper signed permutation matrix (det = +1) that maximizes trace(R^T m)."""
-    candidates = []
-    for perm, signs in product(permutations(range(3)), product((-1.0, 1.0), repeat=3)):
-        r = np.diag(signs) @ np.eye(3)[list(perm)]
-        if np.linalg.det(r) > 0:
-            candidates.append(r)
-    return max(candidates, key=lambda r: np.trace(r.T @ m))
 
 
 def _fit_scale_offset(means: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
@@ -150,68 +143,55 @@ def _fit_scale_offset(means: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     return scale, offset
 
 
-def calibrate(accel_means: np.ndarray, gyro_means: np.ndarray) -> ImuCalibration:
-    """Fit R and [Q|b] from per-pose mean raw accelerometer (Nx3) and gyroscope (Nx3) readings."""
+def fit_intrinsics(accel_means: np.ndarray, gyro_means: np.ndarray) -> Intrinsics:
+    """Fit the accelerometer scale and offset and the gyroscope bias from per-pose mean raw readings (Nx3)."""
     scale, offset = _fit_scale_offset(accel_means)
-    corrected = (accel_means - offset) * scale  # IMU frame, |corrected| = g
-    up = np.asarray([pose.up for pose in POSES], dtype=float)
-    # R maps the corrected gravity directions onto the guide directions.
-    rotation = _nearest_rotation_permutation(up.T @ corrected)
-    pose_tilts = np.array(
-        [_angle_deg(c, u) for c, u in zip(corrected @ rotation.T, up)]
-    )
+    corrected = (accel_means - offset) * scale
     fit_error = float(np.abs(np.linalg.norm(corrected, axis=1) - GRAVITY).max())
-    # R @ diag(scale) @ (raw - offset) == Q @ (R @ raw) + b
-    accel_bias = -rotation @ (scale * offset)
-    # A static device has zero angular rate, so the bias cancels the mean rotated reading.
-    gyro_bias = -rotation @ gyro_means.mean(axis=0)
-    return ImuCalibration(
-        rotation=rotation,
-        accelerometer=np.hstack(
-            [rotation @ np.diag(scale) @ rotation.T, accel_bias[:, None]]
-        ),
-        gyroscope=np.hstack([np.eye(3), gyro_bias[:, None]]),
-        pose_tilts=pose_tilts,
+    return Intrinsics(
+        scale=scale,
+        offset=offset,
+        gyro_bias=gyro_means.mean(axis=0),
         fit_error=fit_error,
-        problems=_find_problems(scale, accel_bias, gyro_means, pose_tilts, fit_error),
+        problems=_find_problems(scale, offset, gyro_means, fit_error),
     )
 
 
 if __name__ == "__main__":
     # Self-check: python3 -m utils.calibration
+    from scipy.spatial.transform import Rotation
+
     rng = np.random.default_rng(0)
     up = np.asarray([pose.up for pose in POSES], dtype=float) * GRAVITY
-    rotation = np.array([[1.0, 0, 0], [0, -1, 0], [0, 0, -1]])
+    # A camera mounted 15 deg off in its enclosure: the poses do not line it up with gravity.
+    mount = Rotation.from_euler("x", 15, degrees=True).as_matrix()
+    rotation = Rotation.from_euler("xyz", [180, 3, -2], degrees=True).as_matrix()
     scale, offset = 1 + rng.normal(0, 0.03, 3), rng.normal(0, 0.4, 3)
 
     def raw_of(gravity_in_camera: np.ndarray) -> np.ndarray:
         return rotation.T @ gravity_in_camera / scale + offset
 
     def tilted(v: np.ndarray, degrees: float) -> np.ndarray:
-        axis = np.cross(v, rng.normal(size=3))
-        axis /= np.linalg.norm(axis)
-        a = np.radians(degrees)
-        return (
-            v * np.cos(a)
-            + np.cross(axis, v) * np.sin(a)
-            + axis * axis.dot(v) * (1 - np.cos(a))
-        )
+        return Rotation.from_rotvec(
+            np.radians(degrees) * Rotation.random(random_state=rng).apply([1, 0, 0])
+        ).apply(v)
 
-    means = np.array([raw_of(tilted(u, 5)) for u in up])  # 5 deg hand tilt per pose
-    result = calibrate(means, np.zeros((len(POSES), 3)))
-    assert (
-        np.allclose(result.rotation, rotation) and not result.problems
-    ), result.problems
-    q, b = result.accelerometer[:, :3], result.accelerometer[:, 3]
+    means = np.array([raw_of(mount @ tilted(u, 5)) for u in up])  # 5 deg hand tilt
+    for i in range(1, len(POSES)):
+        assert orientation_error(means[i], means[:i]) is None
+    result = fit_intrinsics(means, np.zeros((len(POSES), 3)))
+    assert not result.problems, result.problems
+    accelerometer, gyroscope = result.stored(rotation)
+    q, b = accelerometer[:, :3], accelerometer[:, 3]
     for _ in range(
         100
     ):  # firmware applies Q @ (R @ raw) + b; any orientation must read g
-        raw = raw_of(tilted(up[0], rng.uniform(0, 180)))
-        assert abs(np.linalg.norm(q @ (result.rotation @ raw) + b) - GRAVITY) < 1e-6
-    mirrored = means[[0, 3, 2, 1, 4, 5]]  # poses rotated clockwise instead
-    assert calibrate(mirrored, np.zeros((len(POSES), 3))).problems
+        raw = raw_of(Rotation.random(random_state=rng).apply(up[0]))
+        assert abs(np.linalg.norm(q @ (rotation @ raw) + b) - GRAVITY) < 1e-6
+    assert orientation_error(means[0], means[:0]) is None
+    assert orientation_error(means[0], means[:1])  # the same pose twice
     turning = np.zeros((len(POSES), 3))
     turning[2, 1] = 0.05  # slow turn during one pose
-    assert calibrate(means, turning).problems
+    assert fit_intrinsics(means, turning).problems
     logging.basicConfig(level=logging.INFO)
     logging.info("calibration self-check passed")

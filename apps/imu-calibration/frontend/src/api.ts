@@ -18,7 +18,6 @@ export interface DeviceInfo {
 	boardRev: string;
 	imu: string;
 	imuFirmware: string;
-	magnetometer: boolean;
 	extrinsics: 'flashed' | 'missing';
 	accelerometer: CalibrationStatus;
 	gyroscope: CalibrationStatus;
@@ -31,27 +30,56 @@ export interface DeviceInfo {
 export type CalibrationStatus = 'missing' | 'default' | 'calibrated';
 
 export interface CalibrationResult {
+	socket: string;
 	rotation: Matrix;
+	translationCm: Vec3;
+	/** Board design, when it names the recording camera. */
+	designTranslationCm: Vec3 | null;
+	designAngleDeg: number | null;
+	timeShiftMs: number;
+	reprojectionPx: number;
+	images: number;
 	accelerometer: Matrix;
 	gyroscope: Matrix;
-	/** Per-pose angle (deg) between the measured gravity and the guide. */
-	poseTilts: number[];
+	accelFitError: number;
+	tagCm: number;
+	/** Reasons not to flash. */
 	problems: string[];
-	specMatch: boolean | null;
+	warnings: string[];
 	flashed: boolean;
 }
+
+export type Step = 'poses' | 'motion' | 'results';
 
 export interface ImuState {
 	/** Changes when the backend restarts. */
 	session: number;
 	seq: number;
-	phase: 'pose' | 'capturing' | 'results';
-	pose: { index: number; count: number; instruction: string };
-	progress: number;
+	step: Step;
 	imuReady: boolean;
 	still: boolean;
-	orientationError: string | null;
 	message: string;
+	pose: {
+		index: number;
+		count: number;
+		instruction: string;
+		capturing: boolean;
+		progress: number;
+		orientationError: string | null;
+		/** The six poses gave a bad fit. */
+		problems: string[];
+	};
+	motion: {
+		socket: string;
+		tagsSeen: number;
+		recording: boolean;
+		recorded: boolean;
+		seconds: number;
+		images: number;
+		solving: boolean;
+		solveProgress: number;
+		tagCm: number | null;
+	};
 	samples: Sample[];
 	device: DeviceInfo;
 	result: CalibrationResult | null;
@@ -62,10 +90,17 @@ export interface Sample {
 	seq: number;
 	accel: Vec3;
 	gyro: Vec3;
-	mag: Vec3;
 }
 
-export type Action = 'capture' | 'back' | 'redo' | 'flash';
+export type Action =
+	| 'capture'
+	| 'back'
+	| 'start'
+	| 'stop'
+	| 'calibrate'
+	| 'record'
+	| 'redo'
+	| 'flash';
 
 export function callService<T>(
 	connection: DAIConnection | null,

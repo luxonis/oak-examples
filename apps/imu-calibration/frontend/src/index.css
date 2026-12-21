@@ -135,7 +135,7 @@
 	flex: 1;
 	gap: 1rem;
 	grid-auto-rows: 14rem;
-	grid-template-rows: 20rem;
+	grid-template-rows: 22rem;
 	min-height: 0;
 	overflow-y: auto;
 }
@@ -148,11 +148,19 @@
 	position: relative;
 }
 
-/* Charts in a row under the camera. Narrower cards would not fit their titles. */
+.imu-pose {
+	border: 1px solid var(--lux-border);
+	border-radius: var(--lux-radius-lg);
+	height: 100%;
+	object-fit: contain;
+	width: 100%;
+}
+
+/* Charts side by side under the camera. */
 @media (min-width: 80rem) {
 	.imu-viewer {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		grid-template-rows: minmax(0, 1fr);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-rows: minmax(0, 1fr) 14rem;
 	}
 
 	.imu-camera {
@@ -160,15 +168,38 @@
 	}
 }
 
-/* Charts in a column next to the camera, so both fill a wide screen. */
-@media (min-width: 110rem) {
-	.imu-viewer {
-		grid-template-columns: minmax(0, 1fr) 22rem;
-		grid-template-rows: repeat(3, minmax(0, 1fr));
-	}
+.imu-step-badges,
+.imu-moves {
+	display: flex;
+	gap: 0.5rem;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
 
-	.imu-camera {
-		grid-column: 1;
-		grid-row: 1 / -1;
-	}
+.imu-moves {
+	flex-direction: column;
+}
+
+.imu-moves li {
+	align-items: center;
+	display: grid;
+	gap: 0.5rem;
+	grid-template-columns: auto 1fr auto;
+}
+
+.imu-stats {
+	display: grid;
+	gap: 0.75rem 1rem;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.imu-stats > :first-child {
+	grid-column: 1 / -1;
+}
+
+.imu-unit {
+	align-items: center;
+	display: flex;
+	gap: 0.5rem;
 }

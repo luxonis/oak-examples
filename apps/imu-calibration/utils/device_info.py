@@ -1,6 +1,7 @@
-"""Device and stored IMU calibration summary for the frontend's device panel."""
+"""The camera that records the target, and the device and stored IMU calibration summary."""
 
-from typing import List, Optional
+from dataclasses import dataclass
+from typing import List, Optional, Tuple
 
 import depthai as dai
 import numpy as np
@@ -10,9 +11,45 @@ from utils.board_config import ImuMounting
 _DEFAULT_CALIBRATION = np.hstack([np.eye(3), np.zeros((3, 1))])
 
 
-def has_magnetometer(imu_name: str) -> bool:
-    # BMI270 (RVC2) has no magnetometer; BNO086 (RVC2) and the RVC4 IMU ("accel") do.
-    return not imu_name.startswith("BMI")
+@dataclass(frozen=True)
+class CameraSetup:
+    socket: dai.CameraBoardSocket
+    size: Tuple[int, int]
+    matrix: np.ndarray
+    distortion: np.ndarray
+    fisheye: bool
+
+
+MAX_DETECTION_WIDTH = 1280  # px; wider sensors are scaled down by a power of two
+
+
+def camera_setup_for(
+    device: dai.Device,
+    calibration: dai.CalibrationHandler,
+    socket: dai.CameraBoardSocket,
+) -> CameraSetup:
+    features = next(
+        (f for f in device.getConnectedCameraFeatures() if f.socket == socket), None
+    )
+    if features is None:
+        raise SystemExit(f"No camera on {socket.name}. Pick another with --camera.")
+    divisor = 1
+    while features.width / divisor > MAX_DETECTION_WIDTH:
+        divisor *= 2
+    size = (features.width // divisor // 2 * 2, features.height // divisor // 2 * 2)
+    try:
+        matrix = calibration.getCameraIntrinsics(socket, *size)
+        distortion = calibration.getDistortionCoefficients(socket)
+        model = calibration.getDistortionModel(socket)
+    except RuntimeError as e:
+        raise SystemExit(f"{socket.name} has no intrinsics in EEPROM: {e}")
+    return CameraSetup(
+        socket=socket,
+        size=size,
+        matrix=np.asarray(matrix, dtype=float),
+        distortion=np.asarray(distortion, dtype=float),
+        fisheye=model == dai.CameraModel.Fisheye,
+    )
 
 
 def read_device_info(device: dai.Device, mounting: ImuMounting) -> dict:
@@ -33,7 +70,6 @@ def read_device_info(device: dai.Device, mounting: ImuMounting) -> dict:
         "boardRev": eeprom.boardRev,
         "imu": imu,
         "imuFirmware": str(device.getIMUFirmwareVersion()),
-        "magnetometer": has_magnetometer(imu),
         "extrinsics": "flashed" if rotation else "missing",
         "accelerometer": _status(accelerometer),
         "gyroscope": _status(gyroscope),

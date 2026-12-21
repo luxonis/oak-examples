@@ -3,58 +3,89 @@ import logging
 import threading
 import time
 from collections import deque
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import List, Optional, Tuple
 
 import depthai as dai
 import numpy as np
+from scipy.spatial.transform import Rotation
 
+from utils import camera_imu
+from utils.aprilgrid import Detection, Detector
 from utils.board_config import ImuMounting
-from utils.calibration import POSES, ImuCalibration, calibrate, orientation_error
-from utils.device_info import read_device_info
+from utils.calibration import POSES, Intrinsics, fit_intrinsics, orientation_error
+from utils.device_info import CameraSetup, read_device_info
 
 logger = logging.getLogger(__name__)
 
-IMU_RATE_HZ = 100
-GRAPH_DECIMATION = 4  # every 4th packet -> 25 Hz to the frontend graph
+IMU_RATE_HZ = 200
+# 25 Hz to the frontend graph, whatever rate the IMU gives
+GRAPH_PERIOD = timedelta(milliseconds=40)
 GRAPH_WINDOW = 250  # graph samples kept (10 s)
-SETTLE = timedelta(
-    seconds=0.5
-)  # ignore samples right after Capture, while the hand lets go
+# Samples right after Capture are ignored, while the hand lets go.
+SETTLE = timedelta(seconds=0.5)
 MAX_ACCEL_STD = 0.25  # m/s^2; above this the device moved during the capture
 MIN_SAMPLES = 50
+MAX_RECORDING_SECONDS = 180.0
+MAX_REPROJECTION_PX = 1.0  # mean; above it the target or the intrinsics do not fit
+# Distance to the board design above which the user is warned.
+MAX_DESIGN_TRANSLATION_CM = 2.0
+
+
+@dataclass
+class _Recording:
+    """Target detections (unit tag size) and RAW IMU samples, in seconds of the device clock."""
+
+    detections: List[Tuple[float, Detection]]
+    gyro: List[Tuple[float, ...]]
+    accel: List[Tuple[float, ...]]
+    start: Optional[float] = None
+    end: Optional[float] = None
 
 
 class ImuCalibrator(dai.node.ThreadedHostNode):
-    """Six-pose capture state machine; the frontend drives it through `state()` and `action()`.
+    """Six poses for the accelerometer and gyroscope, then a recording of the AprilGrid for the IMU -> camera
+    transform. The frontend drives it through `state()` and `action()`.
 
-    Services call in from the RemoteConnection thread, so all state is guarded by one lock.
+    Services call in from the RemoteConnection thread and the solve runs in its own thread, so all state is
+    guarded by one lock.
     """
 
     def __init__(self) -> None:
         super().__init__()
         self.imu_input = self.createInput()
+        self.frame_input = self.createInput()
+        # Detection may lag; frames keep their timestamps.
+        self.frame_input.setBlocking(False)
+        self.frame_input.setMaxSize(2)
         self._lock = threading.Lock()
         self._recent: deque = deque(maxlen=IMU_RATE_HZ // 2)
         self._graph: deque = deque(maxlen=GRAPH_WINDOW)
         self._packets = 0
-        self._session = int(
-            time.time()
-        )  # lets the frontend tell a backend restart from a stale reply
+        self._graph_time: Optional[timedelta] = None
+        self._tags_seen = 0
+        # Lets the frontend tell a backend restart from a stale reply.
+        self._session = int(time.time())
         self._reset()
 
     def build(
         self,
         imu_out: dai.Node.Output,
+        frames_out: dai.Node.Output,
         device: dai.Device,
         mounting: ImuMounting,
+        camera: CameraSetup,
         output_dir: Path,
         capture_seconds: float,
     ) -> "ImuCalibrator":
         imu_out.link(self.imu_input)
+        frames_out.link(self.frame_input)
         self._device = device
         self._mounting = mounting
+        self._camera = camera
+        self._detector = Detector(camera.matrix, camera.distortion, camera.fisheye)
         self._output_dir = output_dir
         self._capture_duration = timedelta(seconds=capture_seconds)
         self._device_info = read_device_info(device, mounting)
@@ -67,19 +98,48 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
         self._capture_start: Optional[timedelta] = (
             None  # dai.Clock time, set while capturing
         )
-        self._message = ""
-        self._result: Optional[ImuCalibration] = None
+        self._intrinsics: Optional[Intrinsics] = None
+        self._reset_motion()
+
+    def _reset_motion(self) -> None:
+        self._recording: Optional[_Recording] = None
+        self._solving = False
+        self._solve_progress = 0.0
+        self._motion: Optional[camera_imu.Result] = None
+        self._tag_cm: Optional[float] = None
+        self._result: Optional[dict] = None
         self._flashed = False
+        self._message = ""
 
     def run(self) -> None:
         while self.isRunning():
-            imu_data = self.imu_input.get()
+            frame = self.frame_input.tryGet()
+            if frame is not None:
+                self._ingest_frame(frame)
+            imu_data = self.imu_input.tryGetAll()
             with self._lock:
-                for packet in imu_data.packets:
-                    self._ingest(packet)
+                for data in imu_data:
+                    for packet in data.packets:
+                        self._ingest(packet)
+            if frame is None and not imu_data:
+                time.sleep(0.002)
+
+    def _ingest_frame(self, frame: dai.ImgFrame) -> None:
+        if self._step() != "motion" or self._solving:
+            return
+        # Outside the lock: it takes a few ms.
+        detection = self._detector.detect(frame.getFrame())
+        stamp = frame.getTimestampDevice(
+            dai.CameraExposureOffset.MIDDLE
+        ).total_seconds()
+        with self._lock:
+            self._tags_seen = 0 if detection is None else len(detection.points) // 4
+            recording = self._recording
+            if recording and recording.end is None and detection is not None:
+                recording.detections.append((stamp, detection))
 
     def _ingest(self, packet: dai.IMUPacket) -> None:
-        a, g, m = packet.acceleroMeter, packet.gyroscope, packet.magneticField
+        a, g = packet.acceleroMeter, packet.gyroscope
         self._recent.append((a.x, a.y, a.z))
         # Packet time, not arrival time: a lagging link must not shorten the capture.
         start, now = self._capture_start, a.getTimestamp()
@@ -87,71 +147,136 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
             self._samples.append((a.x, a.y, a.z, g.x, g.y, g.z))
             if now >= start + self._capture_duration:
                 self._finish_capture()
+        recording = self._recording
+        if recording and recording.end is None:
+            accel_time = a.getTimestampDevice().total_seconds()
+            if recording.start is None:
+                recording.start = accel_time
+            recording.accel.append((accel_time, a.x, a.y, a.z))
+            recording.gyro.append(
+                (g.getTimestampDevice().total_seconds(), g.x, g.y, g.z)
+            )
+            if accel_time - recording.start > MAX_RECORDING_SECONDS:
+                recording.end = accel_time
+                self._start_solve()
         self._packets += 1
-        if self._packets % GRAPH_DECIMATION == 0:
+        if self._graph_time is None or now - self._graph_time >= GRAPH_PERIOD:
+            self._graph_time = now
             self._graph.append(
-                {
-                    "seq": self._packets,
-                    "accel": _vec(a),
-                    "gyro": _vec(g),
-                    "mag": _vec(m),
-                }
+                {"seq": self._packets, "accel": _vec(a), "gyro": _vec(g)}
             )
 
     def _imu_ready(self) -> bool:
         # The IMU can take a few seconds to start streaming after pipeline start (seen on RVC4).
         return len(self._recent) == self._recent.maxlen
 
+    def _step(self) -> str:
+        if self._result is not None:
+            return "results"
+        return (
+            "poses"
+            if self._intrinsics is None or self._intrinsics.problems
+            else "motion"
+        )
+
     def state(self, since: int) -> dict:
         with self._lock:
-            idx = min(len(self._accel_means), len(POSES) - 1)
+            step = self._step()
             recent = np.asarray(self._recent) if self._imu_ready() else None
+            index = min(len(self._accel_means), len(POSES) - 1)
             orientation = None
-            phase = self._phase()
-            if recent is not None and self._accel_means and phase != "results":
+            if (
+                recent is not None
+                and step == "poses"
+                and self._accel_means
+                and not self._intrinsics
+            ):
                 orientation = orientation_error(recent.mean(axis=0), self._accel_means)
+            recording = self._recording
             return {
                 "session": self._session,
                 "seq": self._packets,
-                "phase": phase,
-                "pose": {
-                    "index": idx + 1,
-                    "count": len(POSES),
-                    "instruction": POSES[idx].instruction,
-                },
-                "progress": self._progress(),
+                "step": step,
                 "imuReady": recent is not None,
                 "still": recent is not None and _is_still(recent),
-                "orientationError": orientation,
                 "message": self._message,
+                "pose": {
+                    "index": index + 1,
+                    "count": len(POSES),
+                    "instruction": POSES[index].instruction,
+                    "capturing": self._capture_start is not None,
+                    "progress": self._progress(),
+                    "orientationError": orientation,
+                    "problems": self._intrinsics.problems if self._intrinsics else [],
+                },
+                "motion": {
+                    "socket": self._camera.socket.name,
+                    "tagsSeen": self._tags_seen,
+                    "recording": bool(recording and recording.end is None),
+                    "recorded": bool(recording and recording.end is not None),
+                    "seconds": _duration(recording),
+                    "images": len(recording.detections) if recording else 0,
+                    "solving": self._solving,
+                    "solveProgress": self._solve_progress,
+                    "tagCm": self._tag_cm,
+                },
                 "samples": [s for s in self._graph if s["seq"] > since],
                 "device": self._device_info,
-                "result": self._result
-                and {**self._calibration_dict(), "flashed": self._flashed},
+                "result": self._result and {**self._result, "flashed": self._flashed},
             }
 
-    def _phase(self) -> str:
-        if self._result is not None:
-            return "results"
-        return "pose" if self._capture_start is None else "capturing"
-
-    def action(self, name: str) -> dict:
+    def action(self, name: str, tag_cm: Optional[float] = None) -> dict:
         with self._lock:
-            phase = self._phase()
-            if name == "capture" and phase == "pose" and self._imu_ready():
+            step = self._step()
+            recording = self._recording
+            busy = self._solving or (recording is not None and recording.end is None)
+            if (
+                name == "capture"
+                and step == "poses"
+                and self._capture_start is None
+                and self._imu_ready()
+            ):
+                if self._intrinsics:  # the six poses gave a bad fit: start them again
+                    self._reset()
                 self._samples = []
                 self._message = ""
                 self._capture_start = dai.Clock.now() + SETTLE
-            elif name == "back" and phase == "pose" and self._accel_means:
+            elif (
+                name == "back"
+                and step == "poses"
+                and self._capture_start is None
+                and self._accel_means
+            ):
+                self._intrinsics = None
                 self._accel_means.pop()
                 self._gyro_means.pop()
                 self._message = ""
-            elif name == "redo":
+            elif name == "start" and step == "motion" and not busy and tag_cm:
+                self._message = ""
+                self._tag_cm = float(tag_cm)
+                self._recording = _Recording([], [], [])
+            elif name == "stop" and recording is not None and recording.end is None:
+                recording.end = recording.accel[-1][0] if recording.accel else 0.0
+                self._start_solve()
+            elif (
+                name == "calibrate"
+                and step in ("motion", "results")
+                and not busy
+                and recording
+                and tag_cm
+            ):
+                self._tag_cm = float(tag_cm)  # again, with another tag size
+                self._result = None
+                self._flashed = False
+                self._start_solve()
+            elif name == "record" and step in ("motion", "results") and not busy:
+                self._reset_motion()
+            elif name == "redo" and not busy:
                 self._reset()
             elif (
                 name == "flash"
-                and phase == "results"
-                and not self._result.problems
+                and step == "results"
+                and not self._result["problems"]
                 and not self._flashed
             ):
                 self._flash()
@@ -164,21 +289,6 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
             return 0.0
         elapsed = max(timedelta(0), dai.Clock.now() - self._capture_start)
         return min(1.0, elapsed / self._capture_duration)
-
-    def _calibration_dict(self) -> dict:
-        result, spec = self._result, self._mounting.spec_rotation
-        return {
-            "rotation": result.rotation.tolist(),
-            "accelerometer": result.accelerometer.tolist(),
-            "gyroscope": result.gyroscope.tolist(),
-            "poseTilts": result.pose_tilts.tolist(),
-            "fitError": result.fit_error,
-            "problems": result.problems,
-            # Poses are only checked against each other, so a wrong first pose shows up only here.
-            "specMatch": None
-            if spec is None
-            else bool(np.allclose(result.rotation, spec)),
-        }
 
     def _finish_capture(self) -> None:
         self._capture_start = None
@@ -198,36 +308,143 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
         self._accel_means.append(accel_mean)
         self._gyro_means.append(samples[:, 3:].mean(axis=0))
         if len(self._accel_means) == len(POSES):
-            try:
-                self._result = calibrate(
-                    np.asarray(self._accel_means), np.asarray(self._gyro_means)
+            self._intrinsics = fit_intrinsics(
+                np.asarray(self._accel_means), np.asarray(self._gyro_means)
+            )
+
+    def _start_solve(self) -> None:
+        self._solving, self._solve_progress = True, 0.0
+        threading.Thread(
+            target=self._solve, args=(self._recording, self._tag_cm / 100), daemon=True
+        ).start()
+
+    def _solve(self, recording: _Recording, tag_size: float) -> None:
+        def progress(iteration: int, iterations: int) -> bool:
+            self._solve_progress = iteration / iterations
+            return self.isRunning()
+
+        try:
+            gyro, accel = np.asarray(recording.gyro), np.asarray(recording.accel)
+            if not len(gyro):
+                raise camera_imu.CalibrationError(
+                    "The IMU sent no data during the recording."
                 )
-            except np.linalg.LinAlgError:
-                self._accel_means.pop()
-                self._gyro_means.pop()
-                self._message = (
-                    "The fit failed on these poses. Capture the last pose again."
-                )
-                return
-            try:
-                self._save_report()
-            except OSError as e:
+            detections = [(t, d.scaled(tag_size)) for t, d in recording.detections]
+            motion = camera_imu.calibrate(
+                detections,
+                (self._camera.matrix[0, 0], self._camera.matrix[1, 1]),
+                gyro[:, 0],
+                gyro[:, 1:],
+                accel[:, 0],
+                self._intrinsics.accelerometer(accel[:, 1:]),
+                progress,
+            )
+        except (camera_imu.CalibrationError, np.linalg.LinAlgError) as e:
+            with self._lock:
+                self._solving = False
+                self._message = str(e)
+            return
+        with self._lock:
+            self._solving = False
+            self._motion = motion
+            self._result = self._result_dict()
+            report = {
+                "mountingSource": self._mounting.source,
+                "poseAccelerometerMeans": np.asarray(self._accel_means).tolist(),
+                "poseGyroscopeMeans": np.asarray(self._gyro_means).tolist(),
+                **self._result,
+            }
+        try:  # outside the lock: writing the recording takes a while
+            self._save_report(report, recording)
+        except OSError as e:
+            with self._lock:
                 self._message = f"Report not saved: {e}"
 
-    def _save_report(self) -> None:
-        self._output_dir.mkdir(parents=True, exist_ok=True)
-        path = self._output_dir / f"imu_calibration_{datetime.now():%Y%m%d_%H%M%S}.json"
-        report = {
-            "mountingSource": self._mounting.source,
-            "poseAccelerometerMeans": np.asarray(self._accel_means).tolist(),
-            "poseGyroscopeMeans": np.asarray(self._gyro_means).tolist(),
-            **self._calibration_dict(),
+    def _result_dict(self) -> dict:
+        motion, intrinsics = self._motion, self._intrinsics
+        # The board design holds for the camera it names only.
+        spec = (
+            self._mounting.spec_rotation
+            if self._camera.socket == self._mounting.socket
+            else None
+        )
+        accelerometer, gyroscope = intrinsics.stored(motion.rotation)
+        problems = []
+        if motion.reprojection_px > MAX_REPROJECTION_PX:
+            problems.append(
+                f"The target corners are {motion.reprojection_px:.2f} px off on average. "
+                "Check the tag size and record again with smoother motion."
+            )
+        translation_cm = 100 * motion.translation
+        design_cm = np.asarray(self._mounting.spec_translation_cm, dtype=float)
+        warnings = []
+        design_angle = None
+        if spec is not None:
+            design_angle = float(
+                np.degrees(Rotation.from_matrix(motion.rotation @ spec.T).magnitude())
+            )
+        if design_angle is not None and design_angle > 5:
+            warnings.append(
+                f"The rotation is {design_angle:.0f} deg from the board design. "
+                "This is expected for a camera mounted at an angle to the IMU."
+            )
+        if (
+            spec is not None
+            and np.linalg.norm(translation_cm - design_cm) > MAX_DESIGN_TRANSLATION_CM
+        ):
+            warnings.append(
+                "The IMU position differs from the board design by more than 2 cm."
+            )
+        return {
+            "socket": self._camera.socket.name,
+            "rotation": motion.rotation.tolist(),
+            "translationCm": translation_cm.tolist(),
+            "designTranslationCm": design_cm.tolist() if spec is not None else None,
+            "designAngleDeg": design_angle,
+            "timeShiftMs": 1e3 * motion.time_shift,
+            "reprojectionPx": motion.reprojection_px,
+            "gyroErrorRadS": motion.gyro_error,
+            "accelErrorMS2": motion.accel_error,
+            "images": motion.images,
+            "accelerometer": accelerometer.tolist(),
+            "gyroscope": gyroscope.tolist(),
+            "accelFitError": intrinsics.fit_error,
+            "tagCm": self._tag_cm,
+            "problems": problems,
+            "warnings": warnings,
         }
+
+    def _save_report(self, report: dict, recording: _Recording) -> None:
+        self._output_dir.mkdir(parents=True, exist_ok=True)
+        stamp = f"{datetime.now():%Y%m%d_%H%M%S}"
+        path = self._output_dir / f"imu_calibration_{stamp}.json"
         path.write_text(json.dumps(report, indent=2))
+        # The recording itself, to solve it again offline (tag size 1: scale by tagCm / 100).
+        np.savez_compressed(
+            self._output_dir / f"imu_recording_{stamp}.npz",
+            gyro=np.asarray(recording.gyro),
+            accel=np.asarray(recording.accel),
+            image_times=np.array([t for t, _ in recording.detections]),
+            corner_counts=np.array([len(d.points) for _, d in recording.detections]),
+            points=np.concatenate([d.points for _, d in recording.detections]),
+            normalized=np.concatenate([d.normalized for _, d in recording.detections]),
+            poses=np.array([d.target_to_camera for _, d in recording.detections]),
+            camera_matrix=self._camera.matrix,
+            scale=self._intrinsics.scale,
+            offset=self._intrinsics.offset,
+        )
         logger.info("Saved calibration report to %s", path)
 
     def _flash(self) -> None:
-        result, mounting = self._result, self._mounting
+        motion, mounting = self._motion, self._mounting
+        accelerometer, gyroscope = self._intrinsics.stored(motion.rotation)
+        translation = 100 * motion.translation
+        # The board design holds for the camera it names only.
+        design = (
+            mounting.spec_translation_cm
+            if self._camera.socket == mounting.socket
+            else translation
+        )
         try:
             calibration = self._device.readCalibration2()
             self._output_dir.mkdir(parents=True, exist_ok=True)
@@ -237,13 +454,13 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
             ).resolve()
             # Not eepromToJsonFile: it returns True even when the write failed.
             backup.write_text(json.dumps(calibration.eepromToJson(), indent=2))
-            calibration.setAccelerometerCalibration(result.accelerometer.tolist())
-            calibration.setGyroscopeCalibration(result.gyroscope.tolist())
+            calibration.setAccelerometerCalibration(accelerometer.tolist())
+            calibration.setGyroscopeCalibration(gyroscope.tolist())
             calibration.setImuExtrinsics(
-                mounting.socket,
-                result.rotation.tolist(),
-                mounting.translation_cm,
-                mounting.spec_translation_cm,
+                self._camera.socket,
+                motion.rotation.tolist(),
+                translation.tolist(),
+                list(design),
             )
             self._device.flashCalibration(calibration)
         except (OSError, RuntimeError) as e:
@@ -254,6 +471,12 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
         # The flashed values become the "old" calibration the frontend compares against.
         self._device_info = read_device_info(self._device, mounting)
         logger.info(self._message)
+
+
+def _duration(recording: Optional[_Recording]) -> float:
+    if not recording or recording.start is None or not recording.accel:
+        return 0.0
+    return recording.accel[-1][0] - recording.start
 
 
 def _vec(v) -> List[float]:
