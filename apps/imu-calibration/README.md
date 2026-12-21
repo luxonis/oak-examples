@@ -32,7 +32,7 @@ Every finished calibration is saved as `imu_calibration_<timestamp>.json` in the
 ## User Interface
 
 - **Top right: steps and view.** Poses, Target and Flash show where you are. **Live** and **3D view** switch the main area.
-- **Main area: live data.** The pose photo next to the live camera with accelerometer and gyroscope charts during poses, the camera alone while you record, and the camera with the charts on the result. After the result, the charts show the **stored** calibration (dashed) and the **new** one (solid) on the same samples.
+- **Main area: live data.** The live camera next to the pose guide (instructions and photo) with accelerometer and gyroscope charts during poses, the camera alone while you record, and the camera with the charts on the result. After the result, the charts show the **stored** calibration (dashed) and the **new** one (solid) on the same samples.
 - **3D view.** The camera and IMU coordinate frames from the calibration stored on the device (x red, y green, z blue), in the frame of the recording camera, with the distance to each IMU. The new IMU frame is drawn dashed until it is flashed. Drag to turn, shift-drag to move, scroll to zoom; Reset, Top, Front and Side set the view.
 - **Right: one card per task.** The current pose; the target (target choice, size, Start recording / Stop early, a timer and the motion to make); Flash (result, the Flash button and the values to flash); the live check (mean `|g|` and gyroscope of the last second, stored next to new); chart switches; and the device with its stored calibration.
 

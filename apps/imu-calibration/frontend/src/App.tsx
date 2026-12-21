@@ -1,5 +1,5 @@
 import { Streams, useDaiConnection } from '@luxonis/depthai-viewer-common';
-import { LogoSvg } from '@luxonis/ui-components';
+import { Card, LogoSvg, NormalText } from '@luxonis/ui-components';
 import { useEffect, useRef, useState } from 'react';
 import { AppShell, LoadingState } from './AppShell.tsx';
 import { Chart } from './Chart.tsx';
@@ -203,12 +203,22 @@ function MainArea({
 			<div className="imu-camera">
 				{state.step === 'poses' ? (
 					<div className="imu-pose-pair">
-						<img
-							src={`poses/${state.pose.index}.webp`}
-							alt={`Pose ${state.pose.index}`}
-							className="imu-pose"
-						/>
 						{camera}
+						<Card
+							title={`Pose ${state.pose.index} of ${state.pose.count}`}
+							variant="outline"
+							intent="white"
+							className="flex min-h-0 min-w-0 flex-col"
+							contentClassName="flex min-h-0 flex-1 flex-col gap-2 p-3"
+							headerClassName="px-4 py-2"
+						>
+							<NormalText text={state.pose.instruction} />
+							<img
+								src={`poses/${state.pose.index}.webp`}
+								alt={`Pose ${state.pose.index}: ${state.pose.instruction}`}
+								className="imu-pose"
+							/>
+						</Card>
 					</div>
 				) : (
 					camera
