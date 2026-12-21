@@ -42,12 +42,11 @@ def extract_text_embeddings(class_names, max_num_classes=80):
         },
     )[0]
 
-    num_padding = max_num_classes - len(class_names)
-    text_features = np.pad(
-        textual_output, ((0, num_padding), (0, 0)), mode="constant"
-    ).T.reshape(1, 512, max_num_classes)
-    text_features = (text_features / QUANT_SCALE) + QUANT_ZERO_POINT
-    text_features = text_features.astype("uint8")
+    quantized = (textual_output / QUANT_SCALE + QUANT_ZERO_POINT).astype(np.uint8)
+    text_features = np.empty((1, 512, max_num_classes), dtype=np.uint8)
+    text_features[:, :, : len(class_names)] = quantized.T
+    # On INT8, zero padding can outscore real prompts. Ties favor the first class.
+    text_features[:, :, len(class_names) :] = quantized[0, :, None]
 
     del session_textual
 
