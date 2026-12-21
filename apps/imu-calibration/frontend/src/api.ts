@@ -25,6 +25,14 @@ export interface DeviceInfo {
 	translationCm: number[];
 	mountingSource: string;
 	calibration: StoredCalibration;
+	rig: Rig;
+}
+
+/** Stored camera and IMU poses (4x4, cm) in the frame of the recording camera. */
+export interface Rig {
+	reference: string;
+	cameras: { name: string; pose: Matrix; width: number; height: number }[];
+	imu: Matrix | null;
 }
 
 export type CalibrationStatus = 'missing' | 'default' | 'calibrated';

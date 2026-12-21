@@ -52,7 +52,9 @@ def camera_setup_for(
     )
 
 
-def read_device_info(device: dai.Device, mounting: ImuMounting) -> dict:
+def read_device_info(
+    device: dai.Device, mounting: ImuMounting, reference: dai.CameraBoardSocket
+) -> dict:
     calibration = device.readCalibration2()
     eeprom = calibration.getEepromData()
     imu = device.getConnectedIMU()
@@ -82,7 +84,44 @@ def read_device_info(device: dai.Device, mounting: ImuMounting) -> dict:
             "accelerometer": accelerometer,
             "gyroscope": gyroscope,
         },
+        "rig": {
+            "reference": reference.name,
+            "cameras": _cameras(calibration, eeprom, reference),
+            "imu": _imu_pose(calibration, reference) if rotation else None,
+        },
     }
+
+
+def _cameras(
+    calibration: dai.CalibrationHandler,
+    eeprom: dai.EepromData,
+    reference: dai.CameraBoardSocket,
+) -> List[dict]:
+    """Stored camera poses (4x4, cm) in the frame of the reference camera."""
+    cameras = []
+    for socket, data in eeprom.cameraData.items():
+        try:
+            pose = calibration.getCameraExtrinsics(socket, reference)
+        except RuntimeError:  # no extrinsics chain to the reference camera
+            continue
+        cameras.append(
+            {
+                "name": socket.name,
+                "pose": pose,
+                "width": data.width,
+                "height": data.height,
+            }
+        )
+    return cameras
+
+
+def _imu_pose(
+    calibration: dai.CalibrationHandler, reference: dai.CameraBoardSocket
+) -> Optional[List[List[float]]]:
+    try:
+        return calibration.getImuToCameraExtrinsics(reference)
+    except RuntimeError:  # stored for a camera not linked to the reference one
+        return None
 
 
 def _status(matrix: Optional[List[List[float]]]) -> str:

@@ -1,4 +1,8 @@
 import {
+	Accordion,
+	AccordionContent,
+	AccordionItem,
+	AccordionTrigger,
 	Alert,
 	Badge,
 	Button,
@@ -77,8 +81,8 @@ export function StepBadges({ step }: { step: Step }) {
 				<li key={key} aria-current={i === current ? 'step' : undefined}>
 					<Badge
 						variant={i === current ? 'filled' : 'light'}
-						intent={i < current ? 'success' : i === current ? 'active' : 'gray'}
-						label={`${i + 1} ${name}`}
+						intent={i <= current ? 'active' : 'gray'}
+						label={name}
 					/>
 				</li>
 			))}
@@ -168,28 +172,35 @@ const TAG_KEY = 'imu-calibration-tag-cm';
 const clock = (seconds: number) =>
 	`${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-export function TargetCard({ state, act }: { state: ImuState; act: Act }) {
-	const { motion } = state;
+export function TargetCard({
+	motion,
+	message,
+	act,
+}: { motion: ImuState['motion']; message: string; act: Act }) {
 	const [tag, setTag] = useState(
 		() => localStorage.getItem(TAG_KEY) ?? String(motion.tagCm ?? ''),
 	);
 	const tagCm = Number(tag);
 	const tagValid = tagCm > 0;
-	const busy = motion.recording || motion.solving;
+	// solving comes before recorded: a recording is being solved once it has stopped.
+	const phase = motion.recording
+		? 'recording'
+		: motion.solving
+			? 'solving'
+			: motion.recorded
+				? 'recorded'
+				: 'idle';
 	const now = MOVES.findIndex(([until]) => motion.seconds < until);
 	const changeTag = (value: string) => {
 		setTag(value);
 		localStorage.setItem(TAG_KEY, value);
 	};
 	return (
-		<Panel title="Target recording">
-			<SubLabel
-				text={`The ${motion.socket} camera films the target while you move the device. This measures the IMU rotation and position, also for a camera mounted at an angle.`}
-			/>
+		<Panel title="Target">
 			<div className="flex flex-col gap-1">
 				<Label text="Target tag size" />
-				<div className="flex gap-2">
-					<div className="imu-unit flex-1">
+				<div className="imu-pair">
+					<div className="imu-unit">
 						<Input
 							type="number"
 							min="0.1"
@@ -197,41 +208,49 @@ export function TargetCard({ state, act }: { state: ImuState; act: Act }) {
 							inputMode="decimal"
 							aria-label="Tag size in centimetres"
 							value={tag}
-							disabled={busy}
+							disabled={phase === 'recording' || phase === 'solving'}
 							onChange={(e) => changeTag(e.target.value)}
 						/>
 						<SubLabel text="cm" />
 					</div>
 					<Button
 						variant="outline"
-						intent="gray"
+						intent="active"
 						onClick={() => window.open('target.html', '_blank')}
 					>
 						Open target
 					</Button>
 				</div>
-				<SubLabel text="Show the target full screen (F11) on a flat monitor and measure the outer edge of one black tag. Do not resize the window afterwards." />
+				<SubLabel text="Full screen (F11) on a flat monitor. Measure the outer edge of one black tag." />
 			</div>
-			{!motion.recorded && !motion.solving && (
-				<Label
-					color={motion.tagsSeen ? 'success' : 'warning'}
-					text={
-						motion.tagsSeen
-							? `Target in view: ${motion.tagsSeen} of 36 tags.`
-							: 'Target not in view.'
-					}
-				/>
-			)}
-			{motion.recording ? (
-				<>
-					<div className="flex items-center gap-4">
-						<Button
-							className="flex-1"
-							intent="error"
-							onClick={() => act('stop')}
-						>
+			<div className="flex flex-col gap-1">
+				<Label text="Camera" />
+				<div className="imu-pair">
+					<Input aria-label="Camera" value={motion.socket} readOnly disabled />
+					{phase === 'recording' ? (
+						<Button intent="error" onClick={() => act('stop')}>
 							Stop
 						</Button>
+					) : phase === 'idle' ? (
+						<Button disabled={!tagValid} onClick={() => act('start', tagCm)}>
+							Start
+						</Button>
+					) : (
+						<Button
+							variant="outline"
+							intent="active"
+							disabled={phase === 'solving'}
+							onClick={() => act('record')}
+						>
+							Record again
+						</Button>
+					)}
+				</div>
+			</div>
+			{phase === 'recording' && (
+				<>
+					<div className="flex items-center gap-2">
+						<span className="imu-dot" aria-hidden />
 						<Header text={clock(motion.seconds)} />
 					</div>
 					<ol className="imu-moves">
@@ -247,9 +266,21 @@ export function TargetCard({ state, act }: { state: ImuState; act: Act }) {
 							</li>
 						))}
 					</ol>
-					<SubLabel text={`${motion.images} images with the target.`} />
 				</>
-			) : motion.solving ? (
+			)}
+			{(phase === 'idle' || phase === 'recording') && (
+				<Label
+					color={motion.tagsSeen ? 'success' : 'warning'}
+					text={
+						!motion.tagsSeen
+							? 'Target not in view.'
+							: phase === 'recording'
+								? `Target in view: ${motion.tagsSeen} of 36 tags, ${motion.images} images recorded.`
+								: `Target in view: ${motion.tagsSeen} of 36 tags.`
+					}
+				/>
+			)}
+			{phase === 'solving' && (
 				<div className="flex flex-col gap-1">
 					<Label text="Calibrating..." />
 					<Progress
@@ -257,33 +288,54 @@ export function TargetCard({ state, act }: { state: ImuState; act: Act }) {
 						value={motion.solveProgress * 100}
 					/>
 				</div>
-			) : motion.recorded ? (
-				<div className="flex gap-2">
+			)}
+			{phase === 'recorded' && (
+				<>
+					<Alert
+						intent="success"
+						variant="light"
+						description={`${motion.socket}, ${clock(motion.seconds)}, ${motion.images} images with the target`}
+					/>
 					<Button
-						className="flex-1"
+						variant="outline"
+						intent="active"
 						disabled={!tagValid}
 						onClick={() => act('calibrate', tagCm)}
 					>
 						Calibrate again
 					</Button>
-					<Button
-						className="flex-1"
-						variant="outline"
-						intent="gray"
-						onClick={() => act('record')}
-					>
-						Record again
-					</Button>
-				</div>
-			) : (
-				<Button disabled={!tagValid} onClick={() => act('start', tagCm)}>
-					Start recording
-				</Button>
+				</>
 			)}
-			{state.message && (
-				<Alert intent="error" variant="light" description={state.message} />
+			{message && (
+				<Alert intent="error" variant="light" description={message} />
 			)}
 		</Panel>
+	);
+}
+
+/** Camera (or the pose photo) with the charts, or the 3D view of the stored calibration. */
+export type View = 'Live' | '3D view';
+
+export function ViewSwitch({
+	view,
+	setView,
+}: { view: View; setView: (view: View) => void }) {
+	return (
+		<fieldset className="imu-view">
+			<legend className="sr-only">View</legend>
+			{(['Live', '3D view'] as const).map((name) => (
+				<Button
+					key={name}
+					size="sm"
+					variant={view === name ? 'filled' : 'outline'}
+					intent={view === name ? 'active' : 'gray'}
+					aria-pressed={view === name}
+					onClick={() => setView(name)}
+				>
+					{name}
+				</Button>
+			))}
+		</fieldset>
 	);
 }
 
@@ -321,7 +373,7 @@ export function ResultsCard({
 		}
 	};
 	return (
-		<Panel title="Result">
+		<Panel title="Flash">
 			<div className="imu-stats">
 				<Stat
 					value={`${cm(result.translationCm)} cm`}
@@ -359,42 +411,12 @@ export function ResultsCard({
 			{result.warnings.map((w) => (
 				<Alert key={w} intent="warning" variant="light" description={w} />
 			))}
-			{!result.problems.length && !result.flashed && (
-				<Alert
-					intent="success"
-					variant="light"
-					description={`Tilt the device to any angle: the new |g| should stay at ${GRAVITY.toFixed(2)} m/s².`}
-				/>
-			)}
-			<MatrixView
-				label={`IMU → ${result.socket} rotation`}
-				matrix={result.rotation}
-			/>
-			<MatrixView
-				label="Accelerometer [Q|b], b in m/s²"
-				matrix={result.accelerometer}
-			/>
-			<MatrixView
-				label="Gyroscope bias b, rad/s"
-				matrix={[result.gyroscope.map((row) => row[3])]}
-			/>
-			<div className="flex gap-2">
-				<Button
-					className="flex-1"
-					onClick={flash}
-					disabled={result.flashed || result.problems.length > 0}
-				>
-					{result.flashed ? 'Flashed' : 'Flash to device'}
-				</Button>
-				<Button
-					className="flex-1"
-					variant="outline"
-					intent="gray"
-					onClick={() => act('redo')}
-				>
-					Start over
-				</Button>
-			</div>
+			<Button
+				onClick={flash}
+				disabled={result.flashed || result.problems.length > 0}
+			>
+				Flash
+			</Button>
 			{message && (
 				<Alert
 					intent={result.flashed ? 'success' : 'error'}
@@ -403,6 +425,35 @@ export function ResultsCard({
 					description={message}
 				/>
 			)}
+			{!result.problems.length && !result.flashed && (
+				<SubLabel
+					text={`Check before flashing: tilt the device to any angle, the new |g| should stay at ${GRAVITY.toFixed(2)} m/s².`}
+				/>
+			)}
+			<Accordion type="single" collapsible>
+				<AccordionItem value="details">
+					<AccordionTrigger>
+						<Label text="Values to flash" />
+					</AccordionTrigger>
+					<AccordionContent className="flex flex-col gap-3">
+						<MatrixView
+							label={`IMU → ${result.socket} rotation`}
+							matrix={result.rotation}
+						/>
+						<MatrixView
+							label="Accelerometer [Q|b], b in m/s²"
+							matrix={result.accelerometer}
+						/>
+						<MatrixView
+							label="Gyroscope bias b, rad/s"
+							matrix={[result.gyroscope.map((row) => row[3])]}
+						/>
+					</AccordionContent>
+				</AccordionItem>
+			</Accordion>
+			<Button variant="outline" intent="gray" onClick={() => act('redo')}>
+				Start over
+			</Button>
 		</Panel>
 	);
 }

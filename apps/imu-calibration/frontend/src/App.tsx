@@ -2,6 +2,7 @@ import { Streams, useDaiConnection } from '@luxonis/depthai-viewer-common';
 import { useEffect, useRef, useState } from 'react';
 import { AppShell, LoadingState } from './AppShell.tsx';
 import { Chart } from './Chart.tsx';
+import { RigView } from './RigView.tsx';
 import {
 	type CalibrationResult,
 	type ImuState,
@@ -22,6 +23,8 @@ import {
 	ResultsCard,
 	StepBadges,
 	TargetCard,
+	type View,
+	ViewSwitch,
 } from './panels.tsx';
 
 const WINDOW = 250; // graph samples (10 s at 25 Hz), matches the backend buffer
@@ -63,6 +66,7 @@ function App() {
 	const [rows, setRows] = useState<Sample[]>([]);
 	const [showStored, setShowStored] = useState(true);
 	const [showNew, setShowNew] = useState(true);
+	const [view, setView] = useState<View>('Live');
 	const since = useRef(0);
 	const session = useRef<number | null>(null);
 
@@ -108,36 +112,33 @@ function App() {
 		<AppShell
 			title="IMU Calibration"
 			fitContent
-			status={step && <StepBadges step={step} />}
-			streams={
-				stored ? (
-					<div className="imu-viewer">
-						<div className="imu-camera">
-							{step === 'poses' ? (
-								<img
-									src={`poses/${state.pose.index}.webp`}
-									alt={`Pose ${state.pose.index}`}
-									className="imu-pose"
-								/>
-							) : (
-								<Streams
-									defaultTopics={['Camera']}
-									allowedTopics={['Camera']}
-								/>
-							)}
-						</div>
-						<Charts traces={traces} />
+			status={
+				step && (
+					<div className="imu-status">
+						<StepBadges step={step} />
+						<ViewSwitch view={view} setView={setView} />
 					</div>
-				) : (
-					<LoadingState
-						title={connected ? 'Waiting for the device' : 'Connecting'}
-					/>
 				)
+			}
+			streams={
+				<MainArea
+					state={state}
+					view={view}
+					traces={traces}
+					connected={connected}
+				/>
 			}
 		>
 			{stored && (
 				<>
 					{step === 'poses' && <PoseCard state={state} act={act} />}
+					{step !== 'poses' && (
+						<TargetCard
+							motion={state.motion}
+							message={step === 'motion' ? state.message : ''}
+							act={act}
+						/>
+					)}
 					{step === 'results' && state.result && (
 						<ResultsCard
 							result={state.result}
@@ -146,7 +147,6 @@ function App() {
 							act={act}
 						/>
 					)}
-					{step !== 'poses' && <TargetCard state={state} act={act} />}
 					<LiveCheckCard
 						stored={liveCheck(stored)}
 						preview={preview && liveCheck(preview)}
@@ -164,6 +164,50 @@ function App() {
 				</>
 			)}
 		</AppShell>
+	);
+}
+
+function MainArea({
+	state,
+	view,
+	traces,
+	connected,
+}: {
+	state: ImuState | null;
+	view: View;
+	traces: Trace[];
+	connected: boolean;
+}) {
+	if (!state) {
+		return (
+			<LoadingState
+				title={connected ? 'Waiting for the device' : 'Connecting'}
+			/>
+		);
+	}
+	if (view === '3D view') {
+		return <RigView rig={state.device.rig} result={state.result} />;
+	}
+	const camera = (
+		<Streams defaultTopics={['Camera']} allowedTopics={['Camera']} />
+	);
+	// The camera alone while recording, like the full-system calibration app.
+	if (state.step === 'motion') return camera;
+	return (
+		<div className="imu-viewer">
+			<div className="imu-camera">
+				{state.step === 'poses' ? (
+					<img
+						src={`poses/${state.pose.index}.webp`}
+						alt={`Pose ${state.pose.index}`}
+						className="imu-pose"
+					/>
+				) : (
+					camera
+				)}
+			</div>
+			<Charts traces={traces} />
+		</div>
 	);
 }
 

@@ -2,7 +2,11 @@ import { Card, NormalText, SubLabel } from '@luxonis/ui-components';
 import { useEffect, useRef } from 'react';
 import type { Vec3 } from './api.ts';
 
-const AXIS_COLORS = ['--lux-destructive', '--lux-success', '--lux-primary'];
+export const AXIS_COLORS = [
+	'--lux-destructive',
+	'--lux-success',
+	'--lux-primary',
+];
 
 export interface Series {
 	values: Vec3[];

@@ -168,6 +168,62 @@
 	}
 }
 
+.imu-status,
+.imu-view {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem;
+}
+
+.imu-view {
+	gap: 0.25rem;
+}
+
+.imu-rig {
+	cursor: grab;
+	touch-action: none;
+}
+
+/* The canvas takes its size from the card, so the card needs a height of its own. */
+@media (max-width: 48rem) {
+	.imu-rig-card {
+		height: clamp(16rem, 75vw, 60vh);
+	}
+}
+
+.imu-rig-hint {
+	bottom: 0.75rem;
+	left: 1rem;
+	position: absolute;
+}
+
+.imu-pair {
+	display: grid;
+	gap: 0.5rem;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.imu-dot {
+	animation: imu-pulse 1s infinite;
+	background: var(--lux-destructive);
+	border-radius: 50%;
+	height: 0.7rem;
+	width: 0.7rem;
+}
+
+@keyframes imu-pulse {
+	50% {
+		opacity: 0.3;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.imu-dot {
+		animation: none;
+	}
+}
+
 .imu-step-badges,
 .imu-moves {
 	display: flex;

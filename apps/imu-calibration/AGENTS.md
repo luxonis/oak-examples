@@ -37,10 +37,11 @@ This is the reference for guided on-device IMU calibration: six static poses giv
 - [utils/camera_imu.py](utils/camera_imu.py): camera-IMU spline calibration (Levenberg-Marquardt on the target corners and IMU samples)
 - [utils/aprilgrid.py](utils/aprilgrid.py): AprilGrid layout, printable image, detection and pose
 - [utils/calibration.py](utils/calibration.py): poses, gravity-magnitude fit, `[Q|b]` for a given rotation, sanity checks
-- [utils/device_info.py](utils/device_info.py): calibration camera setup, device and stored-calibration summary
+- [utils/device_info.py](utils/device_info.py): calibration camera setup, device and stored-calibration summary, stored camera and IMU poses for the 3D view
 - [utils/board_config.py](utils/board_config.py): depthai-boards lookup and EEPROM fallback
 - [frontend/src/App.tsx](frontend/src/App.tsx): polling, sample buffer, layout per step, stored vs new curves
 - [frontend/src/panels.tsx](frontend/src/panels.tsx): step badges, pose, target recording, results, live check, and device cards
+- [frontend/src/RigView.tsx](frontend/src/RigView.tsx): 3D view of the stored camera and IMU frames and the new IMU frame (canvas)
 - [frontend/src/api.ts](frontend/src/api.ts): service types, `applyCalibration`
 
 ## Architecture
@@ -53,7 +54,7 @@ This is the reference for guided on-device IMU calibration: six static poses giv
 - `calibrate` follows Dynamic Calibration: time shift from the correlation of rotation speeds, rotation and gyroscope bias from the rotation rates (Kabsch), gravity from the mean force, then Levenberg-Marquardt over the body-pose spline (100 knots/s) with gravity, IMU -> camera pose, time shift and constant biases as border unknowns, eliminated with a Schur complement around a banded solve.
 - The flashed values are `R` and `t` from the recording, `Q = R diag(scale) R^T`, `b = -R (scale * offset)`, and gyro bias `-R @ mean(raw_gyro)` from the poses.
 - The frontend applies the stored calibration and the new result to the same RAW samples with `applyCalibration`, so stored vs new comparison never changes device state.
-- `ImuCalibrator._flash()` backs up the EEPROM JSON, calls `setAccelerometerCalibration`, `setGyroscopeCalibration`, `setImuExtrinsics` (measured translation, design translation as `specTranslation` when there is one), and `flashCalibration`, then re-reads device info.
+- `ImuCalibrator._flash()` backs up the EEPROM JSON, calls `setAccelerometerCalibration`, `setGyroscopeCalibration`, `setImuExtrinsics` (measured translation, design translation as `specTranslation` when there is one), and `flashCalibration`, then re-reads device info. Device info includes `rig`: each camera's `getCameraExtrinsics(socket, recording camera)` and `getImuToCameraExtrinsics(recording camera)` from the stored calibration (cm), so the 3D view shows what is in EEPROM and moves the IMU after a flash.
 
 ## Constraints
 

@@ -88,7 +88,7 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
         self._detector = Detector(camera.matrix, camera.distortion, camera.fisheye)
         self._output_dir = output_dir
         self._capture_duration = timedelta(seconds=capture_seconds)
-        self._device_info = read_device_info(device, mounting)
+        self._device_info = read_device_info(device, mounting, camera.socket)
         return self
 
     def _reset(self) -> None:
@@ -469,7 +469,9 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
         self._flashed = True
         self._message = f"Flashed. Previous calibration saved to {backup}"
         # The flashed values become the "old" calibration the frontend compares against.
-        self._device_info = read_device_info(self._device, mounting)
+        self._device_info = read_device_info(
+            self._device, mounting, self._camera.socket
+        )
         logger.info(self._message)
 
 
