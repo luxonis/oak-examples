@@ -290,12 +290,6 @@
 	position: absolute;
 }
 
-.imu-pair {
-	display: grid;
-	gap: 0.5rem;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .imu-dot {
 	animation: imu-pulse 1s infinite;
 	background: var(--lux-destructive);

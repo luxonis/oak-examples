@@ -226,35 +226,24 @@ export function TargetCard({
 			</div>
 			<div className="flex flex-col gap-1">
 				<Label text={charuco ? 'Square size' : 'Target tag size'} />
-				<div className="imu-pair">
-					<div className="imu-unit">
-						<Input
-							type="number"
-							min="0.1"
-							step="any"
-							inputMode="decimal"
-							aria-label={`${charuco ? 'Square' : 'Tag'} size in centimetres`}
-							value={tag}
-							disabled={phase === 'recording' || phase === 'solving'}
-							onChange={(e) => changeTag(e.target.value)}
-						/>
-						<SubLabel text="cm" />
-					</div>
-					<Button
-						variant="outline"
-						intent="active"
-						onClick={() =>
-							window.open(`target.html?board=${motion.target}`, '_blank')
-						}
-					>
-						Open target
-					</Button>
+				<div className="imu-unit">
+					<Input
+						type="number"
+						min="0.1"
+						step="any"
+						inputMode="decimal"
+						aria-label={`${charuco ? 'Square' : 'Tag'} size in centimetres`}
+						value={tag}
+						disabled={phase === 'recording' || phase === 'solving'}
+						onChange={(e) => changeTag(e.target.value)}
+					/>
+					<SubLabel text="cm" />
 				</div>
 				<SubLabel
 					text={
 						charuco
-							? 'Measure the edge of one chessboard square on screen (or open in a separate window / print).'
-							: 'Measure the outer edge of one black tag on screen (or open in a separate window).'
+							? 'Measure the edge of one chessboard square on screen (or on a printed board).'
+							: 'Measure the outer edge of one black tag on screen.'
 					}
 				/>
 			</div>

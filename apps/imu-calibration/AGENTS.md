@@ -28,7 +28,7 @@ This is the reference for guided on-device IMU calibration: six static poses giv
 - `Input:` `ACCELEROMETER_RAW` and `GYROSCOPE_RAW` at 200 Hz; the calibration camera (fixed-focus `CAM_B`/`CAM_C` by default, else board design or `--camera`, with manual focus locked to the calibrated lens position on autofocus cameras) as GRAY8 at 20 fps, width \<= 1280, and as H.264 for the viewer
 - `Output:` `Camera` topic (H.264), `IMU State` / `IMU Action` services, JSON reports, `.npz` recordings and EEPROM backups in `--output-dir`, flashed calibration
 - `Models:` none
-- `Visualizer / UI:` custom React frontend using `@luxonis/depthai-viewer-common`; served by `depthai_nodes.runtime.serve_frontend` on port 8082 in peripheral mode and by the OAK agent in standalone mode; `frontend/public/target.html` shows the target
+- `Visualizer / UI:` custom React frontend using `@luxonis/depthai-viewer-common`; served by `depthai_nodes.runtime.serve_frontend` on port 8082 in peripheral mode and by the OAK agent in standalone mode; displays the chosen calibration target inline in the main area during the target step
 
 ## Read First
 
