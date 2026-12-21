@@ -43,6 +43,12 @@ def initialize_argparser():
         type=str,
     )
 
+    parser.add_argument(
+        "--raw-preview",
+        action="store_true",
+        help="Send raw frames to the Visualizer if the browser cannot decode the stream.",
+    )
+
     args = parser.parse_args()
 
     return parser, args

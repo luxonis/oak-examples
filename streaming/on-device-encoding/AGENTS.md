@@ -45,7 +45,6 @@ This is the repository reference for encoding video on the OAK device and muxing
 - `dai.node.VideoEncoder` runs on-device using the selected codec profile.
 - [utils/video_saver.py](utils/video_saver.py) receives already-encoded packets and muxes them directly into the requested container file with PyAV.
 - Shutdown stops and joins the pipeline before closing the container, so pending writes finish and the file trailer is written.
-- The preview path is separate from the saved stream: `Video` shows raw frames for `h265` or any RVC4 run, because encoded visualizer support is limited there.
 
 ## Constraints
 
@@ -65,5 +64,6 @@ This is the repository reference for encoding video on the OAK device and muxing
 
 - `Run:` `python3 main.py`
 - `Codec override:` `python3 main.py --codec h265 --output video_h265.mp4`
+- With `oakctl inspect topics`, expect `Video` to report `ImgFrame` for H.265 or `--raw-preview` and `EncodedFrame` otherwise.
 - `Success looks like:` the Visualizer shows `Video`, quitting cleanly leaves an output file on disk, and VLC can open the result
 - `Common failure meaning:` the runtime cannot write the output path, the player does not support the chosen codec, or standalone output was assumed to appear on the host automatically

@@ -43,11 +43,11 @@ This is the repository reference for HTTP MJPEG streaming with inline YOLOv6 ove
 
 - [main.py](main.py) builds a camera-or-replay input path and runs YOLOv6 through `ParsingNeuralNetwork`.
 - [utils/mjpeg_streamer.py](utils/mjpeg_streamer.py) is a `HostNode` that draws detections into the passthrough frame.
-- That same host node starts a threaded HTTP server and continuously updates the frame served to clients.
 - [utils/server.py](utils/server.py) emits a multipart `image/jpeg` response for any GET request.
 
 ## Constraints
 
+- Keep JPEG encoding outside the request handler and socket writes outside the lock so slow viewers cannot stall the stream.
 - The HTTP server port is fixed at `8083` in [utils/mjpeg_streamer.py](utils/mjpeg_streamer.py).
 - There is no `dai.RemoteConnection` or separate topic output; the stream itself is the main interface.
 - In standalone mode the MJPEG server runs on the device-side app container, so clients must connect to the device IP rather than `localhost`.
