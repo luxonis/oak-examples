@@ -4,6 +4,10 @@ This example demonstrates how to stream encoded frames from the device to the ho
 
 This demo uses codecs that some video players (eg. Quicktime) might not support. We suggest using [VLC](https://www.videolan.org/vlc/) to play the video.
 
+The Visualizer shares the encoder output with the recorder for H.264 and MJPEG on RVC2 and RVC4. H.265 recordings use a raw preview because browser support for HEVC varies. If your browser cannot display the encoded preview, pass `--raw-preview`. This increases preview bandwidth and leaves the recording codec unchanged.
+
+Press **q** in the Visualizer to stop recording and finalize the file.
+
 ## Demo
 
 ![example](media/example.png)
@@ -27,6 +31,7 @@ Here is a list of all available parameters:
                     Video encoding (h264 is default) (default: h264)
 -o OUTPUT, --output OUTPUT
                     Path to the output file. (default: video.mp4)
+--raw-preview       Send raw frames to the Visualizer for any codec.
 ```
 
 ## Peripheral Mode
@@ -67,8 +72,7 @@ To run the example in this mode, first install the `oakctl` tool using the insta
 The app can then be run with:
 
 ```bash
-oakctl connect <DEVICE_IP>
-oakctl app run .
+oakctl app run . -d <DEVICE_IP>
 ```
 
 This will run the example with default argument values. If you want to change these values you need to edit the `oakapp.toml` file (refer [here](https://docs.luxonis.com/software-v3/oak-apps/configuration/) for more information about this configuration file).

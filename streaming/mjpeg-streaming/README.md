@@ -1,6 +1,8 @@
 # MJPEG Streaming
 
-This example demonstrates how to stream frames via HTTP server using MJPEG stream. It performs object detection using [YOLOv6 Nano](https://models.luxonis.com/luxonis/yolov6-nano/face58c4-45ab-42a0-bafc-19f9fee8a034) model.
+This example serves an HTTP MJPEG stream with [YOLOv6 Nano](https://models.luxonis.com/luxonis/yolov6-nano/face58c4-45ab-42a0-bafc-19f9fee8a034) detections drawn directly on the frames. Open `http://localhost:8083/` in peripheral mode or `http://<DEVICE_IP>:8083/` in standalone mode.
+
+The server draws and JPEG-encodes each preview frame once for all connected viewers. It targets 10 FPS independently of the model's FPS limit. Slow viewers skip frames, and the server skips drawing and encoding when nobody is waiting.
 
 ## Demo
 
@@ -49,7 +51,7 @@ python3 main.py
 This will run the MJPEG Streaming example with the default device and camera input.
 
 ```bash
-python3 main.py --media <PATH_TO_VIDEO>
+python3 main.py --media_path <PATH_TO_VIDEO>
 ```
 
 This will run the MJPEG Streaming example with the default device and the video file.
@@ -62,8 +64,7 @@ To run the example in this mode, first install the `oakctl` tool using the insta
 The app can then be run with:
 
 ```bash
-oakctl connect <DEVICE_IP>
-oakctl app run .
+oakctl app run . -d <DEVICE_IP>
 ```
 
 This will run the example with default argument values. If you want to change these values you need to edit the `oakapp.toml` file (refer [here](https://docs.luxonis.com/software-v3/oak-apps/configuration/) for more information about this configuration file).

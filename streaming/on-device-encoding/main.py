@@ -11,7 +11,6 @@ _, args = initialize_argparser()
 
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
-platform = device.getPlatform().name
 
 encoder_profiles = {
     "h264": dai.VideoEncoderProperties.Profile.H264_MAIN,
@@ -40,11 +39,9 @@ with dai.Pipeline(device) as pipeline:
         output_path=args.output,
     )
 
-    # Visualizer currently doesn't support H265 or any encoded videos in RVC4 standalone mode - use non-encoded streams instead
-    if args.codec == "h265" or device.getPlatform() == dai.Platform.RVC4:
-        visualizer.addTopic("Video", cam_out, "images")
-    else:
-        visualizer.addTopic("Video", video_enc.out, "images")
+    # Browser support for HEVC varies. The recording always uses the selected codec.
+    preview = cam_out if args.raw_preview or args.codec == "h265" else video_enc.out
+    visualizer.addTopic("Video", preview, "images")
 
     try:
         logger.info("Pipeline created.")

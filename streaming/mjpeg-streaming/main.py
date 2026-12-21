@@ -1,5 +1,4 @@
 import logging
-
 import time
 from pathlib import Path
 
@@ -29,42 +28,42 @@ with dai.Pipeline(device) as pipeline:
     if args.media_path:
         replay = pipeline.create(dai.node.ReplayVideo)
         replay.setReplayVideoFile(Path(args.media_path))
-        replay.setOutFrameType(dai.ImgFrame.Type.NV12)
+        replay.setOutFrameType(
+            dai.ImgFrame.Type.BGR888i
+            if platform == dai.Platform.RVC4
+            else dai.ImgFrame.Type.BGR888p
+        )
         replay.setLoop(True)
         if args.fps_limit:
             replay.setFps(args.fps_limit)
             args.fps_limit = None  # only want to set it once
-        replay.setSize(1920, 1080)
-        image_manip = pipeline.create(dai.node.ImageManip)
-        image_manip.setMaxOutputFrameSize(
-            nn_archive.getInputWidth() * nn_archive.getInputHeight() * 3
-        )
-        image_manip.initialConfig.setOutputSize(
-            nn_archive.getInputWidth(), nn_archive.getInputHeight()
-        )
-        image_manip.initialConfig.setFrameType(dai.ImgFrame.Type.BGR888p)
-        if platform == dai.Platform.RVC4:
-            image_manip.initialConfig.setFrameType(dai.ImgFrame.Type.BGR888i)
-        replay.out.link(image_manip.inputImage)
-
-    input_node = (
-        image_manip.out if args.media_path else pipeline.create(dai.node.Camera).build()
-    )
+        width, height = nn_archive.getInputWidth(), nn_archive.getInputHeight()
+        if width is None or height is None:
+            raise ValueError("Replay requires a model with a fixed input size.")
+        replay.setSize(width, height)
+        input_node = replay.out
+    else:
+        input_node = pipeline.create(dai.node.Camera).build()
 
     nn_with_parser = pipeline.create(ParsingNeuralNetwork).build(
         input_node, nn_archive, fps=args.fps_limit
     )
 
+    heads = nn_archive.getConfigV1().model.heads
     mjpeg_streamer = pipeline.create(MJPEGStreamer).build(
         preview=nn_with_parser.passthrough,
         nn=nn_with_parser.out,
-        labels=nn_archive.getConfigV1().model.heads[0].metadata.classes,
+        labels=(heads[0].metadata.classes or []) if heads else [],
     )
 
     logger.info("Pipeline created.")
-    pipeline.start()
-    logger.info("Pipeline started.")
+    try:
+        pipeline.start()
+        logger.info("Pipeline started.")
 
-    while pipeline.isRunning():
-        pipeline.processTasks(waitForTasks=True)
-        time.sleep(0.001)
+        while pipeline.isRunning():
+            pipeline.processTasks(waitForTasks=True)
+            time.sleep(0.001)
+    finally:
+        mjpeg_streamer.server.shutdown()
+        mjpeg_streamer.server.server_close()

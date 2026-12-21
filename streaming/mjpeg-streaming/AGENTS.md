@@ -43,11 +43,14 @@ This is the repository reference for HTTP MJPEG streaming with inline YOLOv6 ove
 
 - [main.py](main.py) builds a camera-or-replay input path and runs YOLOv6 through `ParsingNeuralNetwork`.
 - [utils/mjpeg_streamer.py](utils/mjpeg_streamer.py) is a `HostNode` that draws detections into the passthrough frame.
-- That same host node starts a threaded HTTP server and continuously updates the frame served to clients.
+- Replay produces model-sized BGR frames directly. Use planar frames on RVC2 and interleaved frames on RVC4.
+- The host node draws and encodes a JPEG once when viewers are waiting. This keeps overlays in the stream without sending annotated frames back to a peripheral device.
+- The server wakes all waiting clients with the latest JPEG. Keep socket writes outside the condition lock so slow clients can skip frames.
 - [utils/server.py](utils/server.py) emits a multipart `image/jpeg` response for any GET request.
 
 ## Constraints
 
+- The HTTP preview targets 10 FPS independently of inference FPS.
 - The HTTP server port is fixed at `8083` in [utils/mjpeg_streamer.py](utils/mjpeg_streamer.py).
 - There is no `dai.RemoteConnection` or separate topic output; the stream itself is the main interface.
 - In standalone mode the MJPEG server runs on the device-side app container, so clients must connect to the device IP rather than `localhost`.
@@ -63,4 +66,5 @@ This is the repository reference for HTTP MJPEG streaming with inline YOLOv6 ove
 - `Run:` `python3 main.py`
 - `Replay mode:` `python3 main.py --media_path <VIDEO>`
 - `Success looks like:` opening `http://localhost:8083` in peripheral mode shows a live MJPEG stream with YOLO detections drawn on top
+- Connect two viewers, check that the same boxes and labels appear in both, then disconnect one and verify that the other keeps receiving frames.
 - `Common failure meaning:` the HTTP port is unreachable, replay media is invalid, or the user expects a Visualizer topic instead of a standalone MJPEG endpoint
