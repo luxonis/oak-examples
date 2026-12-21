@@ -1,5 +1,5 @@
 import { Streams, useDaiConnection } from '@luxonis/depthai-viewer-common';
-import { LongLogoSvg } from '@luxonis/ui-components';
+import { LogoSvg } from '@luxonis/ui-components';
 import { useEffect, useRef, useState } from 'react';
 import { AppShell, LoadingState } from './AppShell.tsx';
 import { Chart } from './Chart.tsx';
@@ -115,7 +115,7 @@ function App() {
 			fitContent
 			status={
 				<>
-					<LongLogoSvg className="imu-logo" aria-label="Luxonis" role="img" />
+					<LogoSvg className="imu-logo" color="var(--lux-primary)" size={36} />
 					{step && (
 						<div className="imu-status">
 							<StepBadges step={step} />

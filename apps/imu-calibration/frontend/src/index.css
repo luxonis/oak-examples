@@ -179,9 +179,8 @@
 }
 
 .imu-logo {
-	height: 1.75rem;
+	flex: none;
 	order: -1;
-	width: auto;
 }
 
 .imu-status {
