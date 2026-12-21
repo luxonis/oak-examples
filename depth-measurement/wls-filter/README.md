@@ -1,8 +1,8 @@
-# Host-side WLS filtering
+## Host-Side WLS Filtering
 
-Compare **Disparity**, **WLS Colored Disparity** and **ImageFilters Disparity** in the Visualizer. All three views use the same frame and color scale. Black marks invalid pixels.
+This example applies host-side WLS filtering to stereo disparity, using the rectified right image as guidance, and converts the result to depth in millimeters.
 
-WLS uses the rectified right image to guide smoothing. The ImageFilters chain stays fixed while you tune WLS.
+On RVC2, post-processing can normalize disparity beyond its subpixel precision. The conversion includes this normalization and uses the disparity frame's intrinsics for the configured CAM_C alignment.
 
 ## Demo
 
@@ -10,32 +10,67 @@ WLS uses the rectified right image to guide smoothing. The ImageFilters chain st
 
 ## Usage
 
-Use a calibrated stereo pair on `CAM_B` and `CAM_C`. Select a device with `-d <name, ID or IP>`.
+Running this example requires a **Luxonis device** connected to your computer. Refer to the [documentation](https://docs.luxonis.com/software-v3/) to setup your device if you haven't done it already.
 
-| Key       | Action                                                       |
-| --------- | ------------------------------------------------------------ |
-| `l` / `L` | Decrease / increase lambda (smoothing strength)              |
-| `s` / `S` | Decrease / increase sigma (sensitivity to color differences) |
-| `q`       | Quit                                                         |
+You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-**WLS Raw Depth** shows a preview. For depth in millimeters, use the second return value of [Filter.filter](utils/host_wls_filter.py) before colorization.
+Here is a list of all available parameters:
+
+```
+-d DEVICE, --device DEVICE
+                      Optional name, DeviceID or IP of the camera to connect to. (default: None)
+```
+
+Compare **Disparity**, **WLS Colored Disparity** and **ImageFilters Disparity** in the Visualizer. All three views use the same frame and color scale. Black marks invalid pixels.
+
+The keyboard controls adjust WLS. The ImageFilters settings stay fixed.
+
+| Key | Action            |
+| --- | ----------------- |
+| `l` | Decrease lambda   |
+| `L` | Increase lambda   |
+| `s` | Decrease sigma    |
+| `S` | Increase sigma    |
+| `q` | Quit the pipeline |
+
+- **Lambda** controls the amount of smoothing (higher = smoother).
+- **Sigma** controls the edge sensitivity (higher = more edge-aware).
 
 ## Peripheral Mode
 
-We recommend Python 3.12.
+### Installation
+
+You need to first prepare a **Python 3.12** environment (recommended) with the following packages installed:
+
+- [DepthAI](https://pypi.org/project/depthai/),
+- [DepthAI Nodes](https://pypi.org/project/depthai-nodes/).
+
+You can simply install them by running:
 
 ```bash
 pip install -r requirements.txt
+```
+
+Running in peripheral mode requires a host computer and there will be communication between device and host which could affect the overall speed of the app. Below are some examples of how to run the example.
+
+### Examples
+
+```bash
 python3 main.py
 ```
 
+This will run the example with default arguments.
+
 ## Standalone Mode (RVC4 only)
 
-Install [oakctl](https://docs.luxonis.com/software-v3/oak-apps/oakctl), then run these commands in the example directory.
+Running the example in the standalone mode, app runs entirely on the device.
+To run the example in this mode, first install the `oakctl` tool using the installation instructions [here](https://docs.luxonis.com/software-v3/oak-apps/oakctl).
+
+The app can then be run with:
 
 ```bash
 oakctl connect <DEVICE_IP>
 oakctl app run .
 ```
 
-Set standalone arguments in [oakapp.toml](oakapp.toml).
+This will run the example with default argument values. If you want to change these values you need to edit the `oakapp.toml` file (refer [here](https://docs.luxonis.com/software-v3/oak-apps/configuration/) for more information about this configuration file).

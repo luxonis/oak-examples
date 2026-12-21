@@ -2,40 +2,102 @@
 
 ## Summary
 
-Tune StereoDepth and reorder host-side ImageFilters on live stereo disparity.
+Tune `StereoDepth` and reorder host-side `ImageFilters` at runtime. Compare disparity before and after filtering in the DepthAI Visualizer.
 
 ## Use This Example When
 
-You need to change filter settings or order without restarting the pipeline.
+- You need a small reference for `stereo.inputConfig`.
+- You want to toggle median filtering, left-right check, and confidence threshold live.
+- You need a stereo-depth demo with a host-side configuration overlay but no custom frontend.
+- You want a lower-risk alternative to the dynamic-calibration workflow.
 
 ## Do Not Use This Example When
 
-You need metric depth or host-side stereo matching.
+- You need host-side stereo matching or a quantitative quality comparison.
+- You need spatial ROI measurement or point clouds.
+- You need ToF.
+- You need to tune StereoDepth parameters beyond confidence, median filtering and left-right check.
 
 ## Quick Facts
 
-`CAM_A` provides the color preview. `CAM_B` and `CAM_C` form the stereo pair.
+- `Category:` `depth-measurement/stereo-runtime-configuration`
+- `Shape:` `script+standalone`
+- `Primary task:` live configuration of `StereoDepth` and `ImageFilters`
+- `Entrypoint:` [main.py](main.py)
+- `Standalone path:` [oakapp.toml](oakapp.toml)
+- `Frontend:` none
+- `Runs on:` devices with `CAM_A`, `CAM_B`, and `CAM_C`
+- `Requires:` stereo mono pair plus RGB preview camera
+- `Input:` RGB preview from `CAM_A`, stereo pair from `CAM_B/C`, and keyboard commands
+- `Output:` `Color`, `Depth`, `Filtered disparity`, and `Stereo config`
+- `Models:` none
+- `Visualizer / UI:` DepthAI Visualizer via `dai.RemoteConnection`
 
 ## Read First
 
-- [StereoConfigController](utils/stereo_config_controller.py) handles keyboard input and the overlay.
-- [FilterChain](utils/filter_chain.py) defines the available settings and filter order.
+- [README.md](README.md): key controls and runtime behavior
+- [main.py](main.py): pipeline layout, sync/demux setup, and live config wiring
+- [utils/stereo_config_controller.py](utils/stereo_config_controller.py): the host node that owns config state and overlay text
+- [utils/filter_chain.py](utils/filter_chain.py): filter order and settings
+- [utils/arguments.py](utils/arguments.py): CLI surface
+- [oakapp.toml](oakapp.toml): packaging path
 
 ## Architecture
 
-StereoDepth settings affect both views. The host applies ImageFilters only to `Filtered disparity`.
+- `CAM_A` provides a color preview stream.
+- `CAM_B` and `CAM_C` feed `StereoDepth`.
+- `StereoDepth.setRuntimeModeSwitch(True)` enables live configuration updates.
+- The custom [utils/stereo_config_controller.py](utils/stereo_config_controller.py) host node:
+  - stores the current stereo config object
+  - sends updates to `stereo.inputConfig` or `ImageFilters.inputConfig`
+  - emits overlay annotations describing the live settings
+- Host-side `Sync` and `MessageDemux` keep the color preview and both disparity views aligned.
+
+## Data Flow
+
+- `CAM_A -> preview`
+- `CAM_B/C -> StereoDepth -> disparity -> ApplyDepthColormap -> Depth`
+- `preview -> StereoConfigController -> Stereo config annotations`
+- `keyboard input -> StereoConfigController.out_cfg -> StereoDepth.inputConfig`
+- `disparity -> ImageFilters -> ApplyDepthColormap -> Filtered disparity`
+- `preview + both disparity views -> Sync -> MessageDemux -> Visualizer`
+
+## Modification Guide
+
+- `Safe to change:` default confidence threshold, default median filter, overlay text, topic names
+- `Requires care:` runtime config compatibility, sync/demux topic wiring, and camera resolution/FPS consistency
+- `Likely to break if changed blindly:` adding unsupported runtime parameters or removing `setRuntimeModeSwitch(True)`
+
+## Common Adaptations
+
+- `To expose more stereo settings:` extend [utils/stereo_config_controller.py](utils/stereo_config_controller.py) with more key bindings and config mutations
+- `To remove the RGB preview:` keep the stereo branch and replace the current sync/display pattern
+- `To compare the impact of host-side stereo instead:` switch to [depth-measurement/stereo-on-host](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/stereo-on-host)
+- `To move into a calibration-oriented workflow:` switch to [depth-measurement/dynamic-calibration](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/dynamic-calibration)
 
 ## Constraints
 
-- Preserve the disparity dimensions and format across stereo updates. The temporal filter keeps buffers for the previous frame.
-- Sending a new filter chain clears temporal history. Selecting a row alone should leave it intact.
-- Host median filtering supports 3×3 and 5×5 kernels.
+- Host-side `ImageFilters` supports 3×3 and 5×5 median kernels. Sending a new chain resets temporal history.
+- The example assumes `CAM_A` for preview and `CAM_B/C` for stereo.
+- The stereo overlay is annotation-only; there is no persisted configuration UI beyond key presses.
+
+## Non-Obvious Repo Conventions
+
+- `Stereo config` is an annotation layer placed on the color stream.
+- Reuse `stereo.initialConfig`. A fresh config can reset RVC2 decimation and change the frame size while the temporal filter still holds the previous frame.
+- The depth view is based on colorized disparity, not raw depth.
 
 ## Related Examples
 
-- [WLS comparison](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/wls-filter)
-- [Host stereo matching](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/stereo-on-host)
+- [depth-measurement/stereo-on-host](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/stereo-on-host): use this when you need host-side stereo computation and comparison
+- [depth-measurement/dynamic-calibration](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/dynamic-calibration): use this when you need richer stereo control around calibration state
+- [depth-measurement/calc-spatial-on-host](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/calc-spatial-on-host): use this when the host-side work should be ROI spatial measurement
+- [depth-measurement/measurement-3d/rgbd-pointcloud](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/measurement-3d/rgbd-pointcloud): use this when the goal is RGBD fusion and point-cloud output
 
 ## Validation
 
-Disable all four filters and check that matching frames have identical disparity values. On RVC2, change a stereo setting with the temporal filter active and check that the frame size stays constant.
+- `Run:` `python3 main.py`
+- `Standalone run:` `oakctl app run .`
+- `Success looks like:` the Visualizer shows `Color`, `Depth`, `Filtered disparity`, and `Stereo config`, and pressing `k`, `l`, `,`, or `.` updates the overlay and depth behavior
+- `Filter check:` Reorder the filters, then disable all four and verify that matching frames have identical disparities.
+- `Common failure meaning:` the device lacks the expected camera topology, the stereo config path is not in runtime-switch mode, or the overlay/controller wiring is broken
