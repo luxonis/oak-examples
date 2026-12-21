@@ -13,6 +13,7 @@ import {
 	Label,
 	NormalText,
 	Progress,
+	Select,
 	SubLabel,
 	Switch,
 } from '@luxonis/ui-components';
@@ -29,7 +30,7 @@ import {
 	norm,
 } from './api.ts';
 
-export type Act = (action: Action, tagCm?: number) => void;
+export type Act = (action: Action, tagCm?: number, target?: string) => void;
 
 const GRAVITY = 9.80665;
 
@@ -167,7 +168,15 @@ const MOVES: [number, string, string][] = [
 	[64, 'Hold still', '2 s'],
 	[Number.POSITIVE_INFINITY, 'Press Stop', ''],
 ];
-const TAG_KEY = 'imu-calibration-tag-cm';
+const SIZE_KEY = 'imu-calibration-size-cm-';
+
+/** "charuco_24inch_13x7" -> "ChArUco 13x7, 24 inch monitor" */
+function targetName(target: string) {
+	if (target === 'aprilgrid') return 'AprilGrid 6x6, monitor';
+	const [, size, squares] =
+		target.match(/^charuco_(?:(\d+)inch_)?(\w+)$/) ?? [];
+	return `ChArUco ${squares}, ${size ? `${size} inch monitor` : 'printed'}`;
+}
 
 const clock = (seconds: number) =>
 	`${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -177,10 +186,14 @@ export function TargetCard({
 	message,
 	act,
 }: { motion: ImuState['motion']; message: string; act: Act }) {
+	const targetId = useId();
 	const [tag, setTag] = useState(
-		() => localStorage.getItem(TAG_KEY) ?? String(motion.tagCm ?? ''),
+		() =>
+			localStorage.getItem(SIZE_KEY + motion.target) ??
+			String(motion.tagCm ?? ''),
 	);
 	const tagCm = Number(tag);
+	const charuco = motion.target !== 'aprilgrid';
 	const tagValid = tagCm > 0;
 	// solving comes before recorded: a recording is being solved once it has stopped.
 	const phase = motion.recording
@@ -193,12 +206,27 @@ export function TargetCard({
 	const now = MOVES.findIndex(([until]) => motion.seconds < until);
 	const changeTag = (value: string) => {
 		setTag(value);
-		localStorage.setItem(TAG_KEY, value);
+		localStorage.setItem(SIZE_KEY + motion.target, value);
 	};
 	return (
 		<Panel title="Target">
 			<div className="flex flex-col gap-1">
-				<Label text="Target tag size" />
+				<label htmlFor={targetId}>
+					<Label text="Target" />
+				</label>
+				<Select
+					id={targetId}
+					items={motion.targets.map((value) => ({
+						value,
+						component: targetName(value),
+					}))}
+					value={motion.target}
+					disabled={phase !== 'idle'}
+					onChange={(target) => act('target', undefined, target)}
+				/>
+			</div>
+			<div className="flex flex-col gap-1">
+				<Label text={charuco ? 'Square size' : 'Target tag size'} />
 				<div className="imu-pair">
 					<div className="imu-unit">
 						<Input
@@ -206,7 +234,7 @@ export function TargetCard({
 							min="0.1"
 							step="any"
 							inputMode="decimal"
-							aria-label="Tag size in centimetres"
+							aria-label={`${charuco ? 'Square' : 'Tag'} size in centimetres`}
 							value={tag}
 							disabled={phase === 'recording' || phase === 'solving'}
 							onChange={(e) => changeTag(e.target.value)}
@@ -216,12 +244,20 @@ export function TargetCard({
 					<Button
 						variant="outline"
 						intent="active"
-						onClick={() => window.open('target.html', '_blank')}
+						onClick={() =>
+							window.open(`target.html?board=${motion.target}`, '_blank')
+						}
 					>
 						Open target
 					</Button>
 				</div>
-				<SubLabel text="Full screen (F11) on a flat monitor. Measure the outer edge of one black tag." />
+				<SubLabel
+					text={
+						charuco
+							? 'Print it, or show it full screen (F11) on a flat monitor. Measure the edge of one chessboard square.'
+							: 'Full screen (F11) on a flat monitor. Measure the outer edge of one black tag.'
+					}
+				/>
 			</div>
 			<div className="flex flex-col gap-1">
 				<Label text="Camera" />
@@ -270,13 +306,13 @@ export function TargetCard({
 			)}
 			{(phase === 'idle' || phase === 'recording') && (
 				<Label
-					color={motion.tagsSeen ? 'success' : 'warning'}
+					color={motion.cornersSeen ? 'success' : 'warning'}
 					text={
-						!motion.tagsSeen
+						!motion.cornersSeen
 							? 'Target not in view.'
 							: phase === 'recording'
-								? `Target in view: ${motion.tagsSeen} of 36 tags, ${motion.images} images recorded.`
-								: `Target in view: ${motion.tagsSeen} of 36 tags.`
+								? `Target in view: ${motion.cornersSeen} corners, ${motion.images} images recorded.`
+								: `Target in view: ${motion.cornersSeen} corners.`
 					}
 				/>
 			)}

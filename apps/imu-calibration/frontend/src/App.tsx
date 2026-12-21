@@ -97,8 +97,8 @@ function App() {
 		return () => window.clearInterval(id);
 	}, [connected, daiConnection]);
 
-	const act: Act = (action, tagCm) =>
-		callService(daiConnection, 'IMU Action', { action, tagCm });
+	const act: Act = (action, tagCm, target) =>
+		callService(daiConnection, 'IMU Action', { action, tagCm, target });
 
 	const stored = state && calibrated(rows, state.device.calibration);
 	const preview = state?.result ? calibrated(rows, state.result) : null;
@@ -138,6 +138,7 @@ function App() {
 					{step === 'poses' && <PoseCard state={state} act={act} />}
 					{step !== 'poses' && (
 						<TargetCard
+							key={state.motion.target}
 							motion={state.motion}
 							message={step === 'motion' ? state.message : ''}
 							act={act}

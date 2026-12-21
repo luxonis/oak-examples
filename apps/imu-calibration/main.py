@@ -102,7 +102,9 @@ with ExitStack() as stack:
         visualizer.registerService(
             "IMU Action",
             lambda request: calibrator.action(
-                str(request.get("action")), _positive(request.get("tagCm"))
+                str(request.get("action")),
+                _positive(request.get("tagCm")),
+                str(request.get("target", "")),
             ),
         )
 

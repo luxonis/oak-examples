@@ -79,7 +79,10 @@ export interface ImuState {
 	};
 	motion: {
 		socket: string;
-		tagsSeen: number;
+		/** aprilgrid, or a ChArUco board of DepthAI's calibrate.py such as charuco_11x8. */
+		target: string;
+		targets: string[];
+		cornersSeen: number;
 		recording: boolean;
 		recorded: boolean;
 		seconds: number;
@@ -108,7 +111,8 @@ export type Action =
 	| 'calibrate'
 	| 'record'
 	| 'redo'
-	| 'flash';
+	| 'flash'
+	| 'target';
 
 export function callService<T>(
 	connection: DAIConnection | null,

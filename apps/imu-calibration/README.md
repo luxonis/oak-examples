@@ -3,7 +3,7 @@
 Guided IMU calibration for OAK devices in two steps:
 
 1. **Six still poses** (the poses of the [Intel RealSense D435i IMU calibration](https://www.realsenseai.com/wp-content/uploads/2019/07/Intel_RealSense_Depth_D435i_IMU_Calibration.pdf)) calibrate the accelerometer and the gyroscope.
-2. **A target recording**: the camera films an AprilGrid shown on a monitor while you tilt and shift the device for about a minute. This measures how the IMU sits relative to the camera.
+2. **A target recording**: the camera films a target (an AprilGrid or one of the depthai `calibrate.py` ChArUco boards) on a monitor or printed, while you tilt and shift the device for about a minute. This measures how the IMU sits relative to the camera.
 
 The app previews the result on live data next to the calibration stored on the device, and flashes it to the device EEPROM only after you confirm.
 
@@ -24,7 +24,7 @@ The recording is solved in Python ([utils/camera_imu.py](utils/camera_imu.py)): 
 The header shows the step.
 
 1. **Poses.** Place the device as shown in the photo and press **Capture**; it must stay still for 4 s. A capture is rejected when the device moved or the pose repeats an earlier one. **Back** redoes the previous pose.
-2. **Target.** Press **Open target** and show it full screen (F11) on a flat monitor at full brightness. Measure the outer edge of one black tag with a ruler and enter it. Hold the device 0.5-1 m from the monitor until the card says "Target in view", then press **Start recording** and follow the list: hold still for 2 s, tilt it around all three axes and shift it in all directions for about a minute with the target always in view, briskly but smoothly, hold still for 2 s, press **Stop**. The result appears after a few seconds. **Calibrate again** solves the same recording with another tag size; **Record again** starts a new recording.
+2. **Target.** Pick the target: the AprilGrid, or a ChArUco board from depthai `calibrate.py` (the printed 11x8 board, or the monitor board for your screen size). Press **Open target** and show it full screen (F11) on a flat monitor at full brightness, or use the printed board. Measure the outer edge of one black tag (AprilGrid) or one black square (ChArUco) with a ruler and enter it; the size is remembered per target. Hold the device 0.5-1 m from the monitor until the card says "Target in view", then press **Start recording** and follow the list: hold still for 2 s, tilt it around all three axes and shift it in all directions for about a minute with the target always in view, briskly but smoothly, hold still for 2 s, press **Stop**. The result appears after a few seconds. **Calibrate again** solves the same recording with another size; **Record again** starts a new recording.
 3. **Flash.** Check the result: the target error should be well below 1 px and the IMU position plausible (the board design is shown next to it). Flashing is disabled when a check fails. Press **Flash**. The previous EEPROM calibration is backed up to a JSON file first; flashing only replaces the user calibration and the factory calibration stays on the device. After flashing, the stored and new curves in the charts coincide, and in the **3D view** the stored IMU frame moves to where the new one was.
 
 Every finished calibration is saved as `imu_calibration_<timestamp>.json` in the output directory, and the recording (target corners and IMU samples) as `imu_recording_<timestamp>.npz`. To solve a recording again on a computer, for example with another tag size: `python3 -m utils.camera_imu imu_recording_<timestamp>.npz <tag size in cm>`.
@@ -34,7 +34,7 @@ Every finished calibration is saved as `imu_calibration_<timestamp>.json` in the
 - **Top right: steps and view.** Poses, Target and Flash show where you are. **Live** and **3D view** switch the main area.
 - **Main area: live data.** The pose photo with live accelerometer and gyroscope charts, the camera alone while you record, and the camera with the charts on the result. After the result, the charts show the **stored** calibration (dashed) and the **new** one (solid) on the same samples.
 - **3D view.** The camera and IMU coordinate frames from the calibration stored on the device (x red, y green, z blue), in the frame of the recording camera, with the distance to each IMU. The new IMU frame is drawn dashed until it is flashed. Drag to turn, shift-drag to move, scroll to zoom; Reset, Top, Front and Side set the view.
-- **Right: one card per task.** The current pose; the target (tag size, camera with Start and Stop, a timer and the motion to make); Flash (result, the Flash button and the values to flash); the live check (mean `|g|` and gyroscope of the last second, stored next to new); chart switches; and the device with its stored calibration.
+- **Right: one card per task.** The current pose; the target (target choice, size, camera with Start and Stop, a timer and the motion to make); Flash (result, the Flash button and the values to flash); the live check (mean `|g|` and gyroscope of the last second, stored next to new); chart switches; and the device with its stored calibration.
 
 ## Usage
 

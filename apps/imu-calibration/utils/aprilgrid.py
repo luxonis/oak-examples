@@ -29,7 +29,7 @@ BORDER = 4  # px; corners closer to the image edge are dropped
 
 @dataclass(frozen=True)
 class Detection:
-    points: np.ndarray  # Nx3 target points in tag sizes
+    points: np.ndarray  # Nx3 target points in tag (or ChArUco square) sizes
     normalized: np.ndarray  # Nx2 undistorted image points on the plane z = 1
     target_to_camera: np.ndarray  # 4x4
 
@@ -155,7 +155,9 @@ class Detector:
         )
         refined = refined.reshape(-1, 2)
         close = np.linalg.norm(refined - predicted, axis=1) <= MAX_REFINE_MOVE
-        points, normalized = points[close], self.undistort(refined[close])
+        return self._fit(points[close], self.undistort(refined[close]))
+
+    def _fit(self, points: np.ndarray, normalized: np.ndarray) -> Optional[Detection]:
         pose = _pose(points, normalized)
         if pose is None:
             return None

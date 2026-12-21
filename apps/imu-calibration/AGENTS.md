@@ -2,7 +2,7 @@
 
 ## Summary
 
-This is the reference for guided on-device IMU calibration: six static poses give the accelerometer scale and bias and the gyroscope bias; a recording of an AprilGrid on a monitor while the device moves gives the IMU -> camera rotation, translation and time shift (a Python port of the Kalibr-style spline calibration of Luxonis Dynamic Calibration). It previews the result on live data, then flashes it after user confirmation.
+This is the reference for guided on-device IMU calibration: six static poses give the accelerometer scale and bias and the gyroscope bias; a recording of an AprilGrid or a depthai ChArUco board while the device moves gives the IMU -> camera rotation, translation and time shift (a Python port of the Kalibr-style spline calibration of Luxonis Dynamic Calibration). It previews the result on live data, then flashes it after user confirmation.
 
 ## Use This Example When
 
@@ -36,6 +36,7 @@ This is the reference for guided on-device IMU calibration: six static poses giv
 - [utils/calibrator_node.py](utils/calibrator_node.py): steps (poses, target recording, results), `state()` / `action()` service handlers, solve thread, report and flash
 - [utils/camera_imu.py](utils/camera_imu.py): camera-IMU spline calibration (Levenberg-Marquardt on the target corners and IMU samples)
 - [utils/aprilgrid.py](utils/aprilgrid.py): AprilGrid layout, printable image, detection and pose
+- [utils/charuco.py](utils/charuco.py): the depthai `calibrate.py` ChArUco boards, their images in `frontend/public/targets/`, detection
 - [utils/calibration.py](utils/calibration.py): poses, gravity-magnitude fit, `[Q|b]` for a given rotation, sanity checks
 - [utils/device_info.py](utils/device_info.py): calibration camera setup, device and stored-calibration summary, stored camera and IMU poses for the 3D view
 - [utils/board_config.py](utils/board_config.py): depthai-boards lookup and EEPROM fallback
@@ -48,9 +49,9 @@ This is the reference for guided on-device IMU calibration: six static poses giv
 
 - `IMU` streams RAW samples into the `ImuCalibrator` threaded host node; the calibration camera feeds it GRAY8 frames (non-blocking input) and goes through a `VideoEncoder` (H.264) to the `Camera` topic.
 - The frontend polls `IMU State` every 100 ms with `{since}` and gets the step, pose status, recording status, device info, result, and RAW samples newer than `since` (25 Hz, 10 s buffer).
-- Buttons call `IMU Action` with `capture`, `back`, `start` / `calibrate` (with `tagCm`), `stop`, `record`, `redo`, or `flash`.
+- Buttons call `IMU Action` with `capture`, `back`, `start` / `calibrate` (with `tagCm`), `stop`, `record`, `redo`, `flash`, or `target` (with `target`, one of `state.motion.targets`; only before a recording).
 - The steps follow the state: `poses` until six poses give a sane fit, then `motion`, then `results` once a recording is solved.
-- During `motion` every frame is searched for the grid with unit tag size; while recording, detections and RAW IMU samples are kept with device timestamps (exposure middle for frames). Stop starts `camera_imu.calibrate` in a thread, on the accelerometer corrected with the pose fit and the detections scaled to the tag size.
+- During `motion` every frame is searched for the chosen target with unit tag or square size; `cornersSeen` counts the corners found; while recording, detections and RAW IMU samples are kept with device timestamps (exposure middle for frames). Stop starts `camera_imu.calibrate` in a thread, on the accelerometer corrected with the pose fit and the detections scaled to the tag size.
 - `calibrate` follows Dynamic Calibration: time shift from the correlation of rotation speeds, rotation and gyroscope bias from the rotation rates (Kabsch), gravity from the mean force, then Levenberg-Marquardt over the body-pose spline (100 knots/s) with gravity, IMU -> camera pose, time shift and constant biases as border unknowns, eliminated with a Schur complement around a banded solve.
 - The flashed values are `R` and `t` from the recording, `Q = R diag(scale) R^T`, `b = -R (scale * offset)`, and gyro bias `-R @ mean(raw_gyro)` from the poses.
 - The frontend applies the stored calibration and the new result to the same RAW samples with `applyCalibration`, so stored vs new comparison never changes device state.
@@ -62,6 +63,7 @@ This is the reference for guided on-device IMU calibration: six static poses giv
 - Do not take `R` from the poses again: they line the camera up with gravity only in a flat, square enclosure. The pose fit uses gravity magnitudes only, so pose order and mirroring do not matter to it.
 - Do not enable the magnetometer: IMU packets come at the rate of the slowest enabled sensor, so it decimated the accelerometer and gyroscope (and at 200 Hz it stopped all IMU data on RVC4).
 - The target is Kalibr's 6x6 AprilGrid (36h11, two-cell border, tag 0 bottom left, gap 0.3 tag sizes). OpenCV's 36h11 bits are turned by half a turn against the printed tags, hence `_OPENCV_TO_GRID_CORNER`. Targets printed by Kalibr or shown by the Full System Calibration app work too.
+- The ChArUco boards are the ones in depthai `charuco_boards_user_calib/` plus the printed 11x8 default (DICT_4X4_1000, marker 0.75 squares). They use OpenCV's legacy layout: with the new layout, boards with an even row count give no corners.
 - Corners are refined from where the first pose puts them (`cornerSubPix`, 4 px window); without that the target error was 0.33 px instead of 0.20 px on simulated images.
 - Camera intrinsics come from EEPROM for the GRAY8 size, a power-of-two division of the sensor size, so the field of view is the calibrated one.
 - `setImuExtrinsics` rejects reflections; the Kabsch start and the updates keep det = +1.
@@ -80,6 +82,6 @@ This is the reference for guided on-device IMU calibration: six static poses giv
 ## Validation
 
 - `Run:` `cd frontend && npm ci && npm run build`, then `python3 main.py` (peripheral) or `oakctl app run .` (RVC4 standalone)
-- `Math self-checks:` `python3 -m utils.calibration` (poses of a camera mounted at an angle, with hand tilt) and `python3 -m utils.camera_imu` (simulated 25 s recording with a tilted IMU, time shift and biases; recovers the rotation to \< 0.05 deg, translation \< 2 mm, time shift \< 0.5 ms in about 5 s), `python3 -m utils.aprilgrid` (the shipped target image matches `render()`, and a warped grid is found with the right pose); `python3 -m utils.camera_imu <recording.npz> <tag cm>` solves a saved recording again
+- `Math self-checks:` `python3 -m utils.calibration` (poses of a camera mounted at an angle, with hand tilt) and `python3 -m utils.camera_imu` (simulated 25 s recording with a tilted IMU, time shift and biases; recovers the rotation to \< 0.05 deg, translation \< 2 mm, time shift \< 0.5 ms in about 5 s), `python3 -m utils.aprilgrid` (the shipped target image matches `render()`, and a warped grid is found with the right pose), `python3 -m utils.charuco` (shipped board images match `render()`, `--write` regenerates them; warped boards are found with the right pose); `python3 -m utils.camera_imu <recording.npz> <tag cm>` solves a saved recording again
 - `Success looks like:` the page shows the pose photo, moving IMU charts, and a filled device panel; captures advance through six poses; the target card says "Target in view"; after Stop the result shows a target error well below 1 px and a plausible IMU position; with the device still, the new `|g|` is about 9.81 m/s² at any orientation and the new gyro means are about 0
 - `Common failure meaning:` "Waiting for IMU data" for more than 10 s means the IMU is not streaming; "Wrong orientation" means the pose repeats an earlier one; "too few images" means the target was not in view; a large target error usually means a wrong tag size (fix it and press Calibrate again) or a window resized after measuring

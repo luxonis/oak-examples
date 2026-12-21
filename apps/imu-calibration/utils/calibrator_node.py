@@ -14,6 +14,7 @@ from scipy.spatial.transform import Rotation
 
 from utils import camera_imu
 from utils.aprilgrid import Detection, Detector
+from utils.charuco import BOARDS, CharucoDetector
 from utils.board_config import ImuMounting
 from utils.calibration import POSES, Intrinsics, fit_intrinsics, orientation_error
 from utils.device_info import CameraSetup, read_device_info
@@ -28,6 +29,8 @@ GRAPH_WINDOW = 250  # graph samples kept (10 s)
 SETTLE = timedelta(seconds=0.5)
 MAX_ACCEL_STD = 0.25  # m/s^2; above this the device moved during the capture
 MIN_SAMPLES = 50
+# Targets the user can pick: the AprilGrid, and the ChArUco boards of DepthAI's calibrate.py.
+TARGETS = ["aprilgrid", *BOARDS]
 MAX_RECORDING_SECONDS = 180.0
 MAX_REPROJECTION_PX = 1.0  # mean; above it the target or the intrinsics do not fit
 # Distance to the board design above which the user is warned.
@@ -65,7 +68,8 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
         self._graph: deque = deque(maxlen=GRAPH_WINDOW)
         self._packets = 0
         self._graph_time: Optional[timedelta] = None
-        self._tags_seen = 0
+        self._corners_seen = 0
+        self._target = TARGETS[0]
         # Lets the frontend tell a backend restart from a stale reply.
         self._session = int(time.time())
         self._reset()
@@ -85,7 +89,7 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
         self._device = device
         self._mounting = mounting
         self._camera = camera
-        self._detector = Detector(camera.matrix, camera.distortion, camera.fisheye)
+        self._detector = self._detector_for(self._target)
         self._output_dir = output_dir
         self._capture_duration = timedelta(seconds=capture_seconds)
         self._device_info = read_device_info(device, mounting, camera.socket)
@@ -128,12 +132,15 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
         if self._step() != "motion" or self._solving:
             return
         # Outside the lock: it takes a few ms.
-        detection = self._detector.detect(frame.getFrame())
+        detector = self._detector
+        detection = detector.detect(frame.getFrame())
         stamp = frame.getTimestampDevice(
             dai.CameraExposureOffset.MIDDLE
         ).total_seconds()
         with self._lock:
-            self._tags_seen = 0 if detection is None else len(detection.points) // 4
+            if detector is not self._detector:  # the target changed meanwhile
+                return
+            self._corners_seen = 0 if detection is None else len(detection.points)
             recording = self._recording
             if recording and recording.end is None and detection is not None:
                 recording.detections.append((stamp, detection))
@@ -211,7 +218,9 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
                 },
                 "motion": {
                     "socket": self._camera.socket.name,
-                    "tagsSeen": self._tags_seen,
+                    "target": self._target,
+                    "targets": TARGETS,
+                    "cornersSeen": self._corners_seen,
                     "recording": bool(recording and recording.end is None),
                     "recorded": bool(recording and recording.end is not None),
                     "seconds": _duration(recording),
@@ -225,7 +234,17 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
                 "result": self._result and {**self._result, "flashed": self._flashed},
             }
 
-    def action(self, name: str, tag_cm: Optional[float] = None) -> dict:
+    def _detector_for(self, target: str) -> Detector:
+        camera = self._camera
+        if target in BOARDS:
+            return CharucoDetector(
+                camera.matrix, camera.distortion, camera.fisheye, target
+            )
+        return Detector(camera.matrix, camera.distortion, camera.fisheye)
+
+    def action(
+        self, name: str, tag_cm: Optional[float] = None, target: str = ""
+    ) -> dict:
         with self._lock:
             step = self._step()
             recording = self._recording
@@ -251,6 +270,15 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
                 self._accel_means.pop()
                 self._gyro_means.pop()
                 self._message = ""
+            elif (
+                name == "target"
+                and step == "motion"
+                and recording is None
+                and target in TARGETS
+            ):
+                # Only before recording: a recording's detections belong to its target.
+                self._target, self._corners_seen = target, 0
+                self._detector = self._detector_for(target)
             elif name == "start" and step == "motion" and not busy and tag_cm:
                 self._message = ""
                 self._tag_cm = float(tag_cm)
@@ -373,7 +401,7 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
         if motion.reprojection_px > MAX_REPROJECTION_PX:
             problems.append(
                 f"The target corners are {motion.reprojection_px:.2f} px off on average. "
-                "Check the tag size and record again with smoother motion."
+                "Check the tag or square size and record again with smoother motion."
             )
         translation_cm = 100 * motion.translation
         design_cm = np.asarray(self._mounting.spec_translation_cm, dtype=float)
@@ -409,6 +437,7 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
             "accelerometer": accelerometer.tolist(),
             "gyroscope": gyroscope.tolist(),
             "accelFitError": intrinsics.fit_error,
+            "target": self._target,
             "tagCm": self._tag_cm,
             "problems": problems,
             "warnings": warnings,
@@ -419,7 +448,8 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
         stamp = f"{datetime.now():%Y%m%d_%H%M%S}"
         path = self._output_dir / f"imu_calibration_{stamp}.json"
         path.write_text(json.dumps(report, indent=2))
-        # The recording itself, to solve it again offline (tag size 1: scale by tagCm / 100).
+        # The recording itself, to solve it again offline (points in tags or squares:
+        # scale by tagCm / 100).
         np.savez_compressed(
             self._output_dir / f"imu_recording_{stamp}.npz",
             gyro=np.asarray(recording.gyro),
