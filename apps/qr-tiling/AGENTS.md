@@ -64,7 +64,7 @@ This is the reference for high-resolution tiled QR detection with runtime tiling
 
 - A parsing NN runs QR detection per tile.
 
-- `Align` maps tile detections to high-resolution RGB before collection and merging. Native `ImgDetectionsFilter` uses `suppressWithinInputs` to remove duplicates in the merged message before optional decoding.
+- `Align` maps tile detections to high-resolution RGB before merging. `MergeImgDetections` groups aligned tiles by frame timestamp because the number of tiles can change at runtime. Native `ImgDetectionsFilter` uses `suppressWithinInputs` to remove duplicates in the merged message before optional decoding.
 
 - `PipelineHealthMonitor` feeds safe FPS targets back into the controller as tile count changes. The entrypoint enables pipeline debugging in both modes so the monitor can read node state.
 
@@ -72,8 +72,8 @@ This is the reference for high-resolution tiled QR detection with runtime tiling
 
 ## Data Flow
 
-- `RGB high-res -> Tiling -> FrameCropper -> QR detector NN -> Align -> collected detections`
-- `collected detections -> merge -> NMS -> QRDecoder -> Visualizations`
+- `RGB high-res -> Tiling -> FrameCropper -> QR detector NN -> Align -> aligned detections`
+- `aligned detections -> merge by timestamp -> NMS -> QRDecoder -> Visualizations`
 - `RGB display -> TileGridOverlay -> VideoEncoder -> Video`
 - `pipeline health -> FPSController target_fps`
 - `frontend services -> tiling config / decode state -> backend`

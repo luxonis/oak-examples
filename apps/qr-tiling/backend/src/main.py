@@ -7,7 +7,6 @@ import depthai as dai
 from depthai_nodes.runtime import serve_frontend
 from depthai_nodes.node import (
     FrameCropper,
-    MessageCollector,
     ParsingNeuralNetwork,
 )
 from tiling import Tiling, TileGridOverlay
@@ -111,18 +110,12 @@ with serve_frontend(
         nn.out.link(detections_in_display_space.input)
         fps_controller.rgb_nn.link(detections_in_display_space.inputAlignTo)
 
-        collected_detections = pipeline.create(MessageCollector).build(
-            inputData=detections_in_display_space.outputAligned,
-            cameraFps=300000,
-        )
-        logger.debug(f"collected_detections ID: {collected_detections.id=}")
-
         logger.debug(
             f"detections_in_display_space ID: {detections_in_display_space.id=}"
         )
 
         merged_detections = pipeline.create(MergeImgDetections).build(
-            input=collected_detections.out
+            input=detections_in_display_space.outputAligned
         )
         logger.debug(f"merged_detections ID: {merged_detections.id=}")
 
