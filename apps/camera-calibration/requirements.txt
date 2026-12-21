@@ -1,0 +1,3 @@
+depthai==3.12.1
+numpy
+opencv-contrib-python

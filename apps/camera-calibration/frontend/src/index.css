@@ -1,0 +1,399 @@
+@import "tailwindcss";
+
+@source "./**/*.{ts,tsx}";
+
+/*
+ * Shared page layout for the oak-examples frontends; keep this block identical in every
+ * frontend (scripts/check_frontends.py enforces it). The Luxonis libraries load their own
+ * copies of Tailwind's utilities after this file, so a responsive class such as md:flex-row
+ * loses to their .flex-col. Layout that changes with the screen width is plain CSS here.
+ */
+.app-page {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	min-height: 100vh;
+	padding: 1rem;
+}
+
+.app-header {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1rem;
+	justify-content: space-between;
+}
+
+.app-status {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.app-main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 1rem;
+	min-height: 0;
+}
+
+.app-streams {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	height: clamp(16rem, 75vw, 60vh);
+	min-width: 0;
+	position: relative;
+}
+
+.app-streams-fit {
+	height: auto;
+}
+
+.app-streams-fit > * {
+	flex-shrink: 0;
+}
+
+.app-viewer {
+	aspect-ratio: 16 / 9;
+	display: flex;
+	flex-direction: column;
+	max-height: 70vh;
+	min-width: 0;
+	position: relative;
+}
+
+.app-side {
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: 1rem;
+	width: 100%;
+}
+
+.app-side > * {
+	flex-shrink: 0;
+}
+
+.app-loading {
+	border: 1px solid var(--lux-border);
+	border-radius: var(--lux-radius-lg);
+	flex: 1;
+	justify-content: center;
+	padding: 1.5rem;
+	text-align: center;
+}
+
+.app-steps {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	list-style: decimal;
+	padding-left: 1.25rem;
+}
+
+.app-steps ::marker {
+	color: var(--lux-muted-foreground);
+	font-size: 0.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.app-loading * {
+		animation: none;
+	}
+}
+
+@media (min-width: 48rem) {
+	.app-page {
+		height: 100vh;
+	}
+
+	.app-main {
+		flex-direction: row;
+	}
+
+	.app-streams {
+		flex: 1;
+		height: auto;
+	}
+
+	.app-streams-below {
+		overflow-y: auto;
+	}
+
+	.app-side {
+		overflow-y: auto;
+		width: 24rem;
+	}
+}
+
+/* App-specific styles */
+.app-header {
+	justify-content: flex-start;
+}
+
+.app-header .app-status {
+	display: contents;
+}
+
+.cam-logo {
+	flex: none;
+	order: -1;
+}
+
+.cam-status {
+	margin-left: auto;
+}
+
+.cam-status,
+.cam-view {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem;
+}
+
+.cam-view {
+	gap: 0.25rem;
+}
+
+.cam-steps {
+	align-items: center;
+	display: flex;
+	gap: 0.75rem;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.cam-steps li {
+	align-items: center;
+	display: flex;
+	gap: 0.75rem;
+}
+
+.cam-steps li + li::before {
+	color: var(--lux-muted-foreground);
+	content: "\203A";
+}
+
+.cam-steps li[aria-current="step"] > * {
+	border-bottom: 2px solid var(--lux-primary);
+}
+
+/* Setup workspace: live camera streams on top, editable board config below. */
+.cam-setup-main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 1rem;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.cam-setup-streams {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 14rem;
+	min-width: 0;
+	position: relative;
+}
+
+.cam-setup-board {
+	flex: 1;
+	min-height: 14rem;
+	overflow-y: auto;
+}
+
+/* Capture workspace: full streams when using a printed board, or screen ChArUco target + bottom streams strip. */
+.cam-capture-streams {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	min-width: 0;
+	position: relative;
+}
+
+.cam-screen-capture {
+	display: grid;
+	flex: 1;
+	gap: 0.75rem;
+	grid-template-rows: minmax(0, 1fr) 15rem;
+	min-height: 0;
+}
+
+.cam-target-stage {
+	align-items: center;
+	background: var(--lux-background);
+	border: 1px solid var(--lux-border);
+	border-radius: var(--lux-radius-lg);
+	display: flex;
+	justify-content: center;
+	min-height: 0;
+	overflow: hidden;
+	padding: 0.75rem;
+}
+
+.cam-target-stage img {
+	height: 100%;
+	image-rendering: pixelated;
+	object-fit: contain;
+	width: 100%;
+}
+
+.cam-streams-strip {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	min-width: 0;
+	position: relative;
+}
+
+/* Results & Processing */
+.cam-results-main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 1rem;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.cam-results-main > * {
+	flex-shrink: 0;
+}
+
+.cam-path {
+	overflow-wrap: anywhere;
+}
+
+.cam-processing-main {
+	align-items: center;
+	display: flex;
+	flex: 1;
+	justify-content: center;
+	min-height: 0;
+}
+
+.cam-processing-card {
+	max-width: 32rem;
+	width: 100%;
+}
+
+.cam-rectified-img {
+	border: 1px solid var(--lux-border);
+	border-radius: var(--lux-radius-md);
+	height: auto;
+	max-height: 28rem;
+	object-fit: contain;
+	width: 100%;
+}
+
+.cam-preview-thumb {
+	background: var(--lux-background);
+	border: 1px solid var(--lux-border);
+	border-radius: var(--lux-radius-md);
+	image-rendering: pixelated;
+	max-height: 12rem;
+	object-fit: contain;
+	padding: 0.35rem;
+	width: 100%;
+}
+
+.cam-table {
+	border-collapse: collapse;
+	width: 100%;
+}
+
+.cam-table th,
+.cam-table td {
+	padding: 0.4rem 0.5rem;
+	text-align: left;
+	vertical-align: middle;
+}
+
+.cam-table tbody tr {
+	border-top: 1px solid var(--lux-border);
+}
+
+.cam-unit {
+	align-items: center;
+	display: flex;
+	gap: 0.5rem;
+}
+
+.cam-pair-btn {
+	align-items: center;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: var(--lux-radius-md);
+	cursor: pointer;
+	display: flex;
+	gap: 0.5rem;
+	padding: 0.35rem 0.5rem;
+	text-align: left;
+	width: 100%;
+}
+
+.cam-pair-btn:hover,
+.cam-pair-btn[data-active="true"] {
+	background: var(--lux-muted);
+	border-color: var(--lux-border);
+}
+
+.cam-dot {
+	border-radius: 50%;
+	flex-shrink: 0;
+	height: 0.55rem;
+	width: 0.55rem;
+}
+
+.cam-dot-ok {
+	background: var(--lux-success);
+}
+
+.cam-dot-warn {
+	background: var(--lux-warning);
+}
+
+.cam-dot-muted {
+	background: var(--lux-muted-foreground);
+}
+
+.cam-grid-2 {
+	display: grid;
+	gap: 0.5rem;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cam-grid-5 {
+	display: grid;
+	gap: 0.5rem;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.cam-rig {
+	cursor: grab;
+	touch-action: none;
+}
+
+.cam-rig-hint {
+	bottom: 0.75rem;
+	left: 1rem;
+	position: absolute;
+}
+
+@media (max-width: 48rem) {
+	.cam-rig-card,
+	.cam-target-stage {
+		height: clamp(16rem, 75vw, 60vh);
+	}
+
+	.cam-screen-capture {
+		grid-template-rows: clamp(16rem, 65vw, 50vh) 14rem;
+	}
+}
