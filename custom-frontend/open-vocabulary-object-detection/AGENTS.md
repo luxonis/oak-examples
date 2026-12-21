@@ -121,6 +121,8 @@ This is the strongest custom-frontend reference in the repository for open-vocab
 
 - `Peripheral run:` build with `npm ci && npm run build` in `frontend`, install backend requirements, then run `python backend/src/main.py --device <DEVICE_IP>` from this example directory. Open `http://localhost:8082`.
 
+- With YOLO-World INT8, switch from `person` to `chair, person`. A person in view should keep the `person` label.
+
 - `Frontend options:` `--frontend-dir` selects the build directory; `--no-frontend` uses a separate frontend server.
 
 - `Run:` `oakctl app run .`
