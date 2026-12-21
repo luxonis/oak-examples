@@ -7,7 +7,6 @@ import depthai as dai
 from depthai_nodes.runtime import serve_frontend
 from depthai_nodes.node import (
     FrameCropper,
-    ImgDetectionsFilter,
     MessageCollector,
     ParsingNeuralNetwork,
 )
@@ -127,14 +126,15 @@ with serve_frontend(
         )
         logger.debug(f"merged_detections ID: {merged_detections.id=}")
 
-        filtered_detections = (
-            pipeline.create(ImgDetectionsFilter)
-            .useNms(
-                confThresh=0.3,
-                iouThresh=0.2,
-            )
-            .build(input=merged_detections.out)
-        )
+        filtered_detections = pipeline.create(dai.node.ImgDetectionsFilter)
+        filtered_detections.setRunOnHost(True)
+        nms = filtered_detections.initialConfig
+        nms.minConfidence = 0.3
+        nms.overlapMode = dai.ImgDetectionsFilterConfig.OverlapMode.NMS
+        nms.overlapIouThreshold = 0.2
+        nms.suppressWithinInputs = True
+        nms.sortByConfidence = True
+        merged_detections.out.link(filtered_detections.inputs["tiles"])
         logger.debug(f"filtered_detections ID: {filtered_detections.id=}")
 
         qr_decoder = pipeline.create(QRDecoder).build(

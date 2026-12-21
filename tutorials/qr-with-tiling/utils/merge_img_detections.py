@@ -16,35 +16,18 @@ class MergeImgDetections(BaseHostNode):
             raise TypeError(f"Expected GatheredData, got {type(msg)}")
 
         merged = dai.ImgDetections()
+        transformation = msg.reference_data.getTransformation()
         detections = []
         for item in msg.items:
             if not isinstance(item, dai.ImgDetections):
                 raise TypeError(
                     f"Expected GatheredData items to be dai.ImgDetections, got {type(item)}"
                 )
-            detections.extend(
-                item.transformTo(msg.reference_data.getTransformation()).detections
-            )
+            detections.extend(item.transformTo(transformation).detections)
 
         merged.setSequenceNum(msg.reference_data.getSequenceNum())
         merged.setTimestamp(msg.reference_data.getTimestamp())
         merged.setTimestampDevice(msg.reference_data.getTimestampDevice())
-
-        if hasattr(msg.reference_data, "getTransformation"):
-            transformation = msg.reference_data.getTransformation()
-            if transformation is not None:
-                width, height = transformation.getSize()
-                # Update axis-aligned bounds while preserving the rotated rectangle.
-                for detection in detections:
-                    rect = detection.getBoundingBox().denormalize(width, height)
-                    xmin, ymin, xmax, ymax = rect.getOuterRect()
-                    detection.xmin, detection.ymin, detection.xmax, detection.ymax = (
-                        xmin / width,
-                        ymin / height,
-                        xmax / width,
-                        ymax / height,
-                    )
-                merged.setTransformation(transformation)
-
+        merged.setTransformation(transformation)
         merged.detections = detections
         self.out.send(merged)

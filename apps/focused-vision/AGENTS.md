@@ -54,7 +54,7 @@ This example is the best RVC4 reference for preserving detail when the target ob
 
 - The 2-stage branch runs person detection, crops a high-resolution person region, runs face detection, then aligns face detections to high-resolution RGB.
 
-- The tiling branch slices the high-resolution image into overlapping tiles, runs face detection on each tile, aligns and merges detections, and crops the largest face result.
+- The tiling branch slices the high-resolution image into overlapping tiles, runs face detection on each tile, and merges aligned detections into a single message. Native `ImgDetectionsFilter` runs NMS with `suppressWithinInputs` before `PickLargestBbox` selects the largest remaining face.
 
 - Custom host nodes provide black fallback frames when no detections exist so the comparison layout remains stable.
 

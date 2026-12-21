@@ -29,19 +29,7 @@ class MergeImgDetections(BaseHostNode):
         merged.setTimestampDevice(msg.getTimestampDevice())
 
         if msg.items:
-            transformation = msg.items[0].getTransformation()
-            width, height = transformation.getSize()
-            # Update axis-aligned bounds while preserving the rotated rectangle.
-            for detection in detections:
-                rect = detection.getBoundingBox().denormalize(width, height)
-                xmin, ymin, xmax, ymax = rect.getOuterRect()
-                detection.xmin, detection.ymin, detection.xmax, detection.ymax = (
-                    xmin / width,
-                    ymin / height,
-                    xmax / width,
-                    ymax / height,
-                )
-            merged.setTransformation(transformation)
+            merged.setTransformation(msg.items[0].getTransformation())
 
         merged.detections = detections
         self.out.send(merged)
