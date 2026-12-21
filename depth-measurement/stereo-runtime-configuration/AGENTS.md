@@ -2,7 +2,7 @@
 
 ## Summary
 
-This is the simplest runtime stereo-parameter tuning example in the repo. Use it when you need to change `StereoDepth` settings live from the host and visualize the effect immediately in the DepthAI Visualizer.
+Tune StereoDepth and reorder a native ImageFilters chain at runtime. Compare the original and filtered disparity streams in the DepthAI Visualizer.
 
 ## Use This Example When
 
@@ -13,10 +13,9 @@ This is the simplest runtime stereo-parameter tuning example in the repo. Use it
 
 ## Do Not Use This Example When
 
-- You need host-side disparity computation or quality comparison.
+- You need to compute stereo correspondence on the host.
 - You need spatial ROI measurement or point clouds.
 - You need ToF.
-- You need a broader stereo tuning surface than the three parameters exposed here.
 
 ## Quick Facts
 
@@ -29,7 +28,7 @@ This is the simplest runtime stereo-parameter tuning example in the repo. Use it
 - `Runs on:` devices with `CAM_A`, `CAM_B`, and `CAM_C`
 - `Requires:` stereo mono pair plus RGB preview camera
 - `Input:` RGB preview from `CAM_A`, stereo pair from `CAM_B/C`, and keyboard commands
-- `Output:` `Color`, `Depth`, and `Stereo config`
+- `Output:` `Color`, `Depth`, `Filtered disparity`, and `Stereo config`
 - `Models:` none
 - `Visualizer / UI:` DepthAI Visualizer via `dai.RemoteConnection`
 
@@ -38,6 +37,7 @@ This is the simplest runtime stereo-parameter tuning example in the repo. Use it
 - [README.md](README.md): key controls and runtime behavior
 - [main.py](main.py): pipeline layout, sync/demux setup, and live config wiring
 - [utils/stereo_config_controller.py](utils/stereo_config_controller.py): the host node that owns config state and overlay text
+- [utils/filter_chain.py](utils/filter_chain.py) holds the filter order, settings and selection.
 - [utils/arguments.py](utils/arguments.py): CLI surface
 - [oakapp.toml](oakapp.toml): packaging path
 
@@ -47,10 +47,11 @@ This is the simplest runtime stereo-parameter tuning example in the repo. Use it
 - `CAM_B` and `CAM_C` feed `StereoDepth`.
 - `StereoDepth.setRuntimeModeSwitch(True)` enables live configuration updates.
 - The custom [utils/stereo_config_controller.py](utils/stereo_config_controller.py) host node:
-  - stores the current stereo config object
+  - reuses `stereo.initialConfig` to preserve the disparity grid during runtime changes
   - sends updated config messages to `stereo.inputConfig`
+  - sends complete configurations to `ImageFilters.inputConfig` when a setting or order changes
   - emits overlay annotations describing the live settings
-- A `Sync` plus `MessageDemux` branch keeps the color preview and depth preview aligned for display.
+- Host-side `Sync` and `MessageDemux` keep the color preview and both disparity views aligned for display.
 
 ## Data Flow
 
@@ -58,7 +59,8 @@ This is the simplest runtime stereo-parameter tuning example in the repo. Use it
 - `CAM_B/C -> StereoDepth -> disparity -> ApplyDepthColormap -> Depth`
 - `preview -> StereoConfigController -> Stereo config annotations`
 - `keyboard input -> StereoConfigController.out_cfg -> StereoDepth.inputConfig`
-- `preview + depth -> Sync -> MessageDemux -> Color + Depth topics`
+- `disparity -> ImageFilters -> ApplyDepthColormap -> Filtered disparity`
+- `preview + both disparity views -> Sync -> MessageDemux -> Visualizer`
 
 ## Modification Guide
 
@@ -75,7 +77,8 @@ This is the simplest runtime stereo-parameter tuning example in the repo. Use it
 
 ## Constraints
 
-- The current controller only exposes confidence threshold, median filter, and left-right check.
+- Keep the disparity size and format fixed. A fresh StereoDepthConfig can reset RVC2 decimation while the temporal filter still holds buffers for the previous grid.
+- Host ImageFilters supports 3×3 and 5×5 median kernels. The upstream StereoDepth median setting is independent. A complete filter configuration resets temporal history.
 - The example assumes `CAM_A` for preview and `CAM_B/C` for stereo.
 - The stereo overlay is annotation-only; there is no persisted configuration UI beyond key presses.
 
@@ -96,5 +99,6 @@ This is the simplest runtime stereo-parameter tuning example in the repo. Use it
 
 - `Run:` `python3 main.py`
 - `Standalone run:` `oakctl app run .`
-- `Success looks like:` the Visualizer shows `Color`, `Depth`, and `Stereo config`, and pressing `k`, `l`, `,`, or `.` updates the overlay and depth behavior
+- `Success looks like:` the Visualizer shows `Color`, `Depth`, `Filtered disparity`, and `Stereo config`, and pressing `k`, `l`, `,`, or `.` updates the overlay and depth behavior
+- Select a filter with `1`–`4`, cycle it with `f`, and move it with `[` or `]`. Disable all four and verify identical disparities.
 - `Common failure meaning:` the device lacks the expected camera topology, the stereo config path is not in runtime-switch mode, or the overlay/controller wiring is broken

@@ -1,6 +1,6 @@
 # Stereo Runtime Configuration
 
-This example showcases, how to reconfigure the [StereoDepth](https://docs.luxonis.com/software-v3/depthai/depthai-components/nodes/stereo_depth/) node during runtime. It shows a preview of the depth map and allows you to change the stereo depth settings using your keyboard.
+Tune [StereoDepth](https://docs.luxonis.com/software-v3/depthai/depthai-components/nodes/stereo_depth/) while the camera streams. Compare the stereo disparity in **Depth** with **Filtered disparity** after a second, adjustable ImageFilters chain. The color preview shows the current settings.
 
 ## Demo
 
@@ -23,12 +23,27 @@ Here is a list of all available parameters:
 
 To change the stereo depth settings, use the following keys:
 
-| Key | Description                     |
-| --- | ------------------------------- |
-| `k` | Change median filtering mode    |
-| `l` | Enable/disable left-right check |
-| `.` | Increase confidence threshold   |
-| `,` | Decrease confidence threshold   |
+| Key | Description                         |
+| --- | ----------------------------------- |
+| `k` | Cycle the StereoDepth median kernel |
+| `l` | Enable/disable left-right check     |
+| `.` | Increase confidence threshold       |
+| `,` | Decrease confidence threshold       |
+
+### Tune the ImageFilters chain
+
+Select a row in the color overlay with **1–4**. Press **f** to cycle its setting, including off. Use **\[** or **\]** to move the selected filter earlier or later. Each edit starts a new chain and clears temporal history.
+
+| Filter   | Settings                   | What to look for                                            |
+| -------- | -------------------------- | ----------------------------------------------------------- |
+| Speckle  | 50 pixels, 150 pixels, off | Small isolated regions disappear                            |
+| Temporal | Alpha 0.7, 0.3, off        | Lower alpha smooths more across frames and can leave trails |
+| Spatial  | 1 pass, 2 passes, off      | Smoother surfaces near depth edges                          |
+| Median   | 3×3, 5×5, off              | Larger kernels remove more isolated noise and fine detail   |
+
+Start with a stationary object in front of a wall. Move it sideways and watch the boundary. Turn off all four filters to check that the two disparity views match. The **k** key still controls the upstream stereo median filter, which affects both views. The previews use separate percentile-based color scales, so compare edges and motion rather than exact colors.
+
+ImageFilters runs on the host CPU in peripheral mode and the camera CPU in standalone mode.
 
 ## Peripheral Mode
 

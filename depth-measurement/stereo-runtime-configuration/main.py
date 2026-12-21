@@ -38,21 +38,35 @@ with dai.Pipeline(device) as pipeline:
     stereo.initialConfig.setSubpixelFractionalBits(3)
     stereo.initialConfig.setMedianFilter(dai.MedianFilter.KERNEL_7x7)
 
-    stereo_controller = pipeline.create(StereoConfigController).build(preview=preview)
+    stereo_controller = pipeline.create(StereoConfigController).build(
+        preview, stereo.initialConfig
+    )
     stereo_controller.out_cfg.link(stereo.inputConfig)
 
     depth_color = pipeline.create(ApplyDepthColormap).build(stereo.disparity)
     depth_color.setColormap(cv2.COLORMAP_JET)
 
+    filters = pipeline.create(dai.node.ImageFilters)
+    filters.setRunOnHost(True)
+    filters.initialConfig.filterParams = stereo_controller.filters.config().filterParams
+    stereo.disparity.link(filters.input)
+    stereo_controller.out_filters.link(filters.inputConfig)
+    filtered = pipeline.create(ApplyDepthColormap).build(filters.output)
+    filtered.setColormap(cv2.COLORMAP_JET)
+
     sync = pipeline.create(dai.node.Sync)
+    sync.setRunOnHost(True)
+    filtered.out.link(sync.inputs["filtered"])
     depth_color.out.link(sync.inputs["disparity"])
     preview.link(sync.inputs["preview"])
 
     demux = pipeline.create(dai.node.MessageDemux)
+    demux.setRunOnHost(True)
     sync.out.link(demux.input)
 
     visualizer.addTopic("Color", demux.outputs["preview"], "color")
     visualizer.addTopic("Depth", demux.outputs["disparity"], "depth")
+    visualizer.addTopic("Filtered disparity", demux.outputs["filtered"], "filtered")
     visualizer.addTopic("Stereo config", stereo_controller.out_annotations, "color")
 
     logger.info("Pipeline created.")

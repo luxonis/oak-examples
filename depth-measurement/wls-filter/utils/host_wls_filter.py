@@ -54,16 +54,12 @@ class WLSFilter(dai.node.HostNode):
         super().__init__()
         self._filter_window = Filter(_lambda=8000, _sigma=1.5)
 
-        self.depth_frame = self.createOutput(
-            possibleDatatypes=[
-                dai.Node.DatatypeHierarchy(dai.DatatypeEnum.ImgFrame, True)
-            ]
-        )
-        self.filtered_disp = self.createOutput(
-            possibleDatatypes=[
-                dai.Node.DatatypeHierarchy(dai.DatatypeEnum.ImgFrame, True)
-            ]
-        )
+        image_type = [dai.Node.DatatypeHierarchy(dai.DatatypeEnum.ImgFrame, True)]
+        self.depth_frame = self.createOutput(possibleDatatypes=image_type)
+        self.filtered_disp = self.createOutput(possibleDatatypes=image_type)
+        self.input_color = self.createOutput(possibleDatatypes=image_type)
+        self.wls_color = self.createOutput(possibleDatatypes=image_type)
+        self.native_color = self.createOutput(possibleDatatypes=image_type)
         self.annotations = self.createOutput(
             possibleDatatypes=[
                 dai.Node.DatatypeHierarchy(dai.DatatypeEnum.ImgAnnotations, True)
@@ -74,17 +70,22 @@ class WLSFilter(dai.node.HostNode):
         self,
         disparity: dai.Node.Output,
         rectified_right: dai.Node.Output,
+        native_disparity: dai.Node.Output,
         max_disparity: float,
         baseline_mm: float,
         disparity_scale: float,
     ) -> "WLSFilter":
-        self.link_args(disparity, rectified_right)
+        self.link_args(disparity, rectified_right, native_disparity)
         self._disp_multiplier = 255 / max_disparity
         self._baseline = baseline_mm
         self._disparity_scale = disparity_scale
         return self
 
-    def process(self, disparity: dai.ImgFrame, right: dai.ImgFrame) -> None:
+    def process(
+        self, disparity: dai.ImgFrame, right: dai.ImgFrame, native: dai.ImgFrame
+    ) -> None:
+        if disparity.getSequenceNum() != native.getSequenceNum():
+            return
         disparity_frame = disparity.getFrame()
         right_frame = right.getFrame()
         focal = disparity.getTransformation().getIntrinsicMatrix()[0][0]
@@ -94,7 +95,25 @@ class WLSFilter(dai.node.HostNode):
         filteredDisp, depthFrame = self._filter_window.filter(
             disparity_frame, right_frame, depthScaleFactor
         )
-        filteredDisp = (filteredDisp * self._disp_multiplier).astype(np.uint8)
+        # One fixed scale keeps the colors comparable across all three views.
+        for output, values in (
+            (self.input_color, disparity_frame),
+            (self.native_color, native.getFrame()),
+            (self.wls_color, filteredDisp),
+        ):
+            scaled = cv2.convertScaleAbs(values, alpha=self._disp_multiplier)
+            colored = cv2.applyColorMap(scaled, cv2.COLORMAP_JET)
+            colored[values <= 0] = 0
+            output.send(
+                self.create_img_frame(colored, dai.ImgFrame.Type.BGR888i, disparity)
+            )
+
+        scaled_wls = np.clip(filteredDisp * self._disp_multiplier, 0, 255).astype(
+            np.uint8
+        )
+        self.filtered_disp.send(
+            self.create_img_frame(scaled_wls, dai.ImgFrame.Type.RAW8, disparity)
+        )
 
         max_value = depthFrame.max()
         if max_value == 0:
@@ -115,10 +134,6 @@ class WLSFilter(dai.node.HostNode):
         depth_fr.setBufferMetadataFrom(disparity)
         depth_fr.setTransformation(disparity.getTransformation())
         self.depth_frame.send(depth_fr)
-
-        self.filtered_disp.send(
-            self.create_img_frame(filteredDisp, dai.ImgFrame.Type.RAW8, disparity)
-        )
 
         annots = AnnotationHelper()
 

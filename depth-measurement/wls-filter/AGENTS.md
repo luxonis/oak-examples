@@ -2,7 +2,7 @@
 
 ## Summary
 
-This is the host-side WLS disparity post-processing reference in the repo. Use it when you want to keep stereo depth generation on-device but experiment with host-side filtering and live parameter tuning before building a more specialized disparity pipeline.
+Compare OpenCV WLS and native ImageFilters on matching stereo disparity frames. Tune WLS lambda and sigma live while keeping the native chain fixed.
 
 ## Use This Example When
 
@@ -29,7 +29,7 @@ This is the host-side WLS disparity post-processing reference in the repo. Use i
 - `Runs on:` stereo-capable devices with `CAM_B` and `CAM_C`
 - `Requires:` stereo mono pair, calibration, and OpenCV contrib `ximgproc`
 - `Input:` device disparity plus `rectifiedRight`
-- `Output:` `Rectified Right`, `Disparity`, `WLS Raw Depth`, `WLS Filtered Disparity`, `WLS Colored Disparity`, and `WLS Annotations`
+- `Output:` `Rectified Right`, `Disparity`, `WLS Raw Depth`, `WLS Filtered Disparity`, `WLS Colored Disparity`, `ImageFilters Disparity`, and `WLS Annotations`
 - `Models:` none
 - `Visualizer / UI:` DepthAI Visualizer via `dai.RemoteConnection`
 
@@ -48,14 +48,13 @@ This is the host-side WLS disparity post-processing reference in the repo. Use i
   - raw disparity
   - rectified right image
 - The custom [utils/host_wls_filter.py](utils/host_wls_filter.py) host node consumes those streams, runs OpenCV WLS filtering, derives a host-side depth visualization, and emits overlay annotations for the current lambda and sigma values.
-- Separate `ApplyDepthColormap` nodes colorize raw disparity and filtered disparity for display.
+- A host `ImageFilters` branch processes the same disparity with speckle, temporal, spatial and median filters. The WLS host node synchronizes the inputs, checks the disparity sequence numbers and colorizes all three views with the same scale.
 
 ## Data Flow
 
 - `CAM_B/C -> StereoDepth -> disparity + rectifiedRight`
-- `disparity + rectifiedRight -> WLSFilter host node -> filtered disparity + depth visualization + annotations`
-- `raw disparity -> ApplyDepthColormap -> Disparity`
-- `filtered disparity -> ApplyDepthColormap -> WLS Colored Disparity`
+- `disparity -> ImageFilters -> native disparity`
+- `disparity + rectifiedRight + native disparity -> WLSFilter -> three colored views, WLS disparity, depth visualization and annotations`
 
 ## Modification Guide
 
@@ -66,7 +65,7 @@ This is the host-side WLS disparity post-processing reference in the repo. Use i
 ## Common Adaptations
 
 - `To change the tuning range:` edit the bounds in the `Filter` class in [utils/host_wls_filter.py](utils/host_wls_filter.py)
-- `To reuse only the host filter stage:` keep [utils/host_wls_filter.py](utils/host_wls_filter.py) and feed it your own disparity and right image streams
+- `To reuse only the host filter stage:` keep [utils/host_wls_filter.py](utils/host_wls_filter.py) and supply matching source disparity, rectified right and native disparity streams
 - `To compare against an unfiltered host stereo baseline:` switch to [depth-measurement/stereo-on-host](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/stereo-on-host)
 - `To move from disparity cleanup into spatial measurement:` switch to [depth-measurement/calc-spatial-on-host](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/calc-spatial-on-host)
 
@@ -81,7 +80,7 @@ This is the host-side WLS disparity post-processing reference in the repo. Use i
 ## Non-Obvious Repo Conventions
 
 - Lowercase `l` decreases lambda and uppercase `L` increases it; the same lowercase/uppercase pattern applies to sigma with `s` and `S`.
-- `WLS Filtered Disparity` is published as raw filtered disparity, while `WLS Colored Disparity` is the separately colorized view.
+- `WLS Filtered Disparity` is an 8-bit display-scaled disparity, while `WLS Colored Disparity` is the separately colorized view.
 - The pipeline requests baseline in `LengthUnit.MILLIMETER` and uses calibrated translation for device and host depth conversion. Invalid/nonpositive disparities map to zero depth.
 
 ## Related Examples
@@ -96,5 +95,5 @@ This is the host-side WLS disparity post-processing reference in the repo. Use i
 - `Hardware check:` Compare filtered depth with a known target distance and repeat after changing the configured subpixel precision.
 - `Run:` `python3 main.py`
 - `Standalone run:` `oakctl app run .`
-- `Success looks like:` the Visualizer shows raw disparity, filtered disparity, and WLS annotations, and `l/L/s/S` visibly changes the filtered output
+- `Success looks like:` the Visualizer shows the input, WLS and ImageFilters disparity views with WLS annotations, and `l/L/s/S` visibly changes the filtered output
 - `Common failure meaning:` the device lacks a stereo pair, OpenCV contrib is unavailable, or the host disparity/depth assumptions no longer match the stereo configuration

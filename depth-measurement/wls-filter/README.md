@@ -4,6 +4,15 @@ This example applies host-side WLS filtering to stereo disparity, using the rect
 
 On RVC2, post-processing can normalize disparity beyond its subpixel precision. The conversion includes this normalization and uses the disparity frame's intrinsics for the configured CAM_C alignment.
 
+### Compare the filters
+
+Open **Disparity**, **WLS Colored Disparity** and **ImageFilters Disparity** in the Visualizer. The three panels use the same disparity frame and color scale. Black marks invalid values.
+
+- **WLS** uses edges in the rectified right image. Adjust lambda and sigma with the keys below.
+- **ImageFilters** applies speckle, temporal, spatial and 3×3 median filters in order. It uses disparity alone and keeps its settings fixed while you tune WLS.
+
+Compare a stationary edge, then move the object to check for temporal trails. WLS parameters affect only its own output. Both filters run on the host CPU in peripheral mode and on the camera CPU in standalone mode.
+
 ## Demo
 
 <img width="1239" alt="Screenshot 2025-05-02 at 13 46 15" src="https://github.com/user-attachments/assets/57f2f66e-a0a3-44b3-bb88-a2ae4a8c6e93" />
