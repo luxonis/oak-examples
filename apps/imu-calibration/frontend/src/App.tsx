@@ -205,7 +205,7 @@ function MainArea({
 					<div className="imu-pose-pair">
 						{camera}
 						<Card
-							title={`Pose ${state.pose.index} of ${state.pose.count}`}
+							title="Pose guide"
 							variant="outline"
 							intent="white"
 							className="flex min-h-0 min-w-0 flex-col"

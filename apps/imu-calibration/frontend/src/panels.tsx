@@ -11,7 +11,6 @@ import {
 	Header,
 	Input,
 	Label,
-	NormalText,
 	Progress,
 	Select,
 	SubLabel,
@@ -101,7 +100,6 @@ export function PoseCard({ state, act }: { state: ImuState; act: Act }) {
 				aria-label="Poses captured"
 				value={((pose.index - 1) / pose.count) * 100}
 			/>
-			<NormalText text={pose.instruction} />
 			{pose.capturing ? (
 				<div className="flex flex-col gap-1">
 					<Label
