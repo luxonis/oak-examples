@@ -1,10 +1,8 @@
 import logging
 
-import cv2
 import depthai as dai
 from utils.host_wls_filter import WLSFilter
 from utils.disparity_units import get_disparity_scale
-from depthai_nodes.node import ApplyDepthColormap
 from utils.arguments import initialize_argparser
 
 logging.basicConfig(level=logging.INFO)
@@ -37,7 +35,29 @@ with dai.Pipeline(device) as pipeline:
     )
     config = stereo.initialConfig
     disparity_scale = get_disparity_scale(config, device.getPlatform())
+
+    native = pipeline.create(dai.node.ImageFilters)
+    native.setRunOnHost(True)
+    delta = max(1, min(255, round(config.getMaxDisparity() / 100)))
+    speckle = dai.node.ImageFilters.SpeckleFilterParams()
+    speckle.enable = True
+    speckle.differenceThreshold = delta
+    temporal = dai.node.ImageFilters.TemporalFilterParams()
+    temporal.enable = True
+    temporal.delta = delta
+    spatial = dai.node.ImageFilters.SpatialFilterParams()
+    spatial.enable = True
+    spatial.delta = delta
+    native.initialConfig.filterParams = [
+        speckle,
+        temporal,
+        spatial,
+        dai.node.ImageFilters.MedianFilterParams.KERNEL_3x3,
+    ]
+    stereo.disparity.link(native.input)
+
     wls_filter = pipeline.create(WLSFilter).build(
+        native_disparity=native.output,
         disparity=stereo.disparity,
         rectified_right=stereo.rectifiedRight,
         max_disparity=stereo.initialConfig.getMaxDisparity(),
@@ -45,18 +65,10 @@ with dai.Pipeline(device) as pipeline:
         disparity_scale=disparity_scale,
     )
 
-    disp_colored = pipeline.create(ApplyDepthColormap).build(stereo.disparity)
-    disp_colored.setColormap(cv2.COLORMAP_JET)
-
-    filtered_disp_colored = pipeline.create(ApplyDepthColormap).build(
-        wls_filter.filtered_disp
-    )
-    filtered_disp_colored.setColormap(cv2.COLORMAP_JET)
-
-    # Each group opens as its own panel: inputs on the left, WLS output on the right.
     visualizer.addTopic("Rectified Right", stereo.rectifiedRight, "input")
-    visualizer.addTopic("Disparity", disp_colored.out, "input")
-    visualizer.addTopic("WLS Colored Disparity", filtered_disp_colored.out, "wls")
+    visualizer.addTopic("Disparity", wls_filter.input_color, "input")
+    visualizer.addTopic("WLS Colored Disparity", wls_filter.wls_color, "wls")
+    visualizer.addTopic("ImageFilters Disparity", wls_filter.native_color, "native")
     visualizer.addTopic("WLS Annotations", wls_filter.annotations, "wls")
     visualizer.addTopic("WLS Raw Depth", wls_filter.depth_frame, "wls")
     visualizer.addTopic("WLS Filtered Disparity", wls_filter.filtered_disp, "wls")

@@ -21,7 +21,9 @@ Here is a list of all available parameters:
                       Optional name, DeviceID or IP of the camera to connect to. (default: None)
 ```
 
-Use the following keyboard controls in the visualizer to adjust WLS filtering parameters:
+Compare **Disparity**, **WLS Colored Disparity** and **ImageFilters Disparity** in the Visualizer. All three views use the same frame and color scale. Black marks invalid pixels.
+
+The keyboard controls adjust WLS. The ImageFilters settings stay fixed.
 
 | Key | Action            |
 | --- | ----------------- |
