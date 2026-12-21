@@ -2,98 +2,40 @@
 
 ## Summary
 
-Compare OpenCV WLS and native ImageFilters on matching stereo disparity frames. Tune WLS lambda and sigma live while keeping the native chain fixed.
+Compare host-side OpenCV WLS and ImageFilters on the same stereo disparity frames.
 
 ## Use This Example When
 
-- You need a reference for OpenCV `ximgproc` WLS filtering on top of DepthAI disparity.
-- You want a host-side post-processing step with interactive lambda and sigma tuning.
-- You need a stereo example that publishes both raw and filtered disparity views.
-- You want a lightweight host-processing reference without neural inference.
+You need to tune WLS against a fixed filter chain.
 
 ## Do Not Use This Example When
 
-- You need ROI spatial measurement.
-- You need point clouds or RGB alignment.
-- You need ToF.
-- You need a pure on-device stereo pipeline with no host post-processing dependency.
+You need a pipeline without CPU post-processing.
 
 ## Quick Facts
 
-- `Category:` `depth-measurement/wls-filter`
-- `Shape:` `script+standalone`
-- `Primary task:` apply host-side WLS filtering to stereo disparity and inspect the effect live
-- `Entrypoint:` [main.py](main.py)
-- `Standalone path:` [oakapp.toml](oakapp.toml)
-- `Frontend:` none
-- `Runs on:` stereo-capable devices with `CAM_B` and `CAM_C`
-- `Requires:` stereo mono pair, calibration, and OpenCV contrib `ximgproc`
-- `Input:` device disparity plus `rectifiedRight`
-- `Output:` `Rectified Right`, `Disparity`, `WLS Raw Depth`, `WLS Filtered Disparity`, `WLS Colored Disparity`, `ImageFilters Disparity`, and `WLS Annotations`
-- `Models:` none
-- `Visualizer / UI:` DepthAI Visualizer via `dai.RemoteConnection`
+Requires a calibrated stereo pair on `CAM_B` and `CAM_C` and OpenCV contrib (`ximgproc`).
 
 ## Read First
 
-- [README.md](README.md): keyboard control summary
-- [main.py](main.py): pipeline setup and displayed topics
-- [utils/host_wls_filter.py](utils/host_wls_filter.py): the host-side filter implementation and key handling
-- [utils/arguments.py](utils/arguments.py): CLI surface
-- [oakapp.toml](oakapp.toml): packaging path and extra runtime libraries
+- [WLS filtering and depth conversion](utils/host_wls_filter.py)
+- [Disparity units](utils/disparity_units.py)
 
 ## Architecture
 
-- `CAM_B` and `CAM_C` feed `StereoDepth`.
-- The device branch publishes:
-  - raw disparity
-  - rectified right image
-- The custom [utils/host_wls_filter.py](utils/host_wls_filter.py) host node consumes those streams, runs OpenCV WLS filtering, derives a host-side depth visualization, and emits overlay annotations for the current lambda and sigma values.
-- A host `ImageFilters` branch processes the same disparity with speckle, temporal, spatial and median filters. The WLS host node synchronizes the inputs, checks the disparity sequence numbers and colorizes all three views with the same scale.
-
-## Data Flow
-
-- `CAM_B/C -> StereoDepth -> disparity + rectifiedRight`
-- `disparity -> ImageFilters -> native disparity`
-- `disparity + rectifiedRight + native disparity -> WLSFilter -> three colored views, WLS disparity, depth visualization and annotations`
-
-## Modification Guide
-
-- `Safe to change:` initial lambda/sigma defaults, topic names, color maps, stereo confidence defaults
-- `Requires care:` disparity scale assumptions, baseline, frame intrinsics, and OpenCV WLS parameter ranges
-- `Likely to break if changed blindly:` the conversion from filtered disparity to host depth in [utils/host_wls_filter.py](utils/host_wls_filter.py), or the expectation that `cv2.ximgproc` is available
-
-## Common Adaptations
-
-- `To change the tuning range:` edit the bounds in the `Filter` class in [utils/host_wls_filter.py](utils/host_wls_filter.py)
-- `To reuse only the host filter stage:` keep [utils/host_wls_filter.py](utils/host_wls_filter.py) and supply matching source disparity, rectified right and native disparity streams
-- `To compare against an unfiltered host stereo baseline:` switch to [depth-measurement/stereo-on-host](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/stereo-on-host)
-- `To move from disparity cleanup into spatial measurement:` switch to [depth-measurement/calc-spatial-on-host](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/calc-spatial-on-host)
+Only WLS uses the rectified right image for guidance. Keep the disparity frames paired by sequence number and use one color scale for all three views.
 
 ## Constraints
 
-- This example depends on OpenCV contrib `ximgproc`, which is a stronger host dependency than the simpler stereo demos.
-- `WLS Raw Depth` is a host-generated BGR visualization derived from filtered disparity, not a raw depth topic.
-- Metric conversion uses the produced disparity frame’s focal length and calibrated baseline in millimeters for the configured `CAM_C` alignment. Rectified-right metadata doesn't match disparity (different grid after RVC2 decimation/alignment, different timestamps on RVC4), so take output metadata from `disparity`. Changing alignment or using unaligned decimated disparity requires revisiting the relationship between matcher pixel units and output intrinsics.
-- [utils/disparity_units.py](utils/disparity_units.py) includes RVC2 post-processing normalization in the encoded units per pixel. The scale is derived from the stereo config (enabled filters, filtering order, disparity range). Companded disparity is unsupported. Update the conversion scale if changing stereo configuration at runtime.
-- The example assumes stereo cameras on `CAM_B` and `CAM_C`.
-
-## Non-Obvious Repo Conventions
-
-- Lowercase `l` decreases lambda and uppercase `L` increases it; the same lowercase/uppercase pattern applies to sigma with `s` and `S`.
-- `WLS Filtered Disparity` is an 8-bit display-scaled disparity, while `WLS Colored Disparity` is the separately colorized view.
-- The pipeline requests baseline in `LengthUnit.MILLIMETER` and uses calibrated translation for device and host depth conversion. Invalid/nonpositive disparities map to zero depth.
+- Use disparity metadata. The rectified right image can have a different resolution on RVC2 or timestamp on RVC4.
+- For `CAM_C` alignment, use the disparity frame's focal length and the calibrated baseline in millimeters. Recheck the intrinsics if you change alignment or decimation.
+- Recalculate the disparity scale after stereo configuration changes. RVC2 post-processing can add normalization beyond subpixel precision. Companded disparity is unsupported.
+- `WLS Raw Depth` is a BGR preview. `WLS Filtered Disparity` is scaled to 8 bits for display.
 
 ## Related Examples
 
-- [depth-measurement/stereo-on-host](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/stereo-on-host): use this when you want host-side stereo comparison instead of WLS post-processing
-- [depth-measurement/stereo-runtime-configuration](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/stereo-runtime-configuration): use this when the tuning target should be device stereo parameters rather than host filters
-- [depth-measurement/calc-spatial-on-host](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/calc-spatial-on-host): use this when the host-side task should become ROI coordinate measurement
-- [depth-measurement/measurement-3d/rgbd-pointcloud](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/measurement-3d/rgbd-pointcloud): use this when the end goal is a point cloud rather than a filtered disparity view
+- [Runtime ImageFilters controls](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/stereo-runtime-configuration)
 
 ## Validation
 
-- `Hardware check:` Compare filtered depth with a known target distance and repeat after changing the configured subpixel precision.
-- `Run:` `python3 main.py`
-- `Standalone run:` `oakctl app run .`
-- `Success looks like:` the Visualizer shows the input, WLS and ImageFilters disparity views with WLS annotations, and `l/L/s/S` visibly changes the filtered output
-- `Common failure meaning:` the device lacks a stereo pair, OpenCV contrib is unavailable, or the host disparity/depth assumptions no longer match the stereo configuration
+Check the depth in millimeters before colorization against a known distance. Repeat with a different subpixel precision.

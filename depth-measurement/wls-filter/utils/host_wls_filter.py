@@ -32,15 +32,11 @@ class Filter:
     def filter(
         self, disparity, right, depthScaleFactor
     ) -> Tuple[np.ndarray, np.ndarray]:
-        # https://github.com/opencv/opencv_contrib/blob/master/modules/ximgproc/include/opencv2/ximgproc/disparity_filter.hpp#L92
         self.wlsFilter.setLambda(self._lambda)
-        # https://github.com/opencv/opencv_contrib/blob/master/modules/ximgproc/include/opencv2/ximgproc/disparity_filter.hpp#L99
         self.wlsFilter.setSigmaColor(self._sigma)
         filteredDisp = self.wlsFilter.filter(disparity, right)
 
-        # Z in millimeters; nonpositive disparity is invalid.
-        with np.errstate(divide="ignore"):  # Should be safe to ignore div by zero here
-            # raw depth values
+        with np.errstate(divide="ignore"):
             depth = depthScaleFactor / filteredDisp
         depth = np.nan_to_num(depth, nan=0.0, posinf=0.0, neginf=0.0)
         depth[filteredDisp <= 0] = 0
@@ -89,13 +85,10 @@ class WLSFilter(dai.node.HostNode):
         disparity_frame = disparity.getFrame()
         right_frame = right.getFrame()
         focal = disparity.getTransformation().getIntrinsicMatrix()[0][0]
-        # Use the disparity grid and its effective encoded units. RVC2 device
-        # post-processing may add an integer normalization after subpixel.
         depthScaleFactor = self._baseline * focal * self._disparity_scale
         filteredDisp, depthFrame = self._filter_window.filter(
             disparity_frame, right_frame, depthScaleFactor
         )
-        # One fixed scale keeps the colors comparable across all three views.
         for output, values in (
             (self.input_color, disparity_frame),
             (self.native_color, native.getFrame()),
@@ -127,8 +120,6 @@ class WLSFilter(dai.node.HostNode):
                 cv2.COLOR_GRAY2BGR,
             )
 
-        # Outputs are on the disparity grid. Take all metadata from disparity:
-        # rectified right can differ in grid (RVC2) and timestamps (RVC4).
         depth_fr = dai.ImgFrame()
         depth_fr.setCvFrame(color_arr, dai.ImgFrame.Type.BGR888i)
         depth_fr.setBufferMetadataFrom(disparity)

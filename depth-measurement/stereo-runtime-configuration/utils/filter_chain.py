@@ -2,10 +2,7 @@ import depthai as dai
 
 
 class FilterChain:
-    """Edit a complete ImageFilters configuration in the order shown on screen."""
-
     def __init__(self, max_disparity: float):
-        # Thresholds use encoded disparity units. Allow a 1% step across a surface.
         delta = max(1, min(255, round(max_disparity / 100)))
         filters = dai.node.ImageFilters
         speckle = []
@@ -53,7 +50,6 @@ class FilterChain:
         return labels
 
     def handle_key(self, key: int) -> bool:
-        """Return True only when the processing chain changes."""
         if ord("1") <= key <= ord("4"):
             self.selected = key - ord("1")
         elif key == ord("f"):
@@ -70,7 +66,6 @@ class FilterChain:
         return False
 
     def config(self) -> dai.ImageFiltersConfig:
-        # Send a complete chain to reset temporal history after edits.
         config = dai.ImageFiltersConfig()
         config.filterParams = [
             self.settings[name][self.level[name]][1]

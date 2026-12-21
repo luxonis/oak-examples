@@ -26,7 +26,7 @@ class StereoConfigController(dai.node.HostNode):
         )
 
     def build(self, preview: dai.Node.Output, config: dai.StereoDepthConfig):
-        # A fresh config resets RVC2 decimation and changes the temporal filter's frame size.
+        # A fresh StereoDepthConfig can reset decimation on RVC2.
         self._current_cfg = config
         self.filters = FilterChain(config.getMaxDisparity())
         self.link_args(preview)
