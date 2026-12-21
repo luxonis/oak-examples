@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
 
-LR_CHECK = False
+LR_CHECK = False  # Better handling for occlusions
 
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
@@ -26,7 +26,9 @@ with dai.Pipeline(device) as pipeline:
     stereo = pipeline.create(dai.node.StereoDepth).build(left=left_out, right=right_out)
     stereo.initialConfig.setConfidenceThreshold(255)
     stereo.initialConfig.setMedianFilter(dai.StereoDepthConfig.MedianFilter.KERNEL_5x5)
-    stereo.setRectifyEdgeFillColor(0)
+    stereo.setRectifyEdgeFillColor(
+        0
+    )  # Black, to better see the cutout from rectification (black stripe on the edges)
     stereo.setLeftRightCheck(LR_CHECK)
     stereo.setSubpixel(False)
     stereo.setDefaultProfilePreset(dai.node.StereoDepth.PresetMode.DEFAULT)

@@ -59,6 +59,7 @@ Tune `StereoDepth` and reorder host-side `ImageFilters` at runtime. Compare disp
 - `CAM_B/C -> StereoDepth -> disparity -> ApplyDepthColormap -> Depth`
 - `preview -> StereoConfigController -> Stereo config annotations`
 - `keyboard input -> StereoConfigController.out_cfg -> StereoDepth.inputConfig`
+- `keyboard input -> StereoConfigController.out_filters -> ImageFilters.inputConfig`
 - `disparity -> ImageFilters -> ApplyDepthColormap -> Filtered disparity`
 - `preview + both disparity views -> Sync -> MessageDemux -> Visualizer`
 

@@ -1,3 +1,4 @@
+from threading import Lock
 from typing import Tuple
 
 import depthai as dai
@@ -9,6 +10,7 @@ class StereoConfigController(dai.node.HostNode):
     def __init__(self):
         super().__init__()
 
+        self._filter_lock = Lock()
         self.out_filters = self.createOutput(
             possibleDatatypes=[
                 dai.Node.DatatypeHierarchy(dai.DatatypeEnum.ImageFiltersConfig, False)
@@ -67,7 +69,9 @@ class StereoConfigController(dai.node.HostNode):
                 "ImageFilters: 1-4 select, f change, [ ] move", (0.05, 0.20)
             )
         )
-        for i, label in enumerate(self.filters.labels()):
+        with self._filter_lock:
+            labels = self.filters.labels()
+        for i, label in enumerate(labels):
             img_annot.texts.append(
                 self._create_text_annot(label, (0.05, 0.24 + i * 0.04))
             )
@@ -76,7 +80,9 @@ class StereoConfigController(dai.node.HostNode):
         self.out_annotations.send(img_annots)
 
     def handle_key_press(self, key: int):
-        if self.filters.handle_key(key):
+        with self._filter_lock:
+            filters_changed = self.filters.handle_key(key)
+        if filters_changed:
             self.out_filters.send(self.filters.config())
         elif key == ord(","):
             curr_thresh = self._current_cfg.getConfidenceThreshold()

@@ -1,8 +1,14 @@
+import logging
+from time import monotonic
+from typing import Tuple
+
 import cv2
 import depthai as dai
 import numpy as np
-from typing import Tuple
 from depthai_nodes.utils import AnnotationHelper
+
+
+logger = logging.getLogger(__name__)
 
 
 class Filter:
@@ -48,6 +54,7 @@ class Filter:
 class WLSFilter(dai.node.HostNode):
     def __init__(self) -> None:
         super().__init__()
+        self._next_mismatch_warning = 0.0
         self._filter_window = Filter(_lambda=8000, _sigma=1.5)
 
         image_type = [dai.Node.DatatypeHierarchy(dai.DatatypeEnum.ImgFrame, True)]
@@ -81,10 +88,21 @@ class WLSFilter(dai.node.HostNode):
         self, disparity: dai.ImgFrame, right: dai.ImgFrame, native: dai.ImgFrame
     ) -> None:
         if disparity.getSequenceNum() != native.getSequenceNum():
+            now = monotonic()
+            if now >= self._next_mismatch_warning:
+                logger.warning(
+                    "Skipping mismatched disparity frames (StereoDepth %d, ImageFilters %d)",
+                    disparity.getSequenceNum(),
+                    native.getSequenceNum(),
+                )
+                self._next_mismatch_warning = now + 5
             return
+
         disparity_frame = disparity.getFrame()
         right_frame = right.getFrame()
+        # Rectified right can differ in resolution on RVC2 and timestamp on RVC4.
         focal = disparity.getTransformation().getIntrinsicMatrix()[0][0]
+        # RVC2 post-processing can rescale disparity after subpixel matching.
         depthScaleFactor = self._baseline * focal * self._disparity_scale
         filteredDisp, depthFrame = self._filter_window.filter(
             disparity_frame, right_frame, depthScaleFactor
