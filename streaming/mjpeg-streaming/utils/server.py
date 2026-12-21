@@ -42,7 +42,6 @@ class VideoStreamHandler(BaseHTTPRequestHandler):
             )
             self.end_headers()
             while jpeg := self.server.next_frame():
-                # Slow clients can skip frames without blocking the producer.
                 self.wfile.write(b"--jpgboundary\r\n")
                 self.send_header("Content-Type", "image/jpeg")
                 self.send_header("Content-Length", str(len(jpeg)))
@@ -50,5 +49,4 @@ class VideoStreamHandler(BaseHTTPRequestHandler):
                 self.wfile.write(jpeg)
                 self.wfile.write(b"\r\n")
         except ConnectionError:
-            # Browsers close the connection when the tab is closed or refreshed.
             return

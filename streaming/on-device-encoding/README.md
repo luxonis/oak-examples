@@ -1,18 +1,12 @@
 # On Device Encoding
 
-This example demonstrates how to stream encoded frames from the device to the host and save them directly into a video container. **Video is encoded on the device itself** before it's sent to the host computer.
+The recorder saves the camera's encoded stream directly to disk. Press `q` in the Visualizer to finalize the file.
 
-This demo uses codecs that some video players (eg. Quicktime) might not support. We suggest using [VLC](https://www.videolan.org/vlc/) to play the video.
-
-The Visualizer shares the encoder output with the recorder for H.264 and MJPEG on RVC2 and RVC4. H.265 recordings use a raw preview because browser support for HEVC varies. If your browser cannot display the encoded preview, pass `--raw-preview`. This increases preview bandwidth and leaves the recording codec unchanged.
-
-Press **q** in the Visualizer to stop recording and finalize the file.
+H.265 uses a raw preview because browser support varies. If H.264 or MJPEG playback fails in the Visualizer, use `--raw-preview`.
 
 ## Demo
 
 ![example](media/example.png)
-
-As you can see, the `video.mp4` uses the codec of the stream being saved, so there's no decoding/encoding (or converting) happening on the host computer and **host CPU/GPU/RAM usage is minimal**.
 
 ## Usage
 
@@ -31,7 +25,7 @@ Here is a list of all available parameters:
                     Video encoding (h264 is default) (default: h264)
 -o OUTPUT, --output OUTPUT
                     Path to the output file. (default: video.mp4)
---raw-preview       Send raw frames to the Visualizer for any codec.
+--raw-preview       Show raw frames without changing the recording codec.
 ```
 
 ## Peripheral Mode

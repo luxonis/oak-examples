@@ -39,7 +39,6 @@ with dai.Pipeline(device) as pipeline:
         output_path=args.output,
     )
 
-    # Browser support for HEVC varies. The recording always uses the selected codec.
     preview = cam_out if args.raw_preview or args.codec == "h265" else video_enc.out
     visualizer.addTopic("Video", preview, "images")
 
