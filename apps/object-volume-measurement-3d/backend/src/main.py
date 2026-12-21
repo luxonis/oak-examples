@@ -85,7 +85,17 @@ with serve_frontend(
         )
 
         depth = pipeline.create(dai.node.Depth)
-        depth.build(dai.node.Depth.Algorithm.AUTO, fps=args.fps_limit, size=(640, 400))
+        config = (
+            {"config": dai.DeviceModelZoo.__members__[args.depth_model]}
+            if args.depth_model
+            else {}
+        )
+        depth.build(
+            dai.node.Depth.Algorithm.__members__[args.depth_backend],
+            fps=args.fps_limit,
+            size=(640, 400),
+            **config,
+        )
         depth.setAlignTo(cam_out)
 
         imu = pipeline.create(dai.node.IMU)
@@ -132,6 +142,9 @@ with serve_frontend(
         det_process_filter.out.link(sync.inputs["detections"])
         cam_out.link(sync.inputs["rgb"])
         depth.depth.link(sync.inputs["depth"])
+        logger.info(
+            "Depth: %s (%s)", depth.getResolvedAlgorithm(), depth.getResolvedConfig()
+        )
 
         # Annotation node
         annotation_node = pipeline.create(AnnotationNode).build(

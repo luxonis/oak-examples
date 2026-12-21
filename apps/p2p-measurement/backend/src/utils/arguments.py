@@ -1,5 +1,7 @@
 import argparse
 
+import depthai as dai
+
 
 def initialize_argparser():
     """Initialize the argument parser for the script."""
@@ -32,6 +34,25 @@ def initialize_argparser():
         "--frontend-dir", help="Directory containing the built frontend index.html."
     )
 
+    parser.add_argument(
+        "--depth-backend",
+        type=str.upper,
+        choices=dai.node.Depth.Algorithm.__members__,
+        default="AUTO",
+        help="Depth algorithm. Availability depends on the device.",
+    )
+    parser.add_argument(
+        "--depth-model",
+        type=str.upper,
+        choices=[
+            name
+            for name in dai.DeviceModelZoo.__members__
+            if name.startswith("NEURAL_DEPTH_")
+        ],
+        help="Pin a device model for the NEURAL backend.",
+    )
     args = parser.parse_args()
+    if args.depth_model and args.depth_backend != "NEURAL":
+        parser.error("--depth-model requires --depth-backend NEURAL")
 
     return parser, args

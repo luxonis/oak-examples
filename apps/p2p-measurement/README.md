@@ -24,6 +24,22 @@ The frontend, built using the @luxonis/depthai-viewer-common package, provides r
 
 Running this example requires a **Luxonis device** connected to your computer. Refer to the [documentation](https://docs.luxonis.com/software-v3/) to setup your device if you haven't done it already.
 
+Here is a list of all available parameters:
+
+```
+-d DEVICE, --device DEVICE
+                      Optional name, DeviceID or IP of the camera to connect to. (default: None)
+-fps FPS_LIMIT, --fps_limit FPS_LIMIT
+                      FPS limit for the model runtime. (default: None)
+--no-frontend         Use a separate frontend server. (default: False)
+--frontend-dir FRONTEND_DIR
+                      Directory containing the built frontend index.html. (default: None)
+--depth-backend {AUTO,STEREO,NEURAL,NEURAL_ASSISTED_STEREO,TOF,TOF_STEREO_FUSION,GPU_STEREO}
+                      Depth algorithm. Availability depends on the device. (default: AUTO)
+--depth-model {NEURAL_DEPTH_1248X780,NEURAL_DEPTH_1056X660,NEURAL_DEPTH_960X600,NEURAL_DEPTH_864X540,NEURAL_DEPTH_768X480,NEURAL_DEPTH_576X360,NEURAL_DEPTH_480X300,NEURAL_DEPTH_384X240,NEURAL_DEPTH_288X180,NEURAL_DEPTH_192X120,NEURAL_DEPTH_EXTRA_LARGE,NEURAL_DEPTH_LARGE,NEURAL_DEPTH_MEDIUM,NEURAL_DEPTH_SMALL,NEURAL_DEPTH_NANO}
+                      Pin a device model for the NEURAL backend. (default: None)
+```
+
 ## Peripheral Mode (RVC2 or RVC4)
 
 Requires Python 3.10+ and Node.js 22+.

@@ -88,6 +88,7 @@ This is the strongest frontend/backend reference for interactive 3D object measu
 
 ## Constraints
 
+- For repeatable comparisons, pin `--depth-backend` and, for `NEURAL`, `--depth-model`. Keep the RGB alignment and FPS fixed.
 - Selection masks and aligned depth must share the undistorted RGB pixel grid.
 - This example is intentionally RVC4 peripheral and standalone.
 - The Open3D ARM64 wheel needs `libgfortran5` and `libegl1` installed by [oakapp.toml](oakapp.toml); the current base image already provides `libgl1` and `libgomp1`. Keep the Python-dependent SciPy pins when changing backend dependencies.

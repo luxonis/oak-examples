@@ -28,7 +28,7 @@ This is the strongest reference in the repo for RGB-D box measurement with insta
 - `Frontend:` none
 - `Runs on:` stereo-capable RGB devices with `CAM_A`, `CAM_B`, and `CAM_C`; best treated as a peripheral-mode reference, with packaging files also present
 - `Requires:` active stereo, stored calibration, RGB camera, mono stereo pair, model download support
-- `Input:` RGB frames from `CAM_A`, depth from `CAM_B/C`, and a platform-specific box instance-segmentation model
+- `Input:` RGB frames from `CAM_A`, RGB-aligned depth, and a platform-specific box instance-segmentation model
 - `Output:` `Video Stream`, `Box Detections`, `Cuboid Fit`, and `Pointcloud`
 - `Models:` `box_instance_segmentation.<platform>.yaml` in [depthai_models/](depthai_models/)
 - `Visualizer / UI:` DepthAI Visualizer via `dai.RemoteConnection`
@@ -78,10 +78,11 @@ This is the strongest reference in the repo for RGB-D box measurement with insta
 
 ## Constraints
 
+- For repeatable comparisons, pin `--depth-backend` and, for `NEURAL`, `--depth-model`. Keep the RGB alignment and FPS fixed.
 - The README explicitly calls out cuboid-fit instability and dimension jumps; this is a reference demo, not a hardened metrology pipeline.
 - Active stereo quality matters a lot here, and the README notes that power quality can also affect stability.
 - The fitter still requires three perpendicular planes. It removes rejected plane candidates from its search cloud so a parallel residual cannot consume every attempt, but this does not guarantee a valid fit on noisy or incomplete depth.
-- The script assumes `CAM_A` for RGB and `CAM_B/C` for stereo.
+- The script uses `CAM_A` for RGB. `Depth` selects the stereo pair from device calibration.
 - Masks and organized point clouds must share the undistorted RGB pixel grid. Cuboid overlays use `ImgTransformation.project3DPointTo` from cloud to image coordinates.
 - The Open3D ARM64 wheel requires the `libgl1`, `libgfortran5`, and `libegl1` packages installed by [oakapp.toml](oakapp.toml).
 
