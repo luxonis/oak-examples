@@ -22,6 +22,30 @@ class ImuMounting:
     spec_rotation: Optional[np.ndarray]  # None when depthai-boards was not available
     source: str
 
+    def in_camera(
+        self, calibration: dai.CalibrationHandler, socket: dai.CameraBoardSocket
+    ) -> "ImuMounting":
+        """The same mounting relative to another camera, through the stored camera extrinsics."""
+        if socket == self.socket:
+            return self
+        try:
+            extrinsics = np.asarray(calibration.getCameraExtrinsics(self.socket, socket))
+        except RuntimeError as e:
+            raise SystemExit(
+                f"{socket.name} has no stored extrinsics to {self.socket.name} ({e}). "
+                "Pick another camera with --camera."
+            )
+        rotation, shift = extrinsics[:3, :3], extrinsics[:3, 3]
+        return ImuMounting(
+            socket=socket,
+            translation_cm=list(rotation @ self.translation_cm + shift),
+            spec_translation_cm=list(rotation @ self.spec_translation_cm + shift),
+            spec_rotation=None
+            if self.spec_rotation is None
+            else rotation @ self.spec_rotation,
+            source=self.source,
+        )
+
 
 def resolve_mounting(
     calibration: dai.CalibrationHandler, imu_name: str, board_config: Optional[Path]

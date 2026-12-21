@@ -41,7 +41,7 @@ export interface CalibrationResult {
 	socket: string;
 	rotation: Matrix;
 	translationCm: Vec3;
-	/** Board design, when it names the recording camera. */
+	/** Board design in the recording camera frame, when depthai-boards was available. */
 	designTranslationCm: Vec3 | null;
 	designAngleDeg: number | null;
 	timeShiftMs: number;
@@ -49,7 +49,6 @@ export interface CalibrationResult {
 	images: number;
 	accelerometer: Matrix;
 	gyroscope: Matrix;
-	accelFitError: number;
 	tagCm: number;
 	/** Reasons not to flash. */
 	problems: string[];

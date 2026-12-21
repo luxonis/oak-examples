@@ -455,6 +455,9 @@ def calibrate(
         np.asarray(gyro_times, float)[order],
         np.asarray(gyro, float)[order],
     )
+    accel_order = np.argsort(accel_times)
+    accel_times = np.asarray(accel_times, float)[accel_order]
+    accel = np.asarray(accel, float)[accel_order]
     inside = (imu_times >= accel_times[0]) & (imu_times <= accel_times[-1])
     imu_times, gyro = imu_times[inside], gyro[inside]
     if (

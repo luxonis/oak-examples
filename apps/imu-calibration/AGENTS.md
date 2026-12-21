@@ -25,7 +25,7 @@ This is the reference for guided on-device IMU calibration: six static poses giv
 - `Frontend:` [frontend/src/App.tsx](frontend/src/App.tsx)
 - `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
 - `Requires:` a device with an IMU and camera intrinsics in EEPROM; a monitor to show the target; Node.js 22+ and a built frontend (`npm ci && npm run build`) for peripheral mode; network access to GitHub for the depthai-boards lookup (optional)
-- `Input:` `ACCELEROMETER_RAW` and `GYROSCOPE_RAW` at 200 Hz; the calibration camera (board design or `--camera`) as GRAY8 at 20 fps, width \<= 1280, and as H.264 for the viewer
+- `Input:` `ACCELEROMETER_RAW` and `GYROSCOPE_RAW` at 200 Hz; the calibration camera (fixed-focus `CAM_B`/`CAM_C` by default, else board design or `--camera`, with manual focus locked to the calibrated lens position on autofocus cameras) as GRAY8 at 20 fps, width \<= 1280, and as H.264 for the viewer
 - `Output:` `Camera` topic (H.264), `IMU State` / `IMU Action` services, JSON reports, `.npz` recordings and EEPROM backups in `--output-dir`, flashed calibration
 - `Models:` none
 - `Visualizer / UI:` custom React frontend using `@luxonis/depthai-viewer-common`; served by `depthai_nodes.runtime.serve_frontend` on port 8082 in peripheral mode and by the OAK agent in standalone mode; `frontend/public/target.html` shows the target
@@ -51,7 +51,7 @@ This is the reference for guided on-device IMU calibration: six static poses giv
 - The frontend polls `IMU State` every 100 ms with `{since}` and gets the step, pose status, recording status, device info, result, and RAW samples newer than `since` (25 Hz, 10 s buffer).
 - Buttons call `IMU Action` with `capture`, `back`, `start` / `calibrate` (with `tagCm`), `stop`, `record`, `redo`, `flash`, or `target` (with `target`, one of `state.motion.targets`; only before a recording).
 - The steps follow the state: `poses` until six poses give a sane fit, then `motion`, then `results` once a recording is solved.
-- During `motion` every frame is searched for the chosen target with unit tag or square size; `cornersSeen` counts the corners found; while recording, detections and RAW IMU samples are kept with device timestamps (exposure middle for frames). Stop starts `camera_imu.calibrate` in a thread, on the accelerometer corrected with the pose fit and the detections scaled to the tag size.
+- During `motion` every frame is searched for the chosen target with unit tag or square size; `cornersSeen` counts the corners found; while recording, detections and RAW IMU samples are kept with device timestamps (exposure middle for frames). Recording stops automatically after 64 s (or on `stop`) and starts `camera_imu.calibrate` in a thread, on the accelerometer corrected with the pose fit and the detections scaled to the tag size.
 - `calibrate` follows Dynamic Calibration: time shift from the correlation of rotation speeds, rotation and gyroscope bias from the rotation rates (Kabsch), gravity from the mean force, then Levenberg-Marquardt over the body-pose spline (100 knots/s) with gravity, IMU -> camera pose, time shift and constant biases as border unknowns, eliminated with a Schur complement around a banded solve.
 - The flashed values are `R` and `t` from the recording, `Q = R diag(scale) R^T`, `b = -R (scale * offset)`, and gyro bias `-R @ mean(raw_gyro)` from the poses.
 - The frontend applies the stored calibration and the new result to the same RAW samples with `applyCalibration`, so stored vs new comparison never changes device state.

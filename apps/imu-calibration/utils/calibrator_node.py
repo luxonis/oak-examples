@@ -31,7 +31,7 @@ MAX_ACCEL_STD = 0.25  # m/s^2; above this the device moved during the capture
 MIN_SAMPLES = 50
 # Targets the user can pick: the AprilGrid, and the ChArUco boards of DepthAI's calibrate.py.
 TARGETS = ["aprilgrid", *BOARDS]
-MAX_RECORDING_SECONDS = 180.0
+RECORDING_SECONDS = 64.0  # the end of the motion list in the frontend (MOVES)
 MAX_REPROJECTION_PX = 1.0  # mean; above it the target or the intrinsics do not fit
 # Distance to the board design above which the user is warned.
 MAX_DESIGN_TRANSLATION_CM = 2.0
@@ -163,7 +163,7 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
             recording.gyro.append(
                 (g.getTimestampDevice().total_seconds(), g.x, g.y, g.z)
             )
-            if accel_time - recording.start > MAX_RECORDING_SECONDS:
+            if accel_time - recording.start >= RECORDING_SECONDS:
                 recording.end = accel_time
                 self._start_solve()
         self._packets += 1
@@ -390,12 +390,7 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
 
     def _result_dict(self) -> dict:
         motion, intrinsics = self._motion, self._intrinsics
-        # The board design holds for the camera it names only.
-        spec = (
-            self._mounting.spec_rotation
-            if self._camera.socket == self._mounting.socket
-            else None
-        )
+        spec = self._mounting.spec_rotation
         accelerometer, gyroscope = intrinsics.stored(motion.rotation)
         problems = []
         if motion.reprojection_px > MAX_REPROJECTION_PX:
@@ -469,12 +464,6 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
         motion, mounting = self._motion, self._mounting
         accelerometer, gyroscope = self._intrinsics.stored(motion.rotation)
         translation = 100 * motion.translation
-        # The board design holds for the camera it names only.
-        design = (
-            mounting.spec_translation_cm
-            if self._camera.socket == mounting.socket
-            else translation
-        )
         try:
             calibration = self._device.readCalibration2()
             self._output_dir.mkdir(parents=True, exist_ok=True)
@@ -490,7 +479,7 @@ class ImuCalibrator(dai.node.ThreadedHostNode):
                 self._camera.socket,
                 motion.rotation.tolist(),
                 translation.tolist(),
-                list(design),
+                list(mounting.spec_translation_cm),
             )
             self._device.flashCalibration(calibration)
         except (OSError, RuntimeError) as e:

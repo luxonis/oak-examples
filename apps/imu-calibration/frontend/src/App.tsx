@@ -202,11 +202,14 @@ function MainArea({
 		<div className="imu-viewer">
 			<div className="imu-camera">
 				{state.step === 'poses' ? (
-					<img
-						src={`poses/${state.pose.index}.webp`}
-						alt={`Pose ${state.pose.index}`}
-						className="imu-pose"
-					/>
+					<div className="imu-pose-pair">
+						<img
+							src={`poses/${state.pose.index}.webp`}
+							alt={`Pose ${state.pose.index}`}
+							className="imu-pose"
+						/>
+						{camera}
+					</div>
 				) : (
 					camera
 				)}

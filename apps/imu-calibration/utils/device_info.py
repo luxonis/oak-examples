@@ -18,9 +18,35 @@ class CameraSetup:
     matrix: np.ndarray
     distortion: np.ndarray
     fisheye: bool
+    lens_position: Optional[int]  # the calibrated one, for an autofocus camera
 
 
 MAX_DETECTION_WIDTH = 1280  # px; wider sensors are scaled down by a power of two
+
+
+def recording_camera(
+    device: dai.Device,
+    calibration: dai.CalibrationHandler,
+    reference: dai.CameraBoardSocket,
+) -> dai.CameraBoardSocket:
+    """The left or right camera when it has fixed focus and calibration linked to the IMU's camera.
+
+    A moving lens changes the intrinsics, and the stereo pair is usually global shutter: a rolling
+    shutter skews the target while the device moves.
+    """
+    fixed = {
+        f.socket for f in device.getConnectedCameraFeatures() if not f.hasAutofocus
+    }
+    for socket in (dai.CameraBoardSocket.CAM_B, dai.CameraBoardSocket.CAM_C):
+        if socket not in fixed:
+            continue
+        try:
+            calibration.getCameraIntrinsics(socket)
+            calibration.getCameraExtrinsics(socket, reference)
+        except RuntimeError:
+            continue
+        return socket
+    return reference
 
 
 def camera_setup_for(
@@ -49,6 +75,9 @@ def camera_setup_for(
         matrix=np.asarray(matrix, dtype=float),
         distortion=np.asarray(distortion, dtype=float),
         fisheye=model == dai.CameraModel.Fisheye,
+        lens_position=calibration.getLensPosition(socket)
+        if features.hasAutofocus
+        else None,
     )
 
 

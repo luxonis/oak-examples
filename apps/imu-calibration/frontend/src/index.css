@@ -156,15 +156,60 @@
 	width: 100%;
 }
 
-/* Charts side by side under the camera. */
+/* The pose to match and the live camera: stacked on narrow screens, side by side on wide ones. */
+.imu-viewer:has(.imu-pose-pair) {
+	grid-template-rows: auto;
+}
+
+.imu-pose-pair {
+	display: grid;
+	gap: 1rem;
+	grid-template-rows: 14rem 16rem;
+	height: 100%;
+	min-height: 0;
+}
+
+.imu-pose-pair > * {
+	min-height: 0;
+	min-width: 0;
+}
+
+/* A progress line, not buttons: plain text joined by chevrons, the current step underlined. */
+.imu-steps {
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.imu-steps li {
+	align-items: center;
+	display: flex;
+	gap: 0.75rem;
+}
+
+.imu-steps li + li::before {
+	color: var(--lux-muted-foreground);
+	content: "\203A";
+}
+
+.imu-steps li[aria-current="step"] > * {
+	border-bottom: 2px solid var(--lux-primary);
+}
+
+/* Charts side by side under the camera, and the pose photo next to the live camera. */
 @media (min-width: 80rem) {
-	.imu-viewer {
+	.imu-viewer,
+	.imu-viewer:has(.imu-pose-pair) {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		grid-template-rows: minmax(0, 1fr) 14rem;
 	}
 
 	.imu-camera {
 		grid-column: 1 / -1;
+	}
+
+	.imu-pose-pair {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-rows: minmax(0, 1fr);
 	}
 }
 
@@ -243,7 +288,7 @@
 	}
 }
 
-.imu-step-badges,
+.imu-steps,
 .imu-moves {
 	display: flex;
 	gap: 0.5rem;

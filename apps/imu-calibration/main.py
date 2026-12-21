@@ -13,7 +13,7 @@ from depthai_nodes.runtime import serve_frontend
 from utils.arguments import initialize_argparser
 from utils.board_config import resolve_mounting
 from utils.calibrator_node import IMU_RATE_HZ, ImuCalibrator
-from utils.device_info import camera_setup_for
+from utils.device_info import camera_setup_for, recording_camera
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -54,12 +54,21 @@ with ExitStack() as stack:
     calibration = device.readCalibration2()
     mounting = resolve_mounting(calibration, imu_name, args.board_config)
     logger.info("IMU: %s, mounting from %s", imu_name, mounting.source)
-    socket = args.camera or mounting.socket
+    socket = args.camera or recording_camera(device, calibration, mounting.socket)
+    mounting = mounting.in_camera(calibration, socket)
     camera_setup = camera_setup_for(device, calibration, socket)
     logger.info("Recording the target with %s at %s", socket.name, camera_setup.size)
 
     with dai.Pipeline(device) as pipeline:
         camera = pipeline.create(dai.node.Camera).build(socket)
+        if camera_setup.lens_position is not None:
+            # Autofocus would move the lens away from where the intrinsics were calibrated.
+            camera.initialControl.setManualFocus(camera_setup.lens_position)
+            logger.info(
+                "Locked %s manual focus to calibrated lens position %d",
+                socket.name,
+                camera_setup.lens_position,
+            )
         # H.264 keeps the link free for the IMU: raw NV12 frames delayed IMU packets by ~2 s on RVC4.
         encoder = pipeline.create(dai.node.VideoEncoder)
         encoder.setDefaultProfilePreset(

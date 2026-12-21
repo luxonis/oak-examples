@@ -24,7 +24,7 @@ The recording is solved in Python ([utils/camera_imu.py](utils/camera_imu.py)): 
 The header shows the step.
 
 1. **Poses.** Place the device as shown in the photo and press **Capture**; it must stay still for 4 s. A capture is rejected when the device moved or the pose repeats an earlier one. **Back** redoes the previous pose.
-2. **Target.** Pick the target: the AprilGrid, or a ChArUco board from depthai `calibrate.py` (the printed 11x8 board, or the monitor board for your screen size). Press **Open target** and show it full screen (F11) on a flat monitor at full brightness, or use the printed board. Measure the outer edge of one black tag (AprilGrid) or one black square (ChArUco) with a ruler and enter it; the size is remembered per target. Hold the device 0.5-1 m from the monitor until the card says "Target in view", then press **Start recording** and follow the list: hold still for 2 s, tilt it around all three axes and shift it in all directions for about a minute with the target always in view, briskly but smoothly, hold still for 2 s, press **Stop**. The result appears after a few seconds. **Calibrate again** solves the same recording with another size; **Record again** starts a new recording.
+2. **Target.** Pick the target: the AprilGrid, or a ChArUco board from depthai `calibrate.py` (the printed 11x8 board, or the monitor board for your screen size). Press **Open target** and show it full screen (F11) on a flat monitor at full brightness, or use the printed board. Measure the outer edge of one black tag (AprilGrid) or one black square (ChArUco) with a ruler and enter it; the size is remembered per target. Hold the device 0.5-1 m from the monitor until the card says "Target in view", then press **Start recording** and follow the list: hold still for 2 s, tilt it around all three axes and shift it in all directions for about a minute with the target always in view, briskly but smoothly, and hold still for 2 s. Recording stops automatically after 64 s (or press **Stop early**). The result appears after a few seconds. **Calibrate again** solves the same recording with another size; **Record again** starts a new recording.
 3. **Flash.** Check the result: the target error should be well below 1 px and the IMU position plausible (the board design is shown next to it). Flashing is disabled when a check fails. Press **Flash**. The previous EEPROM calibration is backed up to a JSON file first; flashing only replaces the user calibration and the factory calibration stays on the device. After flashing, the stored and new curves in the charts coincide, and in the **3D view** the stored IMU frame moves to where the new one was.
 
 Every finished calibration is saved as `imu_calibration_<timestamp>.json` in the output directory, and the recording (target corners and IMU samples) as `imu_recording_<timestamp>.npz`. To solve a recording again on a computer, for example with another tag size: `python3 -m utils.camera_imu imu_recording_<timestamp>.npz <tag size in cm>`.
@@ -32,9 +32,9 @@ Every finished calibration is saved as `imu_calibration_<timestamp>.json` in the
 ## User Interface
 
 - **Top right: steps and view.** Poses, Target and Flash show where you are. **Live** and **3D view** switch the main area.
-- **Main area: live data.** The pose photo with live accelerometer and gyroscope charts, the camera alone while you record, and the camera with the charts on the result. After the result, the charts show the **stored** calibration (dashed) and the **new** one (solid) on the same samples.
+- **Main area: live data.** The pose photo next to the live camera with accelerometer and gyroscope charts during poses, the camera alone while you record, and the camera with the charts on the result. After the result, the charts show the **stored** calibration (dashed) and the **new** one (solid) on the same samples.
 - **3D view.** The camera and IMU coordinate frames from the calibration stored on the device (x red, y green, z blue), in the frame of the recording camera, with the distance to each IMU. The new IMU frame is drawn dashed until it is flashed. Drag to turn, shift-drag to move, scroll to zoom; Reset, Top, Front and Side set the view.
-- **Right: one card per task.** The current pose; the target (target choice, size, camera with Start and Stop, a timer and the motion to make); Flash (result, the Flash button and the values to flash); the live check (mean `|g|` and gyroscope of the last second, stored next to new); chart switches; and the device with its stored calibration.
+- **Right: one card per task.** The current pose; the target (target choice, size, Start recording / Stop early, a timer and the motion to make); Flash (result, the Flash button and the values to flash); the live check (mean `|g|` and gyroscope of the last second, stored next to new); chart switches; and the device with its stored calibration.
 
 ## Usage
 
@@ -50,7 +50,7 @@ Here is a list of all available parameters:
 --board-config BOARD_CONFIG
                       Local depthai-boards board JSON (e.g. boards/OAK-D-PRO.json). By default it is looked up on GitHub. (default: None)
 --camera CAMERA       Camera that records the target, e.g. CAM_B. The IMU extrinsics are stored against it. By default
-                      the camera the board design names. (default: None)
+                      the left or right camera when it has fixed focus, else the camera the board design names. (default: None)
 --capture-seconds CAPTURE_SECONDS
                       Capture duration per pose. (default: 4.0)
 --output-dir OUTPUT_DIR
@@ -62,7 +62,7 @@ Here is a list of all available parameters:
 
 The board config is looked up by the product and board name stored in the device EEPROM. It names the camera the IMU extrinsics refer to and gives the design rotation and translation shown next to the result. If the lookup fails (no network, unknown board), the app uses the camera stored in EEPROM and shows no design values. Pass `--board-config` to use a local depthai-boards checkout instead.
 
-The default camera of most boards is the color camera. A global-shutter camera gives a slightly more accurate result when you move fast; pick one with `--camera`.
+By default the app records with the fixed-focus left (`CAM_B`) or right (`CAM_C`) camera when one is connected and linked in EEPROM, avoiding rolling-shutter skew and autofocus lens drift. If an autofocus camera is used (either as fallback or via `--camera`), its manual focus is locked to the calibrated lens position from EEPROM so the stored intrinsics remain valid.
 
 ## Peripheral Mode (RVC2 or RVC4)
 

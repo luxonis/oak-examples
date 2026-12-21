@@ -31,7 +31,7 @@ def initialize_argparser():
     parser.add_argument(
         "--camera",
         help="Camera that records the target, e.g. CAM_B. The IMU extrinsics are stored against it. "
-        "By default the camera the board design names.",
+        "By default the left or right camera when it has fixed focus, else the camera the board design names.",
         default=None,
         type=lambda name: dai.CameraBoardSocket.__members__[name.upper()],
     )

@@ -77,13 +77,14 @@ const STEPS: [Step, string][] = [
 export function StepBadges({ step }: { step: Step }) {
 	const current = STEPS.findIndex(([key]) => key === step);
 	return (
-		<ol className="imu-step-badges" aria-label="Steps">
+		<ol className="imu-steps" aria-label="Steps">
 			{STEPS.map(([key, name], i) => (
 				<li key={key} aria-current={i === current ? 'step' : undefined}>
-					<Badge
-						variant={i === current ? 'filled' : 'light'}
-						intent={i <= current ? 'active' : 'gray'}
-						label={name}
+					<Label
+						color={
+							i < current ? 'success' : i === current ? 'active' : 'lightGray'
+						}
+						text={`${i < current ? '✓' : i + 1} ${name}`}
 					/>
 				</li>
 			))}
@@ -165,8 +166,7 @@ const MOVES: [number, string, string][] = [
 		'Tilt around all axes and shift in all directions, target in view',
 		'1 min',
 	],
-	[64, 'Hold still', '2 s'],
-	[Number.POSITIVE_INFINITY, 'Press Stop', ''],
+	[64, 'Hold still', '2 s'], // the backend stops here (RECORDING_SECONDS)
 ];
 const SIZE_KEY = 'imu-calibration-size-cm-';
 
@@ -203,7 +203,8 @@ export function TargetCard({
 			: motion.recorded
 				? 'recorded'
 				: 'idle';
-	const now = MOVES.findIndex(([until]) => motion.seconds < until);
+	const currentMove = MOVES.findIndex(([until]) => motion.seconds < until);
+	const now = currentMove === -1 ? MOVES.length : currentMove;
 	const changeTag = (value: string) => {
 		setTag(value);
 		localStorage.setItem(SIZE_KEY + motion.target, value);
@@ -259,30 +260,24 @@ export function TargetCard({
 					}
 				/>
 			</div>
-			<div className="flex flex-col gap-1">
-				<Label text="Camera" />
-				<div className="imu-pair">
-					<Input aria-label="Camera" value={motion.socket} readOnly disabled />
-					{phase === 'recording' ? (
-						<Button intent="error" onClick={() => act('stop')}>
-							Stop
-						</Button>
-					) : phase === 'idle' ? (
-						<Button disabled={!tagValid} onClick={() => act('start', tagCm)}>
-							Start
-						</Button>
-					) : (
-						<Button
-							variant="outline"
-							intent="active"
-							disabled={phase === 'solving'}
-							onClick={() => act('record')}
-						>
-							Record again
-						</Button>
-					)}
-				</div>
-			</div>
+			{phase === 'recording' ? (
+				<Button intent="error" onClick={() => act('stop')}>
+					Stop early
+				</Button>
+			) : phase === 'idle' ? (
+				<Button disabled={!tagValid} onClick={() => act('start', tagCm)}>
+					Start recording
+				</Button>
+			) : (
+				<Button
+					variant="outline"
+					intent="active"
+					disabled={phase === 'solving'}
+					onClick={() => act('record')}
+				>
+					Record again
+				</Button>
+			)}
 			{phase === 'recording' && (
 				<>
 					<div className="flex items-center gap-2">
@@ -434,11 +429,6 @@ export function ResultsCard({
 						label="Rotation from design"
 					/>
 				)}
-				<Stat
-					value={`${result.accelFitError.toFixed(3)} m/s²`}
-					label="Accelerometer fit"
-					color={quality(result.accelFitError, 0.02, 0.05)}
-				/>
 				<Stat value={String(result.images)} label="Images" />
 			</div>
 			{result.problems.map((p) => (
