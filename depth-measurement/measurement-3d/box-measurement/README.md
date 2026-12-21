@@ -16,13 +16,15 @@ Running this example requires a **Luxonis device** connected to your computer. R
 
 You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-Here is a list of all available parameters:
+Depth defaults to `AUTO`. Check the startup log for the selected algorithm and configuration. If depth is sparse, try `--depth-backend stereo` or, on a compatible RVC4 device, `--depth-backend neural --depth-model NEURAL_DEPTH_576X360`.
 
 ```
 -d DEVICE, --device DEVICE
                       Optional name, DeviceID or IP of the camera to connect to. (default: None)
 -fps FPS_LIMIT, --fps_limit FPS_LIMIT
                       FPS limit for the model runtime. (default: 10)
+--depth-backend NAME  Depth algorithm (default: AUTO). See --help for choices.
+--depth-model MODEL   Optional device model for the NEURAL backend.
 ```
 
 ## Peripheral Mode

@@ -24,6 +24,8 @@ The frontend, built using the @luxonis/depthai-viewer-common package, provides r
 
 Running this example requires a **Luxonis device** connected to your computer. Refer to the [documentation](https://docs.luxonis.com/software-v3/) to setup your device if you haven't done it already.
 
+Depth defaults to `AUTO`. Check the startup log for the selected algorithm and configuration. If depth is sparse, try `--depth-backend stereo` or, on a compatible RVC4 device, `--depth-backend neural --depth-model NEURAL_DEPTH_576X360`.
+
 ## Peripheral Mode (RVC2 or RVC4)
 
 Requires Python 3.10+ and Node.js 22+.

@@ -27,15 +27,15 @@ This is the baseline packaged application in the repository. It is the best refe
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
 - `Runs on:` RVC2 peripheral, RVC4 peripheral, and RVC4 standalone packaging
-- `Requires:` a Luxonis device; unified depth branch only appears on devices with two mono cameras
-- `Input:` RGB camera on `CAM_A`; optional mono stereo pair discovered from connected camera features
+- `Requires:` a Luxonis device with an RGB camera on `CAM_A`
+- `Input:` RGB and optional depth from a supported stereo pair or ToF sensor
 - `Output:` `Raw video`, `Video H264`, `Detections`, and optional `Depth`
 - `Models:` platform-specific YOLOv6 Nano descriptors in [depthai_models/](depthai_models/)
 - `Visualizer / UI:` DepthAI Visualizer via `dai.RemoteConnection`
 
 ## Read First
 
-- [main.py](main.py): full pipeline, platform branching, encoder setup, and optional stereo logic
+- [main.py](main.py): full pipeline, platform branching, encoder setup, and optional depth logic
 - [utils/arguments.py](utils/arguments.py): CLI surface
 - [depthai_models/yolov6_nano_r2_coco.RVC2.yaml](depthai_models/yolov6_nano_r2_coco.RVC2.yaml): default RVC2 model descriptor
 - [depthai_models/yolov6_nano_r2_coco.RVC4.yaml](depthai_models/yolov6_nano_r2_coco.RVC4.yaml): default RVC4 model descriptor
@@ -47,7 +47,7 @@ This is the baseline packaged application in the repository. It is the best refe
 - It resolves a platform-specific YOLOv6 Nano YAML and builds a `DetectionNetwork`.
 - `CAM_A` provides RGB frames for inference, preview, and encoding.
 - A `VideoEncoder` publishes an H.264 stream.
-- If two mono cameras are present, the script builds a `Depth` branch and publishes a colorized metric-depth output.
+- `Depth.getSupportedAlgorithms(device)` gates the optional depth stream. `AUTO` selects the backend.
 - `Depth.setAlignTo(...)` aligns the depth output to the RGB stream before visualization.
 
 ## Data Flow
@@ -55,13 +55,13 @@ This is the baseline packaged application in the repository. It is the best refe
 - `CAM_A -> DetectionNetwork -> Detections`
 - `CAM_A -> NV12 output -> VideoEncoder -> Video H264`
 - `CAM_A -> NV12 output -> Raw video`
-- `mono pair -> Depth -> ApplyDepthColormap -> Depth` when stereo cameras are available
+- `Depth -> ApplyDepthColormap -> Depth` when supported
 
 ## Modification Guide
 
 - `Safe to change:` encoder profile, topic names, IR projector usage, RGB output sizes, model YAML defaults
-- `Requires care:` platform-specific RVC2 versus RVC4 NN wiring, depth alignment logic, mono camera discovery, encoded stream size assumptions
-- `Likely to break if changed blindly:` removing the platform branch, assuming every device has stereo cameras, changing model filenames without updating `main.py`
+- `Requires care:` platform-specific RVC2 versus RVC4 NN wiring, depth alignment and capability detection, encoded stream size assumptions
+- `Likely to break if changed blindly:` removing the platform branch, assuming every device supports depth, changing model filenames without updating `main.py`
 
 ## Common Adaptations
 
@@ -72,17 +72,15 @@ This is the baseline packaged application in the repository. It is the best refe
 
 ## Constraints
 
-- Stereo output is conditional and will not exist on RGB-only devices.
+- RGB-only devices still publish video and detections without a `Depth` topic.
 - The script assumes the main RGB camera is on `CAM_A`.
-- The optional stereo branch enables the IR dot projector only when an IR driver is detected; it reports a failed enable attempt without stopping the app.
-- RVC4 and RVC2 use different depth alignment paths, so treat the stereo branch as platform-specific code.
+- The optional depth branch enables the IR dot projector only when stereo and an IR driver are available; it reports a failed enable attempt without stopping the app.
 
 ## Non-Obvious Repo Conventions
 
 - [oakapp.toml](oakapp.toml) adds an RVC4 standalone path but does not make the example standalone-only.
 - `assign_frontend_port = true` is present in [oakapp.toml](oakapp.toml), but this example still uses the default Visualizer rather than a custom frontend.
 - The model YAML is loaded by filename in the example directory, not by an explicit `depthai_models/...` path string.
-- Depth is added only after runtime camera feature discovery, not by a fixed device compatibility table in code.
 
 ## Related Examples
 
@@ -96,4 +94,4 @@ This is the baseline packaged application in the repository. It is the best refe
 - `Run:` `python3 main.py`
 - `Standalone run:` `oakctl app run .`
 - `Success looks like:` the Visualizer shows `Raw video`, `Video H264`, `Detections`, and optionally `Depth`
-- `Common failure meaning:` device connection failed, the expected model YAML is missing, or the device has no stereo mono pair for the depth branch
+- `Common failure meaning:` device connection failed, the expected model YAML is missing, or depth cannot be aligned to the RGB camera

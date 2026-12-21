@@ -19,6 +19,8 @@ Running this example requires a **Luxonis device** connected to your computer. R
 
 This example currently uses **YOLOE** - a fast and efficient object detection model, that outputs bounding boxes and segmentation masks.
 
+Depth defaults to `AUTO`. Check the startup log for the selected algorithm and configuration. If depth is sparse, try `--depth-backend stereo` or `--depth-backend neural --depth-model NEURAL_DEPTH_576X360`.
+
 ### Measurement methods
 
 The app provides two ways to measure objects from the segmented point clouds:

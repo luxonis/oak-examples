@@ -44,8 +44,16 @@ with dai.Pipeline(device) as p:
     )
 
     depth = p.create(dai.node.Depth)
+    config = (
+        {"config": dai.DeviceModelZoo.__members__[args.depth_model]}
+        if args.depth_model
+        else {}
+    )
     depth.build(
-        dai.node.Depth.Algorithm.AUTO, fps=args.fps_limit, size=CAMERA_RESOLUTION
+        dai.node.Depth.Algorithm.__members__[args.depth_backend],
+        fps=args.fps_limit,
+        size=CAMERA_RESOLUTION,
+        **config,
     )
     depth.setAlignTo(color_output)
 
@@ -54,6 +62,9 @@ with dai.Pipeline(device) as p:
     pcl.initialConfig.setLengthUnit(dai.LengthUnit.CENTIMETER)
     pcl.initialConfig.setTargetCoordinateSystem(dai.CameraBoardSocket.CAM_A)
     depth.depth.link(pcl.inputDepth)
+    logger.info(
+        "Depth: %s (%s)", depth.getResolvedAlgorithm(), depth.getResolvedConfig()
+    )
     color_output.link(pcl.inputColor)
 
     manip = p.create(dai.node.ImageManip)
