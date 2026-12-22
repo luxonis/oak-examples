@@ -149,21 +149,17 @@ def redact_oakctl(line, password):
     if password:
         line = line.replace(password, "***")
     line = re.sub(r"(?i)(https?://)[^/\s]+@", r"\1***@", line)
-    # Match both HTTP headers and quoted JSON or Python dictionary entries.
     line = re.sub(
         r"""(?i)(\b(?:bearer|authorization["']?\s*[:=]\s*["']?(?:basic|token))\s+)[^\s"']+""",
         r"\1***",
         line,
     )
     key = r"(?:\w+[_-])?(?:password|passwd|token|api[_-]?key|secret)"
-    # Explicit CLI options such as --api-key x or --password "two words".
     line = re.sub(
         rf"""(?i)(--{key}(?:\s*=\s*|\s+))("[^"]*"|'[^']*'|\S+)""",
         r"\1***",
         line,
     )
-    # Mask only key/value pairs such as PASSWORD=x, "token": "x" or api-key: x,
-    # so plain prose like "Invalid password for device" stays readable.
     return re.sub(
         rf"""(?i)(\b{key}["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s&,]+)""",
         r"\1***",
@@ -175,8 +171,6 @@ def oakctl_log_path(example_dir: Path) -> Path:
     try:
         parts = example_dir.relative_to(OAKCTL_LOGS.parent).parts
     except ValueError:
-        # The example is outside the repository, e.g. another --root-dir.
-        # A digest of the full path keeps same-named examples apart.
         digest = hashlib.sha256(str(example_dir).encode()).hexdigest()[:8]
         parts = (f"{example_dir.name}-{digest}",)
     return OAKCTL_LOGS / ("__".join(parts) + ".log")
@@ -214,7 +208,6 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
     passed = False
     recent_lines = deque(maxlen=10)
     if OAKCTL_LOGS.is_dir():
-        # Saving the log is best effort and must not decide the test result.
         try:
             log_file = oakctl_log_path(example_dir).open(
                 "w", encoding="utf-8", buffering=1
@@ -258,7 +251,6 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
                                 try:
                                     log_file.write(clean)
                                 except OSError as error:
-                                    # E.g. disk full: stop saving, keep draining.
                                     log_failed = True
                                     logger.warning(
                                         "Could not write oakctl log file: %s", error
@@ -280,7 +272,6 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
                 timed_out = True
                 logger.error(f"Timeout waiting for app start after {timeout}s.")
             elif not started:
-                # Output ended, so oakctl is exiting; reap it to get its code.
                 try:
                     code = process.wait(timeout=5)
                 except subprocess.TimeoutExpired:
@@ -289,8 +280,6 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
             else:
                 passed = monitor_app(args, device)
         finally:
-            # After a startup timeout the app may still be building or running
-            # on the device, so stop it there too. A failed stop is harmless.
             if started or timed_out:
                 try:
                     subprocess.run(
