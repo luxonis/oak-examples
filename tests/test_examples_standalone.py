@@ -148,12 +148,25 @@ def redact_oakctl(line, password):
     if password:
         line = line.replace(password, "***")
     line = re.sub(r"(?i)(https?://)[^/\s]+@", r"\1***@", line)
-    line = re.sub(r"(?i)(\b(?:bearer|authorization:\s*basic)\s+)\S+", r"\1***", line)
+    line = re.sub(
+        r"(?i)(\b(?:bearer|authorization:\s*(?:basic|token))\s+)\S+", r"\1***", line
+    )
+    # Mask only key/value pairs such as PASSWORD=x, "token": "x" or api-key: x,
+    # so plain prose like "Invalid password for device" stays readable.
     return re.sub(
-        r"""(?i)(\b(?:\w+_)?(?:password|token|api[_-]?key|secret)["']?(?:\s*[:=]\s*|\s+))("[^"]*"|'[^']*'|[^\s&,]+)""",
+        r"""(?i)(\b(?:\w+[_-])?(?:password|passwd|token|api[_-]?key|secret)["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s&,]+)""",
         r"\1***",
         line,
     )
+
+
+def oakctl_log_path(example_dir: Path) -> Path:
+    try:
+        parts = example_dir.relative_to(OAKCTL_LOGS.parent).parts
+    except ValueError:
+        # The example is outside the repository, e.g. another --root-dir.
+        parts = (example_dir.name,)
+    return OAKCTL_LOGS / ("__".join(parts) + ".log")
 
 
 def monitor_app(args, device):
@@ -184,13 +197,18 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
         return False
 
     log_file = None
+    log_lock = threading.Lock()
     passed = False
     recent_lines = deque(maxlen=10)
+    if OAKCTL_LOGS.is_dir():
+        # Saving the log is best effort and must not decide the test result.
+        try:
+            log_file = oakctl_log_path(example_dir).open(
+                "w", encoding="utf-8", buffering=1
+            )
+        except OSError as error:
+            logger.warning("Could not create oakctl log file: %s", error)
     try:
-        if OAKCTL_LOGS.is_dir():
-            relative = example_dir.relative_to(OAKCTL_LOGS.parent)
-            log_path = OAKCTL_LOGS / ("__".join(relative.parts) + ".log")
-            log_file = log_path.open("w", encoding="utf-8", buffering=1)
         process = subprocess.Popen(
             [
                 "oakctl",
@@ -209,17 +227,21 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
             encoding="utf-8",
             errors="replace",
         )
+        stdout = process.stdout
+        assert stdout is not None
         startup_done = threading.Event()
         started = False
 
         def read_output():
             nonlocal started
             try:
-                for line in process.stdout:
+                for line in stdout:
                     clean = redact_oakctl(line, args["device_password"])
                     recent_lines.append(clean.rstrip())
-                    if log_file and not log_file.closed:
-                        log_file.write(clean)
+                    if log_file:
+                        with log_lock:
+                            if not log_file.closed:
+                                log_file.write(clean)
                     if not started and "Pipeline started." in line:
                         started = True
                         startup_done.set()
@@ -230,18 +252,25 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
 
         reader = threading.Thread(target=read_output, daemon=True)
         reader.start()
+        timed_out = False
         try:
             timeout = args.get("startup_timeout", 300)
             if not startup_done.wait(timeout):
+                timed_out = True
                 logger.error(f"Timeout waiting for app start after {timeout}s.")
             elif not started:
-                logger.error(
-                    "Process exited before app started (code: %s)", process.poll()
-                )
+                # Output ended, so oakctl is exiting; reap it to get its code.
+                try:
+                    code = process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    code = None
+                logger.error("Process exited before app started (code: %s)", code)
             else:
                 passed = monitor_app(args, device)
         finally:
-            if started:
+            # After a startup timeout the app may still be building or running
+            # on the device, so stop it there too. A failed stop is harmless.
+            if started or timed_out:
                 try:
                     subprocess.run(
                         ["oakctl", "app", "stop", "--device", device, APP_ID],
@@ -252,7 +281,7 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
                     )
                 except (OSError, subprocess.TimeoutExpired) as error:
                     logger.error("Could not stop app: %s", error)
-            elif process.poll() is None:
+            if not started and process.poll() is None:
                 process.terminate()
             try:
                 process.wait(timeout=5)
@@ -263,13 +292,14 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
             if reader.is_alive():
                 logger.warning("Timed out draining oakctl output.")
             else:
-                process.stdout.close()
+                stdout.close()
     except Exception as e:
         logger.error(f"Error running app: {e}")
         passed = False
     finally:
         if log_file:
-            log_file.close()
+            with log_lock:
+                log_file.close()
             if passed:
                 Path(log_file.name).unlink(missing_ok=True)
         log = logger.info if passed else logger.error
