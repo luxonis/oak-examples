@@ -255,6 +255,44 @@ export function ResultsMain({ state }: { state: CalibrationState }) {
 	);
 }
 
+export function CalibrationSaveControls({
+	state,
+	act,
+}: { state: CalibrationState; act: Act }) {
+	return (
+		<>
+			{state.problems.map((p) => (
+				<Alert key={p} intent="error" variant="light" description={p} />
+			))}
+			{state.message && (
+				<Alert
+					intent={state.messageOk ? 'success' : 'error'}
+					variant="light"
+					description={state.message}
+				/>
+			)}
+			<Button
+				disabled={
+					state.problems.length > 0 || state.flashed || state.savingCalibration
+				}
+				onClick={() => act('flash')}
+			>
+				{state.savingCalibration
+					? state.dryRun
+						? 'Saving calibration…'
+						: 'Flashing calibration…'
+					: state.flashed
+						? state.dryRun
+							? 'Calibration JSON saved'
+							: 'Flashed to EEPROM'
+						: state.dryRun
+							? 'Save calibration JSON'
+							: 'Flash to device'}
+			</Button>
+		</>
+	);
+}
+
 export function ResultsSide({
 	state,
 	act,
@@ -287,21 +325,9 @@ export function ResultsSide({
 				</p>
 			</div>
 
-			{state.problems.map((p) => (
-				<Alert key={p} intent="error" variant="light" description={p} />
-			))}
-
 			{r.warnings.map((w) => (
 				<Alert key={w} intent="warning" variant="light" description={w} />
 			))}
-
-			{state.message && (
-				<Alert
-					intent={state.messageOk ? 'success' : 'error'}
-					variant="light"
-					description={state.message}
-				/>
-			)}
 
 			{r.stereo && (
 				<Button variant="outline" intent="active" onClick={onVerifyDepth}>
@@ -309,22 +335,7 @@ export function ResultsSide({
 				</Button>
 			)}
 
-			<Button
-				disabled={blocked || state.flashed || state.savingCalibration}
-				onClick={() => act('flash')}
-			>
-				{state.savingCalibration
-					? state.dryRun
-						? 'Saving calibration…'
-						: 'Flashing calibration…'
-					: state.flashed
-						? state.dryRun
-							? 'Calibration JSON saved'
-							: 'Flashed to EEPROM'
-						: state.dryRun
-							? 'Save calibration JSON'
-							: 'Flash to device'}
-			</Button>
+			<CalibrationSaveControls state={state} act={act} />
 
 			<div className="flex gap-2">
 				{state.canRecapture && (

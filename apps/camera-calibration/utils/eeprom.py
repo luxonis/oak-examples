@@ -1,4 +1,4 @@
-"""DepthAI CalibrationHandler <-> Rig mapping, CBA intrinsics loading, and post-flash verification."""
+"""DepthAI CalibrationHandler <-> Rig mapping, CBA intrinsics loading, and EEPROM readback."""
 
 from pathlib import Path
 from typing import Dict, Optional, Sequence, Tuple
@@ -249,18 +249,31 @@ def apply_rig(
     return dai.CalibrationHandler(data)
 
 
-def verify_flashed_lens_positions(
-    device: dai.Device, handler: dai.CalibrationHandler, board_cfg: dict
+def verify_flashed_calibration(
+    device: dai.Device,
+    previous: dai.CalibrationHandler,
+    updated: dai.CalibrationHandler,
+    board_cfg: dict,
 ) -> None:
-    """Confirm every enabled autofocus camera's lens position was stored accurately in EEPROM."""
+    """Verify the stereo settings, preserved IMU calibration, and autofocus positions."""
     flashed = device.readCalibration2()
+    actual = flashed.eepromToJson()
+    expected = updated.eepromToJson()
+    before = previous.eepromToJson()
+    for field in ("stereoUseSpecTranslation", "stereoEnableDistortionCorrection"):
+        if actual[field] != expected[field]:
+            raise RuntimeError(f"EEPROM readback mismatch for {field}.")
+    for field in ("imuExtrinsics", "imuCalibrationParams"):
+        if actual[field] != before[field]:
+            raise RuntimeError(f"EEPROM readback changed {field}.")
     for name, cam in board_cfg.get("cameras", {}).items():
         if not cam.get("enabled") or not cam.get("hasAutofocus"):
             continue
         s = _socket(name)
-        expected = int(handler.getLensPosition(s))
-        actual = int(flashed.getLensPosition(s))
-        if actual != expected:
+        expected_lens = int(updated.getLensPosition(s))
+        actual_lens = int(flashed.getLensPosition(s))
+        if actual_lens != expected_lens:
             raise RuntimeError(
-                f"Flashed lens position mismatch on {cam['name']} ({name}): expected {expected}, got {actual}."
+                f"Flashed lens position mismatch on {cam['name']} ({name}): "
+                f"expected {expected_lens}, got {actual_lens}."
             )

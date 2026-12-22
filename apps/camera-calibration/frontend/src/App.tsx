@@ -9,6 +9,7 @@ import {
 	useDepthCheck,
 } from './DepthCheck.tsx';
 import {
+	CalibrationSaveControls,
 	ProcessingMain,
 	ProcessingSide,
 	ResultsMain,
@@ -116,7 +117,9 @@ function App() {
 						<ProcessingSide state={state} act={act} />
 					)}
 					{depthVisible && (
-						<DepthCheckSide depth={depth} onBack={() => setDepthReport(null)} />
+						<DepthCheckSide depth={depth} onBack={() => setDepthReport(null)}>
+							<CalibrationSaveControls state={state} act={act} />
+						</DepthCheckSide>
 					)}
 					{state.phase === 'results' && !depthVisible && (
 						<ResultsSide

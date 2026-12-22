@@ -1,6 +1,13 @@
 import { useDaiConnection } from '@luxonis/depthai-viewer-common';
 import { Button, Input, Progress } from '@luxonis/ui-components';
-import { type PointerEvent, useEffect, useId, useRef, useState } from 'react';
+import {
+	type PointerEvent,
+	type ReactNode,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+} from 'react';
 import { callService } from './api.ts';
 import { Panel } from './panels.tsx';
 
@@ -193,7 +200,8 @@ export function DepthCheckMain({ depth }: { depth: DepthCheckState }) {
 export function DepthCheckSide({
 	depth,
 	onBack,
-}: { depth: DepthCheckState; onBack: () => void }) {
+	children,
+}: { depth: DepthCheckState; onBack: () => void; children: ReactNode }) {
 	const { current, view, setView } = depth;
 	const [reference, setReference] = useState('');
 	const referenceId = useId();
@@ -273,6 +281,7 @@ export function DepthCheckSide({
 						: 'Dark areas have no valid depth.'}
 				</p>
 			)}
+			{children}
 			<Button variant="outline" intent="gray" onClick={onBack}>
 				Back to results
 			</Button>

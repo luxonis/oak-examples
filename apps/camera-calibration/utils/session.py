@@ -47,7 +47,7 @@ from .eeprom import (
     apply_rig,
     read_stored_intrinsics,
     rig_from_handler,
-    verify_flashed_lens_positions,
+    verify_flashed_calibration,
 )
 from .validation import report as build_report
 
@@ -770,7 +770,7 @@ class Session:
                     self._device.flashCalibration2(updated)
                 else:
                     self._device.flashCalibration(updated)
-                verify_flashed_lens_positions(self._device, updated, board)
+                verify_flashed_calibration(self._device, current, updated, board)
                 self._refresh_device_calibration()
                 message = f"Flashed user calibration to EEPROM. Backup saved to {backup.name}."
             success = True
