@@ -9,6 +9,7 @@ import logging
 import threading
 import re
 import json
+import hashlib
 from typing import Optional, Dict
 
 from utils import (
@@ -148,13 +149,23 @@ def redact_oakctl(line, password):
     if password:
         line = line.replace(password, "***")
     line = re.sub(r"(?i)(https?://)[^/\s]+@", r"\1***@", line)
+    # Match both HTTP headers and quoted JSON or Python dictionary entries.
     line = re.sub(
-        r"(?i)(\b(?:bearer|authorization:\s*(?:basic|token))\s+)\S+", r"\1***", line
+        r"""(?i)(\b(?:bearer|authorization["']?\s*[:=]\s*["']?(?:basic|token))\s+)[^\s"']+""",
+        r"\1***",
+        line,
+    )
+    key = r"(?:\w+[_-])?(?:password|passwd|token|api[_-]?key|secret)"
+    # Explicit CLI options such as --api-key x or --password "two words".
+    line = re.sub(
+        rf"""(?i)(--{key}(?:\s*=\s*|\s+))("[^"]*"|'[^']*'|\S+)""",
+        r"\1***",
+        line,
     )
     # Mask only key/value pairs such as PASSWORD=x, "token": "x" or api-key: x,
     # so plain prose like "Invalid password for device" stays readable.
     return re.sub(
-        r"""(?i)(\b(?:\w+[_-])?(?:password|passwd|token|api[_-]?key|secret)["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s&,]+)""",
+        rf"""(?i)(\b{key}["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s&,]+)""",
         r"\1***",
         line,
     )
@@ -165,7 +176,9 @@ def oakctl_log_path(example_dir: Path) -> Path:
         parts = example_dir.relative_to(OAKCTL_LOGS.parent).parts
     except ValueError:
         # The example is outside the repository, e.g. another --root-dir.
-        parts = (example_dir.name,)
+        # A digest of the full path keeps same-named examples apart.
+        digest = hashlib.sha256(str(example_dir).encode()).hexdigest()[:8]
+        parts = (f"{example_dir.name}-{digest}",)
     return OAKCTL_LOGS / ("__".join(parts) + ".log")
 
 
@@ -234,14 +247,22 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
 
         def read_output():
             nonlocal started
+            log_failed = False
             try:
                 for line in stdout:
                     clean = redact_oakctl(line, args["device_password"])
                     recent_lines.append(clean.rstrip())
-                    if log_file:
+                    if log_file and not log_failed:
                         with log_lock:
                             if not log_file.closed:
-                                log_file.write(clean)
+                                try:
+                                    log_file.write(clean)
+                                except OSError as error:
+                                    # E.g. disk full: stop saving, keep draining.
+                                    log_failed = True
+                                    logger.warning(
+                                        "Could not write oakctl log file: %s", error
+                                    )
                     if not started and "Pipeline started." in line:
                         started = True
                         startup_done.set()
@@ -299,9 +320,15 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
     finally:
         if log_file:
             with log_lock:
-                log_file.close()
+                try:
+                    log_file.close()
+                except OSError as error:
+                    logger.warning("Could not close oakctl log file: %s", error)
             if passed:
-                Path(log_file.name).unlink(missing_ok=True)
+                try:
+                    Path(log_file.name).unlink(missing_ok=True)
+                except OSError as error:
+                    logger.warning("Could not remove oakctl log file: %s", error)
         log = logger.info if passed else logger.error
         log("Last 10 lines from oakctl app run:")
         for line in recent_lines.copy():
