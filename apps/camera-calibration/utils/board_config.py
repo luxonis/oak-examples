@@ -110,9 +110,11 @@ def board_from_device(
         for f in features
         if f.supportedTypes and f.supportedTypes[0] in SUPPORTED_SENSOR_TYPES
     ]
-    sockets = sorted((f.socket.name for f in supported))
+    sockets = {f.socket.name for f in supported}
     cameras: Dict[str, dict] = {}
-    for i, f in enumerate(sorted(supported, key=lambda x: x.socket.name)):
+    roots: List[str] = []
+    stored_roots = set()
+    for f in sorted(supported, key=lambda x: x.socket.name):
         s = f.socket.name
         kind = "color" if f.supportedTypes[0] == dai.CameraSensorType.COLOR else "mono"
         cam_data = eeprom.cameraData.get(f.socket)
@@ -126,24 +128,29 @@ def board_from_device(
             "type": kind,
             "hfov": float(getattr(cam_data, "hfovDeg", 0) or DEFAULT_HFOV),
         }
-        # Link each camera to the next socket (or stored extrinsics target) so the rig is connected.
-        to_cam = None
-        spec_t = {"x": 0.0, "y": 0.0, "z": 0.0}
-        if cam_data is not None and cam_data.extrinsics.toCameraSocket != dai.CameraBoardSocket.AUTO:
-            cand = cam_data.extrinsics.toCameraSocket.name
-            if cand in sockets and cand != s:
-                to_cam = cand
-                st = cam_data.extrinsics.specTranslation
-                spec_t = {"x": float(st.x), "y": float(st.y), "z": float(st.z)}
-        elif i + 1 < len(sockets):
-            to_cam = sockets[i + 1]
-        if to_cam:
+        extrinsics = cam_data.extrinsics if cam_data is not None else None
+        target = extrinsics.toCameraSocket if extrinsics is not None else dai.CameraBoardSocket.AUTO
+        if target.name in sockets and target.name != s:
+            st = extrinsics.specTranslation
             entry["extrinsics"] = {
-                "to_cam": to_cam,
-                "specTranslation": spec_t,
+                "to_cam": target.name,
+                "specTranslation": {"x": float(st.x), "y": float(st.y), "z": float(st.z)},
                 "rotation": {"r": 0.0, "p": 0.0, "y": 0.0},
             }
+        else:
+            roots.append(s)
+            if extrinsics is not None and target == dai.CameraBoardSocket.AUTO:
+                stored_roots.add(s)
         cameras[s] = entry
+
+    # Join separate components through their roots, ending at an EEPROM root when available.
+    roots.sort(key=lambda s: s in stored_roots)
+    for src, dst in zip(roots, roots[1:]):
+        cameras[src]["extrinsics"] = {
+            "to_cam": dst,
+            "specTranslation": {"x": 0.0, "y": 0.0, "z": 0.0},
+            "rotation": {"r": 0.0, "p": 0.0, "y": 0.0},
+        }
 
     board: dict = {
         "name": eeprom.boardName or eeprom.productName or "Connected device",
