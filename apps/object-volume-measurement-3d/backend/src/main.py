@@ -228,7 +228,6 @@ with serve_frontend(
                 return {"ok": False, "error": f"bad payload: {e}"}
 
             annotation_node.setSelectionPoint(x, y)
-            annotation_node.setKeepTopOnly(True)
 
             measurement_node.reset_measurements()
             annotation_node.clearCachedMeasurements()

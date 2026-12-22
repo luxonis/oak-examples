@@ -1,5 +1,7 @@
 from typing import cast
 import logging
+from threading import Lock
+from time import monotonic
 
 import depthai as dai
 from depthai_nodes.utils import AnnotationHelper
@@ -31,6 +33,7 @@ class AnnotationNode(dai.node.ThreadedHostNode):
     MODE_NOSELECTION = 0
     MODE_MEASURE = 1
     MODE_PLANE_CAPTURE = 2
+    MAX_MISSED_FRAMES = 2
 
     def __init__(self, label_encoding: Dict[int, str] = {}) -> None:
         dai.node.ThreadedHostNode.__init__(self)
@@ -50,7 +53,10 @@ class AnnotationNode(dai.node.ThreadedHostNode):
         self._label_encoding = label_encoding
 
         self._selection_point: Optional[Tuple[float, float]] = None  # normalized coords
-        self._keep_top_only: bool = True
+        self._selection_lock = Lock()
+        self._selected_label: Optional[str] = None
+        self._missed_frames = 0
+        self._lost_until = 0.0
 
         self._plane_capture: bool = False
 
@@ -71,15 +77,43 @@ class AnnotationNode(dai.node.ThreadedHostNode):
     def setSelectionPoint(self, nx: float, ny: float) -> None:
         nx = float(max(0.0, min(1.0, nx)))
         ny = float(max(0.0, min(1.0, ny)))
-        self._selection_point = (nx, ny)
+        with self._selection_lock:
+            self._selection_point = (nx, ny)
+            self._selected_label = None
+            self._missed_frames = 0
+            self._lost_until = 0.0
 
     def clearSelection(self) -> None:
-        self._selection_point = None
-        logger.info("Selection cleared.")
+        with self._selection_lock:
+            self._selection_point = None
+            self._lost_until = 0.0
+            self.clearCachedMeasurements()
 
-    def setKeepTopOnly(self, keep_top: bool) -> None:
-        """If True, keep only the highest-confidence detection under the click."""
-        self._keep_top_only = bool(keep_top)
+    def _selected_instance(self, dets, mask) -> Optional[int]:
+        if self._selection_point is None:
+            return None
+
+        sx, sy = self._selection_point
+        if mask is not None and mask.size:
+            h, w = mask.shape
+            x = min(int(sx * w), w - 1)
+            y = min(int(sy * h), h - 1)
+            idx = int(mask[y, x])
+            if idx != 255 and 0 <= idx < len(dets):
+                det = dets[idx]
+                same_label = self._selected_label in (None, det.labelName)
+                if same_label and self._contains_point(det, sx, sy):
+                    self._selected_label = det.labelName
+                    self._missed_frames = 0
+                    return idx
+
+        self._missed_frames += 1
+        if self._selected_label is None or self._missed_frames > self.MAX_MISSED_FRAMES:
+            self._selection_point = None
+            self.clearCachedMeasurements()
+            if self._selected_label is not None:
+                self._lost_until = monotonic() + 1.5
+        return None
 
     def requestPlaneCapture(self, enable: bool = True) -> None:
         """Stream full depth until MeasurementNode ends or cancels capture."""
@@ -237,117 +271,59 @@ class AnnotationNode(dai.node.ThreadedHostNode):
 
             m = det_msg.getCvSegmentationMask()
             dets = det_msg.detections
-            mask_rgb = m
             if m is not None and m.shape != (H, W):
                 raise ValueError("Instance mask must be remapped to RGB geometry")
 
-            # no click show everything
-            if self._selection_point is None:
-                # draw masks + boxes + labels for ALL detections
-                if m is not None and m.size:
-                    # assume instance id == detection index (as produced by parser)
-                    present_ids = set(int(v) for v in np.unique(m) if v != 255)
-                    for idx in present_ids:
-                        self._draw_mask(helper, m, idx)
-                for d in dets:
-                    label_txt = f"{d.labelName} {getattr(d, 'confidence', 0.0):.2f}"
-                    self._draw_rotrect_and_label(helper, d, label_txt)
+            with self._selection_lock:
+                sel_i = self._selected_instance(dets, m)
+                lost = monotonic() < self._lost_until
 
-                # emit: annotations + full depth + all dets
-                self._send_outputs(helper, img_msg, depth_msg, self.MODE_NOSELECTION)
-                continue
+            if m is not None and m.size:
+                for idx in np.unique(m):
+                    if idx != 255:
+                        self._draw_mask(helper, m, int(idx))
 
-            # with a click keep only the instance under the click
-            sx, sy = self._selection_point
-            kept_idx = [
-                i for i, d in enumerate(dets) if self._contains_point(d, sx, sy)
-            ]
-            if self._keep_top_only and kept_idx:
-                kept_idx = [
-                    max(kept_idx, key=lambda i: getattr(dets[i], "confidence", 0.0))
-                ]
-
-            if not kept_idx:
-                # click hit nothing behave like no selection (signal NOSELECTION)
-                if m is not None and m.size:
-                    present_ids = set(int(v) for v in np.unique(m) if v != 255)
-                    for idx in present_ids:
-                        self._draw_mask(helper, m, idx)
-                for d in dets:
-                    label_txt = f"{d.labelName} {getattr(d, 'confidence', 0.0):.2f}"
-                    self._draw_rotrect_and_label(helper, d, label_txt)
-
-                self._send_outputs(helper, img_msg, depth_msg, self.MODE_NOSELECTION)
-
-                self.clearSelection()
-                self.clearCachedMeasurements()
-
-                continue
-
-            # keep only the chosen detection
-            sel_i = kept_idx[0]
-            selected_mid = 255
-
-            # pick the mask instance id under the click
-            if mask_rgb is not None and mask_rgb.size:
-                h_mask, w_mask = mask_rgb.shape[:2]
-                px = int(np.clip(sx * w_mask, 0, w_mask - 1))
-                py = int(np.clip(sy * h_mask, 0, h_mask - 1))
-                selected_mid = (
-                    int(mask_rgb[py, px])
-                    if mask_rgb is not None and mask_rgb.size
-                    else 255
-                )
-
-            if m is not None and selected_mid != 255:
-                # draw the masks of every detection, measurements only for the selected one
-                present_ids = set(int(v) for v in np.unique(m) if v != 255)
-                for idx in present_ids:
-                    self._draw_mask(helper, m, idx)
-
+            if sel_i is not None:
                 self._poll_measurement_result()
 
-                for i, d in enumerate(dets):
-                    if i == sel_i:
-                        base = f"{d.labelName} {getattr(d, 'confidence', 0.0):.2f}"
-                        extra = ""
-                        if (
-                            isinstance(self._last_dims, list)
-                            and len(self._last_dims) == 3
-                        ):
-                            extra += f"\n{self._last_dims[0]:.1f} × {self._last_dims[1]:.1f} × {self._last_dims[2]:.1f} cm"
-                        if isinstance(self._last_vol, (int, float)):
-                            extra += f"\n{int(np.rint(float(self._last_vol)))} cm³"
-                        label_txt = base + extra
-                        self._draw_rotrect_and_label(helper, d, label_txt)
-                        continue
-                    base = f"{d.labelName} {getattr(d, 'confidence', 0.0):.2f}"
-                    self._draw_rotrect_and_label(helper, d, base)
+            for i, d in enumerate(dets):
+                label = f"{d.labelName} {d.confidence:.2f}"
+                if i == sel_i:
+                    if isinstance(self._last_dims, list) and len(self._last_dims) == 3:
+                        label += (
+                            "\n"
+                            + " × ".join(f"{v:.1f}" for v in self._last_dims)
+                            + " cm"
+                        )
+                    if isinstance(self._last_vol, (int, float)):
+                        label += f"\n{round(self._last_vol)} cm³"
+                self._draw_rotrect_and_label(helper, d, label)
 
-                # Mask depth to get segmented pointcloud
-                keep = mask_rgb == selected_mid
-                depth_u16 = np.ascontiguousarray(depth_map, dtype=np.uint16)
-                depth_u16[~keep] = 0
+            if lost:
+                draw_label(
+                    helper,
+                    "Selection lost. Click again.",
+                    (0.02, 0.02),
+                    W,
+                    H,
+                    color=(1.0, 1.0, 1.0, 1.0),
+                    background_color=(0.0, 0.0, 0.0, 0.8),
+                )
 
-                depthF = dai.ImgFrame()
-                depthF.setType(dai.ImgFrame.Type.RAW16)
-                depthF.setWidth(W)
-                depthF.setHeight(H)
-                depthF.setData(depth_u16.tobytes())
-                depthF.setBufferMetadataFrom(depth_msg)
-                depthF.setInstanceNum(depth_msg.getInstanceNum())
-                depthF.setTransformation(depth_msg.getTransformation())
-
-                self._send_outputs(helper, img_msg, depthF, self.MODE_MEASURE)
+            if sel_i is None:
+                self._send_outputs(helper, img_msg, depth_msg, self.MODE_NOSELECTION)
                 continue
 
-            # No valid instance under click - show all (signal NOSELECTION)
-            if m is not None and m.size:
-                present_ids = set(int(v) for v in np.unique(m) if v != 255)
-                for idx in present_ids:
-                    self._draw_mask(helper, m, idx)
-            for d in dets:
-                label_txt = f"{d.labelName} {getattr(d, 'confidence', 0.0):.2f}"
-                self._draw_rotrect_and_label(helper, d, label_txt)
+            depth_u16 = np.ascontiguousarray(depth_map, dtype=np.uint16)
+            depth_u16[m != sel_i] = 0
 
-            self._send_outputs(helper, img_msg, depth_msg, self.MODE_NOSELECTION)
+            depthF = dai.ImgFrame()
+            depthF.setType(dai.ImgFrame.Type.RAW16)
+            depthF.setWidth(W)
+            depthF.setHeight(H)
+            depthF.setData(depth_u16.tobytes())
+            depthF.setBufferMetadataFrom(depth_msg)
+            depthF.setInstanceNum(depth_msg.getInstanceNum())
+            depthF.setTransformation(depth_msg.getTransformation())
+
+            self._send_outputs(helper, img_msg, depthF, self.MODE_MEASURE)

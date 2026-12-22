@@ -37,6 +37,8 @@ This example currently uses **YOLOE** - a fast and efficient object detection mo
 
 ### Measurement methods
 
+Click inside an object mask to measure it. If the detector misses the object for one or two frames, measurement resumes when the same class covers the clicked pixel again. After three consecutive misses, the app clears the selection and prompts you to click again.
+
 The app provides two ways to measure objects from the segmented point clouds:
 
 #### 1. Object-Oriented Bounding Box (OBB)
