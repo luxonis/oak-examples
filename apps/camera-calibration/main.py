@@ -2,6 +2,7 @@
 """Guided Camera Calibration App (port of depthai calibrate.py for RVC2 & RVC4)."""
 
 import functools
+import math
 import os
 import threading
 from datetime import timedelta
@@ -20,7 +21,10 @@ from utils.session import Session
 FRONTEND_PORT = 8082
 DEFAULT_FRONTEND_DIST = Path(__file__).parent / "frontend" / "dist"
 LIVE_WIDTH = 640
-RVC2_FULL_FPS = 2.0
+RVC2_PREVIEW_FPS = 15.0
+RVC4_PREVIEW_FPS = 20.0
+RVC2_FULL_FPS = 3.0
+RVC4_FULL_FPS = 6.0
 
 
 def _serve_frontend(frontend_dir: Path) -> None:
@@ -69,6 +73,8 @@ def _replay_names(boards, features, dataset_dir: Path) -> Dict[str, str]:
 
 def main() -> None:
     _, args = initialize_argparser()
+    if args.capture_fps is not None and (not math.isfinite(args.capture_fps) or args.capture_fps <= 0):
+        raise SystemExit("--capture-fps must be a positive number.")
 
     # Standalone (RVC4): the OAK agent serves the static frontend. Peripheral: serve local build.
     if not args.no_frontend and "OAKAPP_STATIC_FRONTEND_PATH" not in os.environ:
@@ -77,7 +83,8 @@ def main() -> None:
 
     visualizer = dai.RemoteConnection(serveFrontend=False)
     device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
-    fps = float(args.capture_fps)
+    is_rvc2 = device.getPlatform() == dai.Platform.RVC2
+    fps = args.capture_fps or (RVC2_PREVIEW_FPS if is_rvc2 else RVC4_PREVIEW_FPS)
     nv12 = dai.ImgFrame.Type.NV12
 
     boards = load_boards(args.boards_dir, args.output_dir)
@@ -104,14 +111,18 @@ def main() -> None:
                 args.replay_dataset, names, fps=fps, set_seconds=5.0
             )
             capture = pipeline.create(CaptureNode).build(
-                replay.live_out, replay.full_out, list(names), replay.request_full
+                replay.live_out, replay.full_out, list(names), replay.request_full, preview_fps=fps
             )
         else:
-            full_fps = min(fps, RVC2_FULL_FPS) if device.getPlatform() == dai.Platform.RVC2 else fps
+            full_limit = RVC4_FULL_FPS
+            if is_rvc2:
+                full_limit = RVC2_FULL_FPS if fps > RVC4_FULL_FPS else 2.0
+            # Use an integer sensor-frame stride for matching full-resolution views.
+            full_fps = fps / math.ceil(fps / full_limit)
             live_sync = pipeline.create(dai.node.Sync)
-            live_sync.setSyncThreshold(timedelta(milliseconds=80))
+            live_sync.setSyncThreshold(timedelta(seconds=min(0.08, 0.8 / max(fps, 1.0))))
             full_sync = pipeline.create(dai.node.Sync)
-            full_sync.setSyncThreshold(timedelta(seconds=0.5 / max(fps, 1.0)))
+            full_sync.setSyncThreshold(timedelta(seconds=0.5 / max(min(fps, RVC4_FULL_FPS), 1.0)))
             sockets: List[str] = []
 
             for f in features:
@@ -147,6 +158,7 @@ def main() -> None:
                 request_full,
                 control_queues=control_queues,
                 af_sockets=af_sockets,
+                preview_fps=fps,
             )
 
         for socket, out in capture.previews.items():

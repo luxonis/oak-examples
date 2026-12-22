@@ -315,10 +315,13 @@ class Session:
                         self._rig, left, right, self._native_stereo
                     )
                 verifier = self._depth_verification
-            frames = self._capture.latest_stereo(left, right)
-            if frames is None:
+            pair = self._capture.latest_stereo(left, right)
+            if pair is None:
                 return {"error": f"Waiting for live frames from {left} and {right}."}
-            return verifier.preview(frames, roi, view)
+            captured_at, frames = pair
+            return verifier.preview(
+                frames, roi, view, captured_at=captured_at, last_frame=request.get("lastFrame")
+            )
         except (CalibrationError, cv2.error, RuntimeError, TypeError, ValueError) as e:
             return {"error": str(e)}
 

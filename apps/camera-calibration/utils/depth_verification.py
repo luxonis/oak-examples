@@ -4,6 +4,7 @@ import base64
 import threading
 import time
 from datetime import timedelta
+from typing import Optional, Tuple
 
 import cv2
 import depthai as dai
@@ -80,6 +81,7 @@ class DepthVerification:
         self._reverse = t[0] > 0
         self._lock = threading.Lock()
         self._sizes = None
+        self._captured_at: Optional[float] = None
 
     def _configure(self, sizes: tuple) -> None:
         left, right = (scale_intrinsics(cam, size) for cam, size in zip(self._cameras, sizes))
@@ -104,31 +106,52 @@ class DepthVerification:
         self._scale = float(projection[0, 0]) * self._baseline
         self._sizes = sizes
 
-    def preview(self, frames: tuple, roi: tuple, view: str = "overlay") -> dict:
+    def _measure_frame(self, frames: tuple) -> Tuple[np.ndarray, np.ndarray]:
+        gray = [img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) for img in frames]
+        sizes = tuple(img.shape[:2][::-1] for img in gray)
+        if sizes != self._sizes:
+            self._configure(sizes)
+        rect_left, rect_right = (
+            cv2.remap(img, *maps, cv2.INTER_LINEAR) for img, maps in zip(gray, self._maps)
+        )
+        if self._reverse:
+            disparity = cv2.flip(self._stereo.match(cv2.flip(rect_left, 1), cv2.flip(rect_right, 1)), 1)
+        else:
+            disparity = self._stereo.match(rect_left, rect_right)
+        disparity = disparity[self._crop]
+        depth = np.divide(self._scale, disparity, out=np.zeros_like(disparity), where=disparity > 0)
+        return rect_left[self._crop], depth
+
+    def preview(
+        self, frames: tuple, roi: tuple, view: str = "overlay", *,
+        captured_at: Optional[float] = None, last_frame: Optional[str] = None,
+    ) -> dict:
         with self._lock:
-            gray = [img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) for img in frames]
-            sizes = tuple(img.shape[:2][::-1] for img in gray)
-            if sizes != self._sizes:
-                self._configure(sizes)
-            rect_left, rect_right = (
-                cv2.remap(img, *maps, cv2.INTER_LINEAR) for img, maps in zip(gray, self._maps)
-            )
-            if self._reverse:
-                disparity = cv2.flip(self._stereo.match(cv2.flip(rect_left, 1), cv2.flip(rect_right, 1)), 1)
-            else:
-                disparity = self._stereo.match(rect_left, rect_right)
-            disparity = disparity[self._crop]
-            valid = disparity > 0
-            depth = np.divide(self._scale, disparity, out=np.zeros_like(disparity), where=valid)
+            if captured_at is None or captured_at != self._captured_at:
+                self._image, self._depth = self._measure_frame(frames)
+                self._captured_at = captured_at
+
+            depth = self._depth
             h, w = depth.shape
             x0, y0, x1, y1 = roi
             x, y = int(x0 * w), int(y0 * h)
             region = depth[y:max(int(y1 * h), y + 1), x:max(int(x1 * w), x + 1)]
             samples = region[region > 0]
             fraction = len(samples) / region.size
+            response = {
+                "size": [w, h],
+                "medianCm": float(np.median(samples)) if len(samples) >= 16 and fraction >= 0.1 else None,
+                "validFraction": fraction,
+            }
+            if captured_at is not None:
+                token = f"{captured_at}:{view}"
+                response["frame"] = token
+                if token == last_frame:
+                    return response
 
-            image = rect_left[self._crop]
+            image = self._image
             if view != "camera":
+                valid = depth > 0
                 intensity = (255 * (1 - np.clip((depth - 30) / 470, 0, 1))).astype(np.uint8)
                 colors = cv2.applyColorMap(intensity, cv2.COLORMAP_VIRIDIS)
                 if view == "overlay":
@@ -140,9 +163,5 @@ class DepthVerification:
             ok, jpeg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 90])
             if not ok:
                 raise CalibrationError("Could not render the depth preview.")
-            return {
-                "jpeg": base64.b64encode(jpeg).decode(),
-                "size": [w, h],
-                "medianCm": float(np.median(samples)) if len(samples) >= 16 and fraction >= 0.1 else None,
-                "validFraction": fraction,
-            }
+            response["jpeg"] = base64.b64encode(jpeg).decode()
+            return response

@@ -41,8 +41,8 @@ def initialize_argparser():
     )
     parser.add_argument(
         "--capture-fps",
-        help="Live preview and capture FPS (default: 6).",
-        default=6.0,
+        help="Live camera preview FPS (default: 15 on RVC2, 20 on RVC4).",
+        default=None,
         type=float,
     )
     parser.add_argument(

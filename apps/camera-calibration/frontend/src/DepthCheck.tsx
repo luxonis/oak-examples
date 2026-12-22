@@ -14,11 +14,15 @@ const DEPTH_VIEWS = {
 type DepthView = keyof typeof DEPTH_VIEWS;
 type Preview = {
 	jpeg?: string;
+	frame?: string;
 	size?: [number, number];
 	medianCm?: number | null;
 	validFraction?: number;
 	error?: string;
 };
+
+const DEPTH_FRAME_MS = 1000 / 30;
+const DEPTH_REPLY_MS = 1250;
 
 const clamp = (x: number, min: number, max: number) =>
 	Math.min(max, Math.max(min, x));
@@ -63,25 +67,35 @@ export function useDepthCheck(report: string | null) {
 	useEffect(() => {
 		if (!connected || report === null) return;
 		let stale = false;
-		let pending = false;
+		let timer: number;
+		let request = 0;
+		let lastFrame: string | undefined;
 		const load = () => {
-			if (pending) return;
-			pending = true;
+			const current = ++request;
+			const sentAt = performance.now();
+			timer = window.setTimeout(load, DEPTH_REPLY_MS);
 			callService<Preview>(
 				daiConnection,
 				'Depth Verification',
-				{ roi, view },
+				{ roi, view, lastFrame },
 				(data) => {
-					pending = false;
-					if (!stale) setResult({ report, roi, view, data });
+					if (stale || current !== request) return;
+					window.clearTimeout(timer);
+					if (data.jpeg || !data.frame || data.frame !== lastFrame) {
+						setResult({ report, roi, view, data });
+					}
+					lastFrame = data.frame;
+					timer = window.setTimeout(
+						load,
+						Math.max(0, DEPTH_FRAME_MS - (performance.now() - sentAt)),
+					);
 				},
 			);
 		};
 		load();
-		const timer = window.setInterval(load, 700);
 		return () => {
 			stale = true;
-			window.clearInterval(timer);
+			window.clearTimeout(timer);
 		};
 	}, [connected, daiConnection, report, roi, view]);
 

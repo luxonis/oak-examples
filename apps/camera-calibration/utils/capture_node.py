@@ -142,6 +142,8 @@ class CaptureNode(dai.node.ThreadedHostNode):
         self._latest_live: Dict[str, np.ndarray] = {}
         self._latest_live_at = 0.0
         self._still = 0
+        self._still_groups = STILL_GROUPS
+        self._motion_threshold = MOTION_PX
         self._last_set = 0.0
         self._auto = True
         self._manual_until = 0.0
@@ -167,6 +169,7 @@ class CaptureNode(dai.node.ThreadedHostNode):
         control_queues: Optional[Dict[str, dai.InputQueue]] = None,
         af_sockets: Optional[List[str]] = None,
         on_af_locked: Optional[Callable[[str, int], None]] = None,
+        preview_fps: float = 6.0,
     ) -> "CaptureNode":
         live_out.link(self.live_input)
         full_out.link(self.full_input)
@@ -175,6 +178,8 @@ class CaptureNode(dai.node.ThreadedHostNode):
         self._control_queues = dict(control_queues or {})
         self._af_sockets = set(af_sockets or [])
         self._on_af_locked = on_af_locked
+        self._still_groups = max(STILL_GROUPS, math.ceil(preview_fps * 0.5))
+        self._motion_threshold = MOTION_PX * min(1.0, 6.0 / preview_fps)
         for s in self._af_sockets:
             self._af_status[s] = "idle"
             self._af_live_pos[s] = None
@@ -395,13 +400,13 @@ class CaptureNode(dai.node.ThreadedHostNode):
 
     # ---- Main processing loop ----
 
-    def latest_stereo(self, left: str, right: str) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+    def latest_stereo(self, left: str, right: str) -> Optional[Tuple[float, Tuple[np.ndarray, np.ndarray]]]:
         with self._lock:
             if time.monotonic() - self._latest_live_at > 2.0:
                 return None
             if left not in self._latest_live or right not in self._latest_live:
                 return None
-            return self._latest_live[left], self._latest_live[right]
+            return self._latest_live_at, (self._latest_live[left], self._latest_live[right])
 
     def run(self) -> None:
         while self.isRunning():
@@ -475,7 +480,7 @@ class CaptureNode(dai.node.ThreadedHostNode):
         motion = max((self._motion(s, d) for s, (d, _) in views.items()), default=math.inf)
         with self._lock:
             self._previous = {s: (d.ids, d.corners) for s, (d, _) in views.items()}
-            self._still = self._still + 1 if motion < MOTION_PX else 0
+            self._still = self._still + 1 if motion < self._motion_threshold else 0
             stats.live = {s: m for s, (_, m) in views.items()}
             stats.area = {
                 s: float(cv2.contourArea(cv2.convexHull(d.corners))) / (d.size[0] * d.size[1])
@@ -484,7 +489,7 @@ class CaptureNode(dai.node.ThreadedHostNode):
             stats.live_bucket = next(
                 (pose_bucket(*tilts[s]) for s in stats.names if s in tilts), None
             )
-            stats.moving = bool(views) and self._still < STILL_GROUPS
+            stats.moving = bool(views) and self._still < self._still_groups
             need = min(2, len(stats.names))
             now = time.monotonic()
             manual = self._manual_until > now
@@ -499,7 +504,7 @@ class CaptureNode(dai.node.ThreadedHostNode):
                 self._active
                 and not self._saving
                 and len(views) >= need
-                and self._still >= STILL_GROUPS
+                and self._still >= self._still_groups
                 and (
                     manual
                     or (

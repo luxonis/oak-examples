@@ -52,7 +52,7 @@ Key CLI options:
 --board-config BOARD_CONFIG           Local depthai-boards board JSON (overrides auto-detect).
 --boards-dir BOARDS_DIR               Local depthai-boards checkout directory.
 --output-dir OUTPUT_DIR               Directory for saved datasets, reports, and EEPROM backups.
---capture-fps CAPTURE_FPS             Live preview and capture FPS (default: 6).
+--capture-fps CAPTURE_FPS             Live preview FPS (default: 15 on RVC2, 20 on RVC4).
 --intrinsics-file INTRINSICS_FILE     Optional DepthAI calibration JSON for extrinsics-only mode.
 --replay-dataset REPLAY_DATASET       Replay an existing dataset directory through CaptureNode.
 --dry-run                             Save backup and output JSON without writing to EEPROM.
