@@ -1,12 +1,15 @@
 import { useDaiConnection } from '@luxonis/depthai-viewer-common';
-import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { Button, Input, Progress } from '@luxonis/ui-components';
+import { type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import { callService } from './api.ts';
 import { Panel } from './panels.tsx';
 
 type Point = [number, number];
 type Roi = [number, number, number, number];
+type DepthView = 'camera' | 'depth';
 type Preview = {
 	jpeg?: string;
+	size?: [number, number];
 	medianCm?: number | null;
 	validFraction?: number;
 	error?: string;
@@ -40,18 +43,20 @@ function selection(a: Point, b: Point): Roi {
 	];
 }
 
-export function DepthCheck() {
+export function useDepthCheck(report: string | null) {
 	const { connected, daiConnection } = useDaiConnection();
 	const [roi, setRoi] = useState<Roi>([0.35, 0.35, 0.65, 0.65]);
 	const [draft, setDraft] = useState<Roi | null>(null);
-	const [result, setResult] = useState<{ roi: Roi; data: Preview } | null>(
-		null,
-	);
-	const [reference, setReference] = useState('');
-	const start = useRef<Point | null>(null);
+	const [view, setView] = useState<DepthView>('camera');
+	const [result, setResult] = useState<{
+		report: string;
+		roi: Roi;
+		view: DepthView;
+		data: Preview;
+	} | null>(null);
 
 	useEffect(() => {
-		if (!connected) return;
+		if (!connected || report === null) return;
 		let stale = false;
 		let pending = false;
 		const load = () => {
@@ -60,10 +65,10 @@ export function DepthCheck() {
 			callService<Preview>(
 				daiConnection,
 				'Depth Verification',
-				{ roi },
+				{ roi, view },
 				(data) => {
 					pending = false;
-					if (!stale) setResult({ roi, data });
+					if (!stale) setResult({ report, roi, view, data });
 				},
 			);
 		};
@@ -73,123 +78,182 @@ export function DepthCheck() {
 			stale = true;
 			window.clearInterval(timer);
 		};
-	}, [connected, daiConnection, roi]);
+	}, [connected, daiConnection, report, roi, view]);
 
-	const data = result?.data;
-	const current = connected && !draft && result?.roi === roi ? data : null;
-	const measured = current?.medianCm;
-	const expected = Number(reference);
+	const data = connected && result?.report === report ? result.data : null;
+	const current =
+		data && !draft && result?.roi === roi && result.view === view ? data : null;
+	return {
+		connected,
+		roi,
+		setRoi,
+		draft,
+		setDraft,
+		view,
+		setView,
+		data,
+		current,
+	};
+}
+
+type DepthCheckState = ReturnType<typeof useDepthCheck>;
+
+export function DepthCheckMain({ depth }: { depth: DepthCheckState }) {
+	const { connected, data, draft, roi, setDraft, setRoi } = depth;
+	const start = useRef<Point | null>(null);
 	const [x0, y0, x1, y1] = draft ?? roi;
+	const [width, height] = data?.size ?? [640, 400];
+	const ratio = width / height;
 
 	return (
-		<div className="cam-results-main">
-			<Panel title="Live depth verification">
-				<p className="cam-section-description">
-					Aim at a textured object. Drag a box on the live image to measure its
-					distance using the new stereo calibration.
-				</p>
-				<div className="cam-depth-metrics">
-					<div>
-						<p>Median depth in selection</p>
-						<div className="cam-error-value">
-							<strong>{measured == null ? '—' : measured.toFixed(1)}</strong>{' '}
-							<span>cm</span>
-						</div>
-					</div>
-					<div>
-						<p>Valid depth pixels</p>
-						<b>
-							{current?.validFraction === undefined
-								? '—'
-								: `${Math.round(current.validFraction * 100)}%`}
-						</b>
-					</div>
-					<label>
-						<span>Known distance (cm)</span>
-						<input
-							type="number"
-							min="0"
-							step="any"
-							value={reference}
-							onChange={(e) => setReference(e.target.value)}
-							placeholder="Optional"
-						/>
-					</label>
-					{measured != null && expected > 0 && (
-						<div>
-							<p>Difference</p>
-							<b>{(measured - expected).toFixed(1)} cm</b>
-						</div>
-					)}
-				</div>
-				{data?.jpeg && (
-					<button
-						className="cam-depth-image"
-						type="button"
-						aria-label="Depth measurement area. Drag to select, or move the area with the arrow keys."
-						onPointerDown={(e) => {
-							if (e.button !== 0) return;
-							start.current = pointer(e);
-							setDraft(centered(start.current));
-							e.currentTarget.setPointerCapture(e.pointerId);
+		<div className="cam-depth-stage">
+			{data?.jpeg ? (
+				<button
+					className="cam-depth-image"
+					type="button"
+					style={{ aspectRatio: ratio, width: `min(100%, ${ratio * 100}cqh)` }}
+					aria-label="Depth measurement area. Drag to select, or move the area with the arrow keys."
+					onPointerDown={(e) => {
+						if (e.button !== 0) return;
+						start.current = pointer(e);
+						setDraft(centered(start.current));
+						e.currentTarget.setPointerCapture(e.pointerId);
+					}}
+					onPointerMove={(e) => {
+						if (start.current) setDraft(selection(start.current, pointer(e)));
+					}}
+					onPointerUp={(e) => {
+						if (start.current) setRoi(selection(start.current, pointer(e)));
+						start.current = null;
+						setDraft(null);
+					}}
+					onPointerCancel={() => {
+						start.current = null;
+						setDraft(null);
+					}}
+					onKeyDown={(e) => {
+						const dx =
+							e.key === 'ArrowLeft' ? -0.02 : e.key === 'ArrowRight' ? 0.02 : 0;
+						const dy =
+							e.key === 'ArrowUp' ? -0.02 : e.key === 'ArrowDown' ? 0.02 : 0;
+						if (!dx && !dy) return;
+						e.preventDefault();
+						const w = roi[2] - roi[0];
+						const h = roi[3] - roi[1];
+						const x = clamp(roi[0] + dx, 0, 1 - w);
+						const y = clamp(roi[1] + dy, 0, 1 - h);
+						setRoi([x, y, x + w, y + h]);
+					}}
+				>
+					<img
+						src={`data:image/jpeg;base64,${data.jpeg}`}
+						alt="Rectified stereo preview"
+						draggable={false}
+					/>
+					<span
+						className="cam-depth-roi"
+						style={{
+							left: `${x0 * 100}%`,
+							top: `${y0 * 100}%`,
+							width: `${(x1 - x0) * 100}%`,
+							height: `${(y1 - y0) * 100}%`,
 						}}
-						onPointerMove={(e) => {
-							if (start.current) setDraft(selection(start.current, pointer(e)));
-						}}
-						onPointerUp={(e) => {
-							if (start.current) setRoi(selection(start.current, pointer(e)));
-							start.current = null;
-							setDraft(null);
-						}}
-						onPointerCancel={() => {
-							start.current = null;
-							setDraft(null);
-						}}
-						onKeyDown={(e) => {
-							const dx =
-								e.key === 'ArrowLeft'
-									? -0.02
-									: e.key === 'ArrowRight'
-										? 0.02
-										: 0;
-							const dy =
-								e.key === 'ArrowUp' ? -0.02 : e.key === 'ArrowDown' ? 0.02 : 0;
-							if (!dx && !dy) return;
-							e.preventDefault();
-							const w = roi[2] - roi[0];
-							const h = roi[3] - roi[1];
-							const x = clamp(roi[0] + dx, 0, 1 - w);
-							const y = clamp(roi[1] + dy, 0, 1 - h);
-							setRoi([x, y, x + w, y + h]);
-						}}
-					>
-						<img
-							src={`data:image/jpeg;base64,${data.jpeg}`}
-							alt="Rectified camera preview with depth in color"
-							draggable={false}
-						/>
-						<span
-							className="cam-depth-roi"
-							style={{
-								left: `${x0 * 100}%`,
-								top: `${y0 * 100}%`,
-								width: `${(x1 - x0) * 100}%`,
-								height: `${(y1 - y0) * 100}%`,
-							}}
-						/>
-					</button>
-				)}
-				<p className="cam-section-description">
-					{!connected
-						? 'Waiting for the device…'
-						: (data?.error ??
-							(current?.medianCm === null
-								? 'Too few valid measurements in this area. Try a textured surface visible to both cameras.'
-								: data?.jpeg
-									? 'Areas with no valid depth remain grayscale.'
-									: 'Waiting for the first stereo frame…'))}
-				</p>
-			</Panel>
+					/>
+				</button>
+			) : (
+				<output>
+					{connected
+						? (data?.error ?? 'Waiting for stereo frames…')
+						: 'Waiting for the device…'}
+				</output>
+			)}
 		</div>
+	);
+}
+
+export function DepthCheckSide({
+	depth,
+	onBack,
+}: { depth: DepthCheckState; onBack: () => void }) {
+	const { current, view, setView } = depth;
+	const [reference, setReference] = useState('');
+	const referenceId = useId();
+	const measured = current?.medianCm;
+	const quality =
+		current?.validFraction === undefined
+			? null
+			: Math.round(current.validFraction * 100);
+	const expected = Number(reference);
+	const difference =
+		measured != null && Number.isFinite(expected) && expected > 0
+			? measured - expected
+			: null;
+
+	return (
+		<Panel title="Depth verification">
+			<div className="cam-depth-metrics">
+				<dl>
+					<dt>Median depth</dt>
+					<dd className="cam-error-value">
+						<strong>{measured == null ? '—' : measured.toFixed(1)}</strong>{' '}
+						<span>cm</span>
+					</dd>
+				</dl>
+				<dl className="cam-depth-valid">
+					<dt>Valid depth pixels</dt>
+					<dd>{quality === null ? '—' : `${quality}%`}</dd>
+				</dl>
+				{quality !== null && (
+					<Progress aria-label="Valid depth pixels" value={quality} />
+				)}
+			</div>
+			<p className="cam-section-description">
+				{measured === null
+					? 'Too few valid measurements. Select a textured object visible to both cameras.'
+					: 'Drag a box over an object to measure it with the new stereo calibration.'}
+			</p>
+			<label className="cam-depth-reference" htmlFor={referenceId}>
+				<span>Known distance (cm)</span>
+				<Input
+					id={referenceId}
+					type="number"
+					min={0}
+					step="any"
+					value={reference}
+					onChange={(e) => setReference(e.target.value)}
+					placeholder="Optional"
+				/>
+			</label>
+			{difference !== null && (
+				<dl className="cam-depth-valid">
+					<dt>Difference</dt>
+					<dd>
+						{difference > 0 ? '+' : ''}
+						{difference.toFixed(1)} cm
+					</dd>
+				</dl>
+			)}
+			<div className="cam-depth-views" aria-label="Depth preview">
+				{(['camera', 'depth'] as const).map((option) => (
+					<Button
+						key={option}
+						variant={view === option ? 'filled' : 'outline'}
+						intent={view === option ? 'active' : 'gray'}
+						aria-pressed={view === option}
+						onClick={() => setView(option)}
+					>
+						{option === 'camera' ? 'Camera' : 'Depth map'}
+					</Button>
+				))}
+			</div>
+			{view === 'depth' && (
+				<p className="cam-section-description">
+					Yellow is nearer, purple is farther. Dark areas have no valid depth.
+				</p>
+			)}
+			<Button variant="outline" intent="gray" onClick={onBack}>
+				Back to results
+			</Button>
+		</Panel>
 	);
 }

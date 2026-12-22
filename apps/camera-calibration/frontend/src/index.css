@@ -358,8 +358,7 @@
 	padding: 0.75rem;
 }
 
-.cam-stereo-summary,
-.cam-depth-metrics {
+.cam-stereo-summary {
 	align-items: center;
 	display: flex;
 	flex-wrap: wrap;
@@ -448,33 +447,61 @@
 	background: var(--lux-muted);
 	border-radius: var(--lux-radius-md);
 	color: var(--lux-foreground);
-	justify-content: flex-start;
-	padding: 0.8rem 1rem;
+	display: grid;
+	gap: 0.65rem;
+	padding: 1rem;
 }
 
-.cam-depth-metrics label {
+.cam-depth-metrics .cam-error-value {
+	font-size: 2.75rem;
+}
+
+.cam-depth-valid {
+	align-items: baseline;
+	display: flex;
+	gap: 0.5rem;
+	justify-content: space-between;
+}
+
+.cam-depth-valid dd {
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+}
+
+.cam-depth-reference {
 	display: grid;
 	font-size: 0.875rem;
 	gap: 0.25rem;
 }
 
-.cam-depth-metrics input {
-	background: var(--lux-background);
-	border: 1px solid var(--lux-border);
-	border-radius: var(--lux-radius-md);
-	padding: 0.35rem 0.5rem;
-	width: 9rem;
+.cam-depth-views {
+	display: grid;
+	gap: 0.5rem;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cam-depth-stage {
+	background: var(--lux-foreground);
+	border-radius: var(--lux-radius-lg);
+	color: var(--lux-background);
+	container-type: size;
+	display: grid;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	place-items: center;
+}
+
+.cam-depth-stage > output {
+	padding: 1rem;
+	text-align: center;
 }
 
 .cam-depth-image {
-	align-self: center;
-	background: var(--lux-foreground);
 	cursor: crosshair;
 	display: block;
-	max-width: 56rem;
 	position: relative;
 	touch-action: none;
-	width: 100%;
 }
 
 .cam-depth-image img {
@@ -624,6 +651,11 @@
 }
 
 @media (max-width: 48rem) {
+	.cam-depth-stage {
+		flex: none;
+		height: clamp(14rem, 63vw, 65dvh);
+	}
+
 	.cam-setup-board {
 		max-height: 60vh;
 	}

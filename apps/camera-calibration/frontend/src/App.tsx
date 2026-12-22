@@ -3,7 +3,11 @@ import { LogoSvg } from '@luxonis/ui-components';
 import { useEffect, useState } from 'react';
 import { AppShell, LoadingState } from './AppShell.tsx';
 import { CaptureMain, CaptureSide } from './CaptureStep.tsx';
-import { DepthCheck } from './DepthCheck.tsx';
+import {
+	DepthCheckMain,
+	DepthCheckSide,
+	useDepthCheck,
+} from './DepthCheck.tsx';
 import {
 	ProcessingMain,
 	ProcessingSide,
@@ -32,6 +36,8 @@ function App() {
 		state?.phase === 'results' &&
 		depthReport !== null &&
 		state.reportPath === depthReport;
+	const depthVisible = depthMode && view === 'Live';
+	const depth = useDepthCheck(depthVisible ? depthReport : null);
 	const targetVisible =
 		state?.target.mode === 'screen' && showTarget && view === 'Live';
 
@@ -79,14 +85,17 @@ function App() {
 				</>
 			}
 			streams={
-				<MainArea
-					state={state}
-					view={view}
-					connected={connected}
-					act={act}
-					targetVisible={targetVisible}
-					depthMode={depthMode}
-				/>
+				depthVisible ? (
+					<DepthCheckMain depth={depth} />
+				) : (
+					<MainArea
+						state={state}
+						view={view}
+						connected={connected}
+						act={act}
+						targetVisible={targetVisible}
+					/>
+				)
 			}
 		>
 			{state && (
@@ -106,20 +115,20 @@ function App() {
 					{state.phase === 'processing' && (
 						<ProcessingSide state={state} act={act} />
 					)}
-					{state.phase === 'results' && (
+					{depthVisible && (
+						<DepthCheckSide depth={depth} onBack={() => setDepthReport(null)} />
+					)}
+					{state.phase === 'results' && !depthVisible && (
 						<ResultsSide
 							state={state}
 							act={act}
-							depthMode={depthMode && view === 'Live'}
-							onToggleDepth={() => {
-								setDepthReport(
-									depthMode && view === 'Live' ? null : state.reportPath,
-								);
+							onVerifyDepth={() => {
+								setDepthReport(state.reportPath);
 								setView('Live');
 							}}
 						/>
 					)}
-					<DeviceCard device={state.device} />
+					{!depthVisible && <DeviceCard device={state.device} />}
 				</>
 			)}
 		</AppShell>
@@ -132,14 +141,12 @@ function MainArea({
 	connected,
 	act,
 	targetVisible,
-	depthMode,
 }: {
 	state: CalibrationState | null;
 	view: View;
 	connected: boolean;
 	act: Act;
 	targetVisible: boolean;
-	depthMode: boolean;
 }) {
 	if (!state) {
 		return (
@@ -161,7 +168,6 @@ function MainArea({
 	}
 	if (state.phase === 'setup') return <SetupMain state={state} act={act} />;
 	if (state.phase === 'processing') return <ProcessingMain state={state} />;
-	if (depthMode) return <DepthCheck />;
 	return <ResultsMain state={state} />;
 }
 

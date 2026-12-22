@@ -39,15 +39,25 @@ class DepthVerification:
         if disparities < 16:
             raise CalibrationError("Stereo preview is too small to measure depth.")
         self._min_disparity = 0 if self._sign > 0 else -disparities
-        self._matcher = cv2.StereoSGBM_create(
-            minDisparity=self._min_disparity, numDisparities=disparities, blockSize=5,
-            P1=8 * 25, P2=32 * 25, disp12MaxDiff=1, uniquenessRatio=12,
-            speckleWindowSize=80, speckleRange=2,
+        self._reverse_min = -(self._min_disparity + disparities - 1)
+        block = 7
+        settings = dict(
+            numDisparities=disparities,
+            blockSize=block,
+            P1=8 * block**2,
+            P2=32 * block**2,
+            disp12MaxDiff=1,
+            uniquenessRatio=12,
+            speckleWindowSize=100,
+            speckleRange=2,
+            mode=cv2.STEREO_SGBM_MODE_SGBM_3WAY,
         )
+        self._matcher = cv2.StereoSGBM_create(minDisparity=self._min_disparity, **settings)
+        self._reverse_matcher = cv2.StereoSGBM_create(minDisparity=self._reverse_min, **settings)
         self._scale = float(left.K[0, 0]) * self._baseline
         self._sizes = sizes
 
-    def preview(self, frames: tuple, roi: tuple) -> dict:
+    def preview(self, frames: tuple, roi: tuple, view: str = "camera") -> dict:
         with self._lock:
             gray = [img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) for img in frames]
             sizes = tuple(img.shape[:2][::-1] for img in gray)
@@ -55,28 +65,36 @@ class DepthVerification:
                 self._configure(sizes)
             rectified = [cv2.remap(img, *maps, cv2.INTER_LINEAR) for img, maps in zip(gray, self._maps)]
             disparity = self._matcher.compute(*rectified).astype(np.float32) / 16.0
+            reverse = self._reverse_matcher.compute(*rectified[::-1]).astype(np.float32) / 16.0
+            h, w = disparity.shape
+            right_x = np.rint(np.arange(w) - disparity).astype(np.int32)
+            matched = np.take_along_axis(reverse, np.clip(right_x, 0, w - 1), axis=1)
+            consistent = (
+                (right_x >= 0) & (right_x < w) & (matched >= self._reverse_min)
+                & (np.abs(disparity + matched) <= 1.0)
+            )
             distance_px = self._sign * disparity
             luma = rectified[0].astype(np.float32)
             local_variance = cv2.blur(luma * luma, (7, 7)) - cv2.blur(luma, (7, 7)) ** 2
-            valid = (disparity >= self._min_disparity) & (distance_px > 0.5) & (local_variance > 9)
+            valid = consistent & (disparity >= self._min_disparity) & (distance_px > 0.5) & (local_variance > 9)
             depth = np.divide(self._scale, distance_px, out=np.zeros_like(disparity), where=valid)
-            h, w = depth.shape
             x0, y0, x1, y1 = roi
             region = depth[int(y0 * h):max(int(y1 * h), int(y0 * h) + 1),
                            int(x0 * w):max(int(x1 * w), int(x0 * w) + 1)]
             samples = region[region > 0]
             fraction = len(samples) / region.size
 
-            intensity = (255 * (1 - np.clip((depth - 30) / 470, 0, 1))).astype(np.uint8)
-            colors = cv2.applyColorMap(intensity, cv2.COLORMAP_TURBO)
-            image = cv2.cvtColor(rectified[0], cv2.COLOR_GRAY2BGR)
-            blended = cv2.addWeighted(image, 0.35, colors, 0.65, 0)
-            image[valid] = blended[valid]
-            ok, jpeg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 78])
+            image = rectified[0]
+            if view == "depth":
+                intensity = (255 * (1 - np.clip((depth - 30) / 470, 0, 1))).astype(np.uint8)
+                image = cv2.applyColorMap(intensity, cv2.COLORMAP_VIRIDIS)
+                image[~valid] = 0
+            ok, jpeg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 90])
             if not ok:
                 raise CalibrationError("Could not render the depth preview.")
             return {
                 "jpeg": base64.b64encode(jpeg).decode(),
+                "size": [w, h],
                 "medianCm": float(np.median(samples)) if len(samples) >= 16 and fraction >= 0.1 else None,
                 "validFraction": fraction,
             }

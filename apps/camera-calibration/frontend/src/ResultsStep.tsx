@@ -258,13 +258,11 @@ export function ResultsMain({ state }: { state: CalibrationState }) {
 export function ResultsSide({
 	state,
 	act,
-	depthMode,
-	onToggleDepth,
+	onVerifyDepth,
 }: {
 	state: CalibrationState;
 	act: Act;
-	depthMode: boolean;
-	onToggleDepth: () => void;
+	onVerifyDepth: () => void;
 }) {
 	const r = state.cameraResult;
 	if (!r) return null;
@@ -306,8 +304,8 @@ export function ResultsSide({
 			)}
 
 			{r.stereo && (
-				<Button variant="outline" intent="active" onClick={onToggleDepth}>
-					{depthMode ? 'Back to results' : 'Verify live depth'}
+				<Button variant="outline" intent="active" onClick={onVerifyDepth}>
+					Verify live depth
 				</Button>
 			)}
 

@@ -294,6 +294,9 @@ class Session:
 
     def depth_preview(self, request: dict) -> dict:
         try:
+            view = request.get("view", "camera")
+            if view not in ("camera", "depth"):
+                return {"error": "Choose the camera preview or depth map."}
             roi = tuple(float(v) for v in request.get("roi", (0.35, 0.35, 0.65, 0.65)))
             x0, y0, x1, y1 = roi
             if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
@@ -309,7 +312,7 @@ class Session:
             frames = self._capture.latest_stereo(left, right)
             if frames is None:
                 return {"error": f"Waiting for live frames from {left} and {right}."}
-            return verifier.preview(frames, roi)
+            return verifier.preview(frames, roi, view)
         except (CalibrationError, cv2.error, TypeError, ValueError) as e:
             return {"error": str(e)}
 
