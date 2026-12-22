@@ -329,15 +329,17 @@ export function ResultsSide({
 			</Button>
 
 			<div className="flex gap-2">
-				<Button
-					className="flex-1"
-					variant="outline"
-					intent="gray"
-					disabled={state.savingCalibration}
-					onClick={() => act('recapture')}
-				>
-					Capture more
-				</Button>
+				{state.canRecapture && (
+					<Button
+						className="flex-1"
+						variant="outline"
+						intent="gray"
+						disabled={state.savingCalibration}
+						onClick={() => act('recapture')}
+					>
+						Capture more
+					</Button>
+				)}
 				<Button
 					className="flex-1"
 					variant="outline"

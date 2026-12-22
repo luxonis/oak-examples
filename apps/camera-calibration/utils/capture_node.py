@@ -269,6 +269,10 @@ class CaptureNode(dai.node.ThreadedHostNode):
 
     # ---- Capture lifecycle ----
 
+    def can_resume(self, dataset_dir: Optional[Path]) -> bool:
+        with self._lock:
+            return self._stats is not None and dataset_dir is not None and self._dir == dataset_dir
+
     def start(
         self,
         board_cfg: dict,

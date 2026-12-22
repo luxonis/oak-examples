@@ -358,6 +358,7 @@ class Session:
                 "dryRun": bool(self._args.dry_run),
                 "flashed": self._flashed,
                 "savingCalibration": self._saving_calibration,
+                "canRecapture": self._phase == RESULTS and self._capture.can_resume(self._dir),
                 "backupPath": self._backup,
             }
 
@@ -701,6 +702,8 @@ class Session:
         if self._dir is None or self._spec is None:
             self._phase = SETUP
             return None
+        if not self._capture.can_resume(self._dir):
+            return "Start a new capture session to collect more views. This dataset was reprocessed from disk."
         self._capture.start(
             self._board,
             self._spec,

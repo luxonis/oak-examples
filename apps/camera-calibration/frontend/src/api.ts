@@ -201,6 +201,7 @@ export interface CalibrationState {
 	dryRun: boolean;
 	flashed: boolean;
 	savingCalibration: boolean;
+	canRecapture: boolean;
 	backupPath: string | null;
 }
 
