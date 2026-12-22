@@ -3,12 +3,10 @@ import subprocess
 import shutil
 import pytest
 import time
-import sys
 from pathlib import Path
 from collections import deque
 import logging
 import threading
-import queue
 import re
 import json
 from typing import Optional, Dict
@@ -26,6 +24,7 @@ logger = logging.getLogger()
 logging.basicConfig(level=logging.INFO)
 
 
+OAKCTL_LOGS = Path(__file__).resolve().parents[1] / "oakctl-logs"
 APP_ID = "00000000-0000-0000-0000-000000000000"
 
 
@@ -145,48 +144,53 @@ def setup_env(
     local_base_image(oakapp_toml_path, local_static_registry)
 
 
-def enqueue_output(out, q):
-    try:
-        for line in iter(out.readline, ""):
-            logger.debug(f"read line: {line}")
-            q.put(line)
-    except ValueError as e:
-        # This happens if 'out' is closed while reading.
-        logger.error(f"Could not read from output: {e}")
-        pass
-    finally:
-        try:
-            out.close()
-        except Exception:
-            pass  # Ignore if already closed
+def redact_oakctl(line, password):
+    if password:
+        line = line.replace(password, "***")
+    line = re.sub(r"(?i)(https?://)[^/\s]+@", r"\1***@", line)
+    line = re.sub(r"(?i)(\b(?:bearer|authorization:\s*basic)\s+)\S+", r"\1***", line)
+    return re.sub(
+        r"""(?i)(\b(?:\w+_)?(?:password|token|api[_-]?key|secret)["']?(?:\s*[:=]\s*|\s+))("[^"]*"|'[^']*'|[^\s&,]+)""",
+        r"\1***",
+        line,
+    )
+
+
+def monitor_app(args, device):
+    start_time = time.monotonic()
+    run_duration = args["timeout"]
+    logger.info("Pipeline started. Monitoring app for %ss.", run_duration)
+    while True:
+        status = get_app_status(APP_ID, args, device)
+        elapsed = time.monotonic() - start_time
+        if status != "running":
+            logger.error(
+                "App status changed to %s after %.2fs of %ss.",
+                status,
+                elapsed,
+                run_duration,
+            )
+            return False
+        if elapsed >= run_duration:
+            logger.info("App ran for %ss.", run_duration)
+            return True
+        time.sleep(1)
 
 
 def run_example(example_dir: Path, args: Dict, device: str) -> bool:
-    oakctl_path = shutil.which("oakctl")
-    assert oakctl_path is not None, "'oakctl' command is not available in PATH"
+    assert shutil.which("oakctl"), "'oakctl' command is not available in PATH"
 
     if not connect_to_device(device=device, device_password=args["device_password"]):
         return False
 
-    run_duration = args.get("timeout")
-    # If setup takes too long, fail the test. Some apps can override this.
-    startup_timeout = args.get("startup_timeout", 60 * 5)
+    log_file = None
+    passed = False
+    recent_lines = deque(maxlen=10)
     try:
-        logger.debug(f"Installing {example_dir} app")
-
-        popen_kwargs = {
-            "stdout": subprocess.PIPE,
-            "stderr": subprocess.STDOUT,
-            "text": True,
-            "bufsize": 1,
-        }
-
-        # Windows encoding fixes
-        if sys.platform.startswith("win"):
-            popen_kwargs["encoding"] = "utf-8"
-            popen_kwargs["errors"] = "replace"
-
-        # Set the variable inside the device's app container.
+        if OAKCTL_LOGS.is_dir():
+            relative = example_dir.relative_to(OAKCTL_LOGS.parent)
+            log_path = OAKCTL_LOGS / ("__".join(relative.parts) + ".log")
+            log_file = log_path.open("w", encoding="utf-8", buffering=1)
         process = subprocess.Popen(
             [
                 "oakctl",
@@ -197,94 +201,82 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
                 ".",
                 "--env",
                 "DEPTHAI_TELEMETRY=0",
-                # Forward an explicit timeout or default to 10 seconds (milliseconds).
                 "--env",
                 f"DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT={os.environ.get('DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT', '10000')}",
             ],
-            **popen_kwargs,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            encoding="utf-8",
+            errors="replace",
         )
-        app_started = False
-        start_time = None
-        signal_start = time.time()
-        recent_lines = deque(maxlen=10)
-        for line in process.stdout:
-            line = line.strip()
-            recent_lines.append(line)
+        startup_done = threading.Event()
+        started = False
 
-            # Detect app start trigger only after Pipeline.start() returns successfully.
-            if "Pipeline started." in line:
-                app_started = True
-                start_time = time.time()
-                logger.info("App start detected. Starting run timer.")
-                break
-
-            # Timeout waiting for app to start
-            if time.time() - signal_start > startup_timeout:
-                process.terminate()
-                logger.error(f"Timeout waiting for app start after {startup_timeout}s.")
-                break
-
-        if not app_started:
-            logger.error(
-                f"Process exited before app started (code: {process.returncode})"
-            )
-            logger.error("Last 10 log lines from device:")
-            for log_line in recent_lines:
-                logger.error(f"  {log_line}")
-            return False
-
-        # Setup threading to keep reading app outputs
-        q = queue.Queue()
-        t = threading.Thread(
-            target=enqueue_output, args=(process.stdout, q), daemon=True
-        )
-        t.start()
-
-        passed = True
-        recent_lines = deque(maxlen=10)
-        while True and app_started:
+        def read_output():
+            nonlocal started
             try:
-                line = q.get_nowait().strip()
-                recent_lines.append(line)
-            except queue.Empty:
-                pass
+                for line in process.stdout:
+                    clean = redact_oakctl(line, args["device_password"])
+                    recent_lines.append(clean.rstrip())
+                    if log_file and not log_file.closed:
+                        log_file.write(clean)
+                    if not started and "Pipeline started." in line:
+                        started = True
+                        startup_done.set()
+            except (OSError, ValueError) as error:
+                logger.error("Could not capture oakctl output: %s", error)
+            finally:
+                startup_done.set()
 
-            status = get_app_status(APP_ID, args, device)
-            # When app has started, check if it exited early
-            if status != "running":
-                logger.error(
-                    f"App status switched to '{status}' after {time.time() - start_time:.2f}s but should run for {run_duration}s."
-                )
-                passed = False
-                break
-
-            if time.time() - start_time >= run_duration:
-                logger.info(f"App ran for {run_duration} seconds successfully.")
-                break
-
-            time.sleep(1)
-
-        logger.info("Last 10 log lines from device:")
-        for log_line in recent_lines:
-            logger.info(f"  {log_line}")
-        # Clean up process
-        process = subprocess.Popen(
-            ["oakctl", "app", "stop", "--device", device, APP_ID], **popen_kwargs
-        )
+        reader = threading.Thread(target=read_output, daemon=True)
+        reader.start()
         try:
-            process.wait(timeout=60)
-        except subprocess.TimeoutExpired:
-            logger.error(f"Timeout waiting for app stop after {run_duration}s.")
-            process.kill()
-
-        if passed:
-            return True
-        else:
-            return False
-
+            timeout = args.get("startup_timeout", 300)
+            if not startup_done.wait(timeout):
+                logger.error(f"Timeout waiting for app start after {timeout}s.")
+            elif not started:
+                logger.error(
+                    "Process exited before app started (code: %s)", process.poll()
+                )
+            else:
+                passed = monitor_app(args, device)
+        finally:
+            if started:
+                try:
+                    subprocess.run(
+                        ["oakctl", "app", "stop", "--device", device, APP_ID],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.STDOUT,
+                        timeout=60,
+                        check=False,
+                    )
+                except (OSError, subprocess.TimeoutExpired) as error:
+                    logger.error("Could not stop app: %s", error)
+            elif process.poll() is None:
+                process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            reader.join(timeout=5)
+            if reader.is_alive():
+                logger.warning("Timed out draining oakctl output.")
+            else:
+                process.stdout.close()
     except Exception as e:
         logger.error(f"Error running app: {e}")
-        return False
+        passed = False
+    finally:
+        if log_file:
+            log_file.close()
+            if passed:
+                Path(log_file.name).unlink(missing_ok=True)
+        log = logger.info if passed else logger.error
+        log("Last 10 lines from oakctl app run:")
+        for line in recent_lines.copy():
+            log("  %s", line)
+    return passed
 
 
 def connect_to_device(device: str, device_password: str):

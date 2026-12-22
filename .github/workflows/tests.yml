@@ -394,6 +394,7 @@ jobs:
 
           agent_logs_dir=$(mktemp -d "$RUNNER_TEMP/oak-agent-logs.XXXXXX")
           echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
+          mkdir oakctl-logs
           export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
 
           # Fail instead of letting hil_runner replace a reservation that no longer exists.
@@ -402,12 +403,13 @@ jobs:
           fi
 
           exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS $OAKCTL_OPTION --sync-workspace \
+              --pull /tmp/oak-examples/oakctl-logs --save-to "$agent_logs_dir" \
               --dockerfile ./tests/Dockerfile_standalone \
               "${USBD_OPTIONS[@]}" \
               --docker-build-args "--build-arg PYTHON_VERSION=3.12 --build-arg OAKCTL_VERSION=$OAKCTL_VERSION --build-arg EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS" \
               --docker-run-args "$ENV_VARS"
 
-      - name: Upload agent logs
+      - name: Upload agent and oakctl logs
         if: ${{ failure() && steps.run_tests.outputs.agent_logs_dir != '' }}
         uses: actions/upload-artifact@v7
         with:
@@ -447,6 +449,7 @@ jobs:
 
           agent_logs_dir=$(mktemp -d "$RUNNER_TEMP/oak-agent-logs.XXXXXX")
           echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
+          mkdir oakctl-logs
           export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
 
           # Fail instead of letting hil_runner replace a reservation that no longer exists.
@@ -455,12 +458,13 @@ jobs:
           fi
 
           exec python3 tests/hil_runner_with_agent_logs.py --no-shell --models "oak4_pro or oak4_d" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS --sync-workspace  -os windows --basic-sanity $OAKCTL_OPTION \
+              --pull AppData/Local/Temp/oak-examples/oakctl-logs --save-to "$agent_logs_dir" \
               --commands "set OAKCTL_VERSION=$OAKCTL_VERSION&& \
                           set EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS&& \
                           cd %TEMP%\oak-examples && \
                           tests\run_tests_standalone.cmd 3.12 rvc4 ${{ secrets.DEVICE_PASSWORD }} ${{ secrets.LOCAL_STATIC_REGISTRY }} ${{ github.event.inputs.root_dir }} ${{ github.event.inputs.log_level }} ${{ needs.setup.outputs.dai_version }} ${{ needs.setup.outputs.dai_nodes_version }}"
 
-      - name: Upload agent logs
+      - name: Upload agent and oakctl logs
         if: ${{ failure() && steps.run_tests.outputs.agent_logs_dir != '' }}
         uses: actions/upload-artifact@v7
         with:
@@ -500,6 +504,7 @@ jobs:
 
           agent_logs_dir=$(mktemp -d "$RUNNER_TEMP/oak-agent-logs.XXXXXX")
           echo "agent_logs_dir=$agent_logs_dir" >> "$GITHUB_OUTPUT"
+          mkdir oakctl-logs
           export OAK_AGENT_LOGS_DIR="$agent_logs_dir"
 
           # Fail instead of letting hil_runner replace a reservation that no longer exists.
@@ -508,11 +513,12 @@ jobs:
           fi
 
           exec python3 tests/hil_runner_with_agent_logs.py --models "oak4_pro or oak4_d" --reservation-name "${EXTERNAL_RESERVATION_NAME:-$RESERVATION_NAME}" --wait $HIL_OPTIONS --sync-workspace  -os mac --basic-sanity $OAKCTL_OPTION \
+              --pull /tmp/oak-examples/oakctl-logs --save-to "$agent_logs_dir" \
               --commands "export OAKCTL_VERSION=$OAKCTL_VERSION EXTERNALLY_MANAGED_OAK_ARTIFACTS=$EXTERNALLY_MANAGED_OAK_ARTIFACTS; \
                           cd /tmp/oak-examples && \
                           tests/run_tests_standalone.sh 3.12 rvc4 ${{ secrets.DEVICE_PASSWORD }} ${{ secrets.LOCAL_STATIC_REGISTRY }} ${{ github.event.inputs.root_dir }} ${{ github.event.inputs.log_level }} ${{ needs.setup.outputs.dai_version }} ${{ needs.setup.outputs.dai_nodes_version }}"
 
-      - name: Upload agent logs
+      - name: Upload agent and oakctl logs
         if: ${{ failure() && steps.run_tests.outputs.agent_logs_dir != '' }}
         uses: actions/upload-artifact@v7
         with:
