@@ -25,6 +25,9 @@ function App() {
 	const { connected, daiConnection } = useDaiConnection();
 	const [state, setState] = useState<CalibrationState | null>(null);
 	const [view, setView] = useState<View>('Live');
+	const [showTarget, setShowTarget] = useState(false);
+	const targetVisible =
+		state?.target.mode === 'screen' && showTarget && view === 'Live';
 
 	useEffect(() => {
 		if (!connected) return;
@@ -60,12 +63,28 @@ function App() {
 				</>
 			}
 			streams={
-				<MainArea state={state} view={view} connected={connected} act={act} />
+				<MainArea
+					state={state}
+					view={view}
+					connected={connected}
+					act={act}
+					targetVisible={targetVisible}
+				/>
 			}
 		>
 			{state && (
 				<>
-					{state.phase === 'setup' && <SetupSide state={state} act={act} />}
+					{state.phase === 'setup' && (
+						<SetupSide
+							state={state}
+							act={act}
+							targetVisible={targetVisible}
+							onToggleTarget={() => {
+								setView('Live');
+								setShowTarget(!targetVisible);
+							}}
+						/>
+					)}
 					{state.phase === 'capture' && <CaptureSide state={state} act={act} />}
 					{state.phase === 'processing' && (
 						<ProcessingSide state={state} act={act} />
@@ -83,11 +102,13 @@ function MainArea({
 	view,
 	connected,
 	act,
+	targetVisible,
 }: {
 	state: CalibrationState | null;
 	view: View;
 	connected: boolean;
 	act: Act;
+	targetVisible: boolean;
 }) {
 	if (!state) {
 		return (
@@ -105,8 +126,10 @@ function MainArea({
 			/>
 		);
 	}
+	if (state.phase === 'capture' || (state.phase === 'setup' && targetVisible)) {
+		return <CaptureMain state={state} />;
+	}
 	if (state.phase === 'setup') return <SetupMain state={state} act={act} />;
-	if (state.phase === 'capture') return <CaptureMain state={state} />;
 	if (state.phase === 'processing') return <ProcessingMain state={state} />;
 	return <ResultsMain state={state} />;
 }

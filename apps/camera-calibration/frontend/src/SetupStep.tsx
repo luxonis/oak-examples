@@ -349,9 +349,13 @@ function BoardTable({
 export function SetupSide({
 	state,
 	act,
+	targetVisible,
+	onToggleTarget,
 }: {
 	state: CalibrationState;
 	act: Act;
+	targetVisible: boolean;
+	onToggleTarget: () => void;
 }) {
 	const { board, boardProblems } = state;
 	const boardItems = state.boardNames.map((value) => ({
@@ -406,7 +410,13 @@ export function SetupSide({
 				))}
 			</Panel>
 
-			<TargetSetupCard state={state} act={act} />
+			<TargetSetupCard
+				key={`${state.session}-${state.target.mode}-${state.target.presetId}`}
+				state={state}
+				act={act}
+				targetVisible={targetVisible}
+				onToggleTarget={onToggleTarget}
+			/>
 
 			{state.datasets.length > 0 && (
 				<Card
@@ -461,12 +471,25 @@ export function SetupSide({
 function TargetSetupCard({
 	state,
 	act,
+	targetVisible,
+	onToggleTarget,
 }: {
 	state: CalibrationState;
 	act: Act;
+	targetVisible: boolean;
+	onToggleTarget: () => void;
 }) {
 	const { daiConnection } = useDaiConnection();
 	const t = state.target;
+	const isScreen = t.mode === 'screen';
+	const gridSize = `${t.charuco.squaresX}x${t.charuco.squaresY}`;
+	const [measurement, setMeasurement] = useState({ gridSize, value: '' });
+	const screenSquareSize =
+		measurement.gridSize === gridSize ? measurement.value : '';
+	const markerScale = isScreen ? t.charuco.squareCm / 100 : 1;
+	const markerSize = isScreen
+		? Number((t.charuco.markerCm / markerScale).toFixed(2))
+		: t.charuco.markerCm;
 	const [previewPng, setPreviewPng] = useState<string | null>(null);
 	const [previewErr, setPreviewErr] = useState<string | null>(null);
 
@@ -539,10 +562,10 @@ function TargetSetupCard({
 	const isCustom = t.presetId === 'custom';
 	const specKey = JSON.stringify(t.charuco);
 
-	// Render live preview PNG for printed or custom boards.
+	// Render a preview for printed boards.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: specKey serializes t.charuco
 	useEffect(() => {
-		if (t.mode === 'screen' && !isCustom) {
+		if (isScreen) {
 			setPreviewPng(null);
 			setPreviewErr(null);
 			return;
@@ -564,24 +587,25 @@ function TargetSetupCard({
 			stale = true;
 			window.clearTimeout(id);
 		};
-	}, [specKey, t.mode, isCustom, daiConnection]);
+	}, [specKey, isScreen, daiConnection]);
 
-	const setSquareCm = (val: string) => {
-		const sq = Number(val);
-		if (!Number.isFinite(sq) || sq <= 0) return;
-		if (!isCustom) localStorage.setItem(SIZE_KEY + t.presetId, String(sq));
+	const setPrintedSquareCm = (value: string) => {
+		const squareCm = Number(value);
+		if (!Number.isFinite(squareCm) || squareCm <= 0) return;
+		if (!isCustom) localStorage.setItem(SIZE_KEY + t.presetId, value);
 		updateTarget({
 			...t,
 			charuco: {
 				...t.charuco,
-				squareCm: sq,
+				squareCm,
 				markerCm: isCustom
 					? t.charuco.markerCm
-					: Number((sq * 0.75).toFixed(4)),
+					: Number((squareCm * 0.75).toFixed(4)),
 			},
 		});
 	};
 
+	const squareCm = isScreen ? Number(screenSquareSize) : t.charuco.squareCm;
 	const enabledAfMeasuring = Object.entries(state.board.cameras).some(
 		([s, c]) =>
 			c.enabled && c.hasAutofocus && state.af[s]?.status === 'measuring',
@@ -590,7 +614,9 @@ function TargetSetupCard({
 		state.boardProblems.length === 0 &&
 		!enabledAfMeasuring &&
 		!previewErr &&
-		t.charuco.squareCm > 0 &&
+		(!isScreen || targetVisible) &&
+		Number.isFinite(squareCm) &&
+		squareCm > 0 &&
 		t.charuco.markerCm > 0 &&
 		t.charuco.markerCm < t.charuco.squareCm;
 
@@ -612,22 +638,43 @@ function TargetSetupCard({
 				/>
 			</Field>
 
+			{isScreen && (
+				<Button variant="outline" intent="active" onClick={onToggleTarget}>
+					{targetVisible ? 'Show camera setup' : 'Show target to measure'}
+				</Button>
+			)}
+
 			<Field label="Square size">
 				<div className="cam-unit">
-					<Input
-						key={`${t.presetId}-${t.charuco.squareCm}`}
-						type="number"
-						min={0.1}
-						step="any"
-						defaultValue={t.charuco.squareCm}
-						onBlur={(e) => setSquareCm(e.target.value)}
-					/>
+					{isScreen ? (
+						<Input
+							type="number"
+							min={0.1}
+							step="any"
+							aria-label="Square size in centimetres"
+							value={screenSquareSize}
+							disabled={!targetVisible}
+							onChange={(e) =>
+								setMeasurement({ gridSize, value: e.target.value })
+							}
+						/>
+					) : (
+						<Input
+							key={`${t.presetId}-${t.charuco.squareCm}`}
+							type="number"
+							min={0.1}
+							step="any"
+							aria-label="Square size in centimetres"
+							defaultValue={t.charuco.squareCm}
+							onBlur={(e) => setPrintedSquareCm(e.target.value)}
+						/>
+					)}
 					<SubLabel text="cm" />
 				</div>
 				<SubLabel
 					text={
-						t.mode === 'screen'
-							? 'Measure one square on your screen with a ruler. During capture, the board fills the main stage with camera streams below.'
+						isScreen
+							? 'Measure the edge of one black square with a ruler. Keep the same screen, window size, and zoom during capture.'
 							: 'Measure one black square on the printed board with a ruler.'
 					}
 				/>
@@ -671,18 +718,23 @@ function TargetSetupCard({
 							/>
 						</Field>
 					</div>
-					<Field label="Marker size (cm)">
+					<Field
+						label={isScreen ? 'Marker size (% of square)' : 'Marker size (cm)'}
+					>
 						<Input
 							type="number"
 							min={0.1}
 							step="any"
-							defaultValue={t.charuco.markerCm}
+							defaultValue={markerSize}
 							onBlur={(e) => {
 								const v = Number(e.target.value);
 								if (v > 0) {
 									updateTarget({
 										...t,
-										charuco: { ...t.charuco, markerCm: v },
+										charuco: {
+											...t.charuco,
+											markerCm: v * markerScale,
+										},
 									});
 								}
 							}}
@@ -758,7 +810,12 @@ function TargetSetupCard({
 				/>
 			)}
 
-			<Button disabled={!canStart} onClick={() => act('start_capture')}>
+			<Button
+				disabled={!canStart}
+				onClick={() =>
+					act('start_capture', isScreen ? { squareCm } : undefined)
+				}
+			>
 				Start capture
 			</Button>
 		</Panel>

@@ -6,8 +6,10 @@ The frontend polls `state()` and sends `action()`. Lock order is always Session 
 import base64
 import copy
 import json
+import math
 import threading
 import time
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -440,15 +442,31 @@ class Session:
         self._message_ok = True
         return None
 
-    def _do_start_capture(self, _req: dict) -> Optional[str]:
+    def _do_start_capture(self, req: dict) -> Optional[str]:
         extrinsics_only = self._mode == "extrinsics_only"
         bprobs = board_problems(self._board, extrinsics_only=extrinsics_only)
         if bprobs:
             return bprobs[0]
+        target = self._target
         try:
-            spec = BoardSpec.from_dict(self._target["charuco"])
+            spec = BoardSpec.from_dict(target["charuco"])
         except (KeyError, ValueError, TypeError) as e:
             return str(e)
+        if target["mode"] == "screen" and "squareCm" in req:
+            try:
+                square_cm = float(req["squareCm"])
+            except (TypeError, ValueError, OverflowError):
+                return "Enter the measured square size in cm."
+            if not math.isfinite(square_cm) or square_cm <= 0:
+                return "Enter the measured square size in cm."
+            spec = replace(
+                spec,
+                square_cm=square_cm,
+                marker_cm=spec.marker_cm / spec.square_cm * square_cm,
+            )
+            if error := spec.problem():
+                return error
+            target = {**target, "charuco": spec.to_dict()}
 
         # Ensure all enabled AF cameras are locked before capture begins.
         af = self._capture.af_state()
@@ -466,7 +484,7 @@ class Session:
                 {
                     "createdAt": datetime.now().isoformat(timespec="seconds"),
                     "mode": self._mode,
-                    "target": self._target,
+                    "target": target,
                     "board": self._board,
                     "device": {
                         "name": self._device_info.get("name"),
@@ -483,11 +501,14 @@ class Session:
         self._capture.start(
             self._board,
             spec,
-            board_fixed=bool(self._target.get("boardFixed", False)),
+            board_fixed=bool(target.get("boardFixed", False)),
             extrinsics_only=extrinsics_only,
             dataset_dir=dataset_dir,
             resume=False,
         )
+        if target is not self._target:
+            self._target = target
+            self._save_last_target()
         self._phase = CAPTURE
         return None
 

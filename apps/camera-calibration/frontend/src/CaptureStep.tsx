@@ -23,44 +23,51 @@ const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 export function CaptureMain({ state }: { state: CalibrationState }) {
 	const { daiConnection } = useDaiConnection();
-	const [customPng, setCustomPng] = useState<string | null>(null);
+	const [customPreview, setCustomPreview] = useState<{
+		key: string;
+		png?: string;
+		error?: string;
+	} | null>(null);
 	const enabledTopics = Object.entries(state.board.cameras)
 		.filter(([, cam]) => cam.enabled && cam.connected)
 		.map(([socket]) => socket);
 
 	const isScreen = state.target.mode === 'screen';
 	const isCustom = state.target.presetId === 'custom';
-	const specKey = JSON.stringify(state.target.charuco);
+	const { squareCm, markerCm, ...pattern } = state.target.charuco;
+	const previewRequest = JSON.stringify({
+		...pattern,
+		squareCm: 1,
+		markerCm: Number((markerCm / squareCm).toPrecision(12)),
+		widthPx: 1800,
+	});
 
-	// Render crisp PNG for custom screen targets; presets use lossless local .webp files.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: specKey stands for charuco
 	useEffect(() => {
-		if (!isScreen || !isCustom) {
-			setCustomPng(null);
-			return;
-		}
+		if (!isScreen || !isCustom) return;
 		let stale = false;
-		callService<{ png?: string }>(
+		callService<{ png?: string; error?: string }>(
 			daiConnection,
 			'Board Preview',
-			{ ...state.target.charuco, widthPx: 1800 },
+			JSON.parse(previewRequest),
 			(reply) => {
-				if (!stale && reply.png) setCustomPng(reply.png);
+				if (!stale) setCustomPreview({ key: previewRequest, ...reply });
 			},
 		);
 		return () => {
 			stale = true;
 		};
-	}, [isScreen, isCustom, specKey, daiConnection]);
+	}, [isScreen, isCustom, previewRequest, daiConnection]);
 
 	const streams = (
 		<Streams defaultTopics={enabledTopics} allowedTopics={enabledTopics} />
 	);
 
 	if (isScreen) {
+		const preview =
+			customPreview?.key === previewRequest ? customPreview : null;
 		const targetSrc = isCustom
-			? customPng
-				? `data:image/png;base64,${customPng}`
+			? preview?.png
+				? `data:image/png;base64,${preview.png}`
 				: null
 			: `targets/${state.target.presetId}.webp`;
 		return (
@@ -72,7 +79,7 @@ export function CaptureMain({ state }: { state: CalibrationState }) {
 							alt={`ChArUco calibration target (${state.target.presetId})`}
 						/>
 					) : (
-						<SubLabel text="Rendering target..." />
+						<SubLabel text={preview?.error ?? 'Rendering target...'} />
 					)}
 				</div>
 				<div className="cam-streams-strip">{streams}</div>

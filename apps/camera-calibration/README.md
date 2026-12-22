@@ -10,7 +10,7 @@ The header shows the current step (`1 Setup` -> `2 Capture` -> `3 Process` -> `4
    - **Board & Mode:** Auto-detects the device board config from [depthai-boards](https://github.com/luxonis/depthai-boards) (or falls back to the connected cameras). Every camera's enabled state, name, lens model (`perspective` / `fisheye`), extrinsics link, HFOV, spec translation, and lens position can be edited.
    - **Calibration mode:** Choose **Full (intrinsics + extrinsics)** or **Extrinsics only (reuse intrinsics)** to keep valid stored CBA / device EEPROM intrinsics fixed (useful for FFC setups).
    - **Autofocus check:** For any autofocus camera, aim at the target at working distance and press **Measure & lock focus**. The app triggers autofocus, monitors `getLensPosition()` until the lens settles, and locks manual focus at that position before capture.
-   - **Calibration target:** Pick **Laptop / monitor screen** (displays the selected depthai `calibrate.py` ChArUco target full-stage during capture with live camera streams in a bottom strip) or **Printed / external board** (uses one of the depthai presets or a custom ChArUco board with printable PNG download). Measure one square with a ruler and enter its size in cm.
+   - **Calibration target:** For **Laptop / monitor screen**, choose a ChArUco board and click **Show target to measure**. Measure the edge of one black square with a ruler and enter its length in cm. The target uses the same layout in Setup and Capture, with live streams below. Keep the same screen, window size, and browser zoom. For **Printed / external board**, measure a square on the printed target.
    - **Saved datasets:** Reprocess any previously captured local dataset directly from Setup.
 
 2. **Capture**
