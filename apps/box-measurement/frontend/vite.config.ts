@@ -4,6 +4,17 @@ import { defineConfig } from 'vite';
 export default defineConfig({
 	base: '',
 	plugins: [react()],
+	optimizeDeps: {
+		exclude: ['@luxonis/depthai-viewer-common'],
+		include: [
+			'@luxonis/depthai-pipeline-lib',
+			'@luxonis/ui-utils',
+			'lodash',
+			'react-dnd',
+			'shallowequal',
+			'zustand',
+		],
+	},
 	define: {
 		global: {},
 	},
