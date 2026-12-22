@@ -119,6 +119,9 @@ class CaptureNode(dai.node.ThreadedHostNode):
     def __init__(self) -> None:
         super().__init__()
         self.live_input = self.createInput()
+        # Drop stale previews while the capture loop waits for or writes a full-resolution set.
+        self.live_input.setBlocking(False)
+        self.live_input.setMaxSize(1)
         self.full_input = self.createInput()
         self._lock = threading.Lock()
         self._sockets: List[str] = []

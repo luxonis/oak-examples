@@ -19,6 +19,7 @@ from utils.session import Session
 FRONTEND_PORT = 8082
 DEFAULT_FRONTEND_DIST = Path(__file__).parent / "frontend" / "dist"
 LIVE_WIDTH = 640
+RVC2_FULL_FPS = 2.0
 
 
 def _serve_frontend(frontend_dir: Path) -> None:
@@ -105,11 +106,11 @@ def main() -> None:
                 replay.live_out, replay.full_out, list(names), replay.request_full
             )
         else:
+            full_fps = min(fps, RVC2_FULL_FPS) if device.getPlatform() == dai.Platform.RVC2 else fps
             live_sync = pipeline.create(dai.node.Sync)
             live_sync.setSyncThreshold(timedelta(milliseconds=80))
             full_sync = pipeline.create(dai.node.Sync)
             full_sync.setSyncThreshold(timedelta(seconds=0.5 / max(fps, 1.0)))
-            full_gates: Dict[str, dai.InputQueue] = {}
             sockets: List[str] = []
 
             for f in features:
@@ -119,24 +120,24 @@ def main() -> None:
                 width = min(f.width, LIVE_WIDTH)
                 height = max(2, round(f.height * width / f.width / 2) * 2)
                 live = cam.requestOutput((width, height), type=nv12, fps=fps)
-                full = cam.requestFullResolutionOutput(type=nv12, fps=fps)
+                full = cam.requestFullResolutionOutput(type=nv12, fps=full_fps)
 
                 live.link(live_sync.inputs[s])
-                gate, full_gates[s] = _new_gate(pipeline, full)
-                gate.output.link(full_sync.inputs[s])
+                full_input = full_sync.inputs[s]
+                full_input.setBlocking(False)
+                full_input.setMaxSize(1)
+                full.link(full_input)
 
                 if f.hasAutofocus:
                     af_sockets.append(s)
                     control_queues[s] = cam.inputControl.createInputQueue()
 
-            # Open full-resolution gates for 3 frames so Sync pairs reliably,
-            # while group_gate forwards only 1 synchronized group across the link.
+            # Keep full-resolution frames synchronized on-device and send only requested groups.
+            # Stopping individual inputs can leave frames held by Sync and stall the camera pools.
             group_gate, group_control = _new_gate(pipeline, full_sync.out)
 
             def request_full(_sockets: List[str]) -> None:
                 group_control.send(dai.GateControl.openGate(1))
-                for queue in full_gates.values():
-                    queue.send(dai.GateControl.openGate(3))
 
             capture = pipeline.create(CaptureNode).build(
                 live_sync.out,
