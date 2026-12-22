@@ -129,6 +129,7 @@ export interface CaptureState {
 	ready: boolean;
 	canProcess: boolean;
 	saving: boolean;
+	manualPending: boolean;
 	grid: number;
 	guidance: { text: string; camera: string | null };
 	cameras: Record<

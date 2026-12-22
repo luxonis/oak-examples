@@ -195,7 +195,7 @@
 
 .cam-setup-streams {
 	display: flex;
-	flex: 1;
+	flex: 0 0 clamp(14rem, 32vh, 23rem);
 	flex-direction: column;
 	min-height: 14rem;
 	min-width: 0;
@@ -204,8 +204,10 @@
 
 .cam-setup-board {
 	flex: 1;
-	min-height: 14rem;
-	overflow-y: auto;
+	min-height: 0;
+	min-width: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
 }
 
 /* Capture workspace: full streams when using a printed board, or screen ChArUco target + bottom streams strip. */
@@ -304,20 +306,32 @@
 	width: 100%;
 }
 
-.cam-table {
-	border-collapse: collapse;
-	width: 100%;
+.cam-board-header {
+	flex-wrap: wrap;
+	gap: 0.5rem;
 }
 
-.cam-table th,
-.cam-table td {
-	padding: 0.4rem 0.5rem;
-	text-align: left;
-	vertical-align: middle;
+.cam-camera-configs,
+.cam-camera-config {
+	display: grid;
+	gap: 0.75rem;
+	min-width: 0;
 }
 
-.cam-table tbody tr {
+.cam-camera-config {
 	border-top: 1px solid var(--lux-border);
+	padding-top: 0.75rem;
+}
+
+.cam-board-fields {
+	display: grid;
+	gap: 0.5rem;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+	min-width: 0;
+}
+
+.cam-board-fields > * {
+	min-width: 0;
 }
 
 .cam-unit {
@@ -370,12 +384,6 @@
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.cam-grid-5 {
-	display: grid;
-	gap: 0.5rem;
-	grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
 .cam-rig {
 	cursor: grab;
 	touch-action: none;
@@ -388,6 +396,14 @@
 }
 
 @media (max-width: 48rem) {
+	.cam-setup-board {
+		max-height: 60vh;
+	}
+
+	.cam-setup-main[data-expanded="true"] .cam-setup-board {
+		max-height: 80vh;
+	}
+
 	.cam-rig-card,
 	.cam-target-stage {
 		height: clamp(16rem, 75vw, 60vh);

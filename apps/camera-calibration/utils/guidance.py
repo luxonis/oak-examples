@@ -228,10 +228,12 @@ def next_step(stats: CaptureStats) -> Guidance:
     if not stats.live:
         verb = "Point the camera at the target." if stats.board_fixed else "Show the ChArUco board to the cameras."
         return Guidance(verb)
+    if len(stats.live) == 1 and len(stats.names) > 1:
+        return Guidance("Bring the target into view of at least two cameras.")
     if stats.moving:
         return Guidance("Hold still for capture...")
     if is_novel(stats):
-        return Guidance("Good view — holding still to capture.")
+        return Guidance("Good view. Hold steady for capture.")
 
     # Priority 1: shared pair coverage / counts
     for p in pair_stats(stats):

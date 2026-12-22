@@ -549,7 +549,8 @@ class Session:
         return None
 
     def _do_capture(self, _req: dict) -> Optional[str]:
-        self._capture.action("capture")
+        if not self._capture.action("capture"):
+            return "A capture is already in progress."
         return None
 
     def _do_undo_set(self, _req: dict) -> Optional[str]:

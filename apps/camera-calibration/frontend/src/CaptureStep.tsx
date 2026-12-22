@@ -100,15 +100,27 @@ export function CaptureSide({
 	const cap = state.capture;
 	if (!cap) return null;
 	const name = (socket: string) => state.board.cameras[socket]?.name ?? socket;
+	const cameras = Object.entries(cap.cameras);
+	const detected = cameras.filter(([, camera]) => camera.detected).length;
 
 	return (
 		<>
 			<Panel title="Capture Guidance">
+				<SubLabel
+					text={
+						state.target.boardFixed
+							? 'Keep the target fixed and move the device. Start straight on, with the whole pattern visible in the previews.'
+							: 'Keep the device fixed and move the printed board. Start straight on, with the whole pattern visible in the previews.'
+					}
+				/>
 				<SubHeader text={cap.guidance.text} />
+				<SubLabel
+					text={`Target detected in ${detected} of ${cameras.length} cameras. Follow the orange guides to cover new areas, and vary the tilt between captures.`}
+				/>
 
 				<div className="flex flex-col gap-2">
 					<Label text="Camera coverage" />
-					{Object.entries(cap.cameras).map(([socket, c]) => (
+					{cameras.map(([socket, c]) => (
 						<div key={socket} className="flex items-center gap-2">
 							<span
 								className={`cam-dot ${c.detected ? 'cam-dot-ok' : 'cam-dot-muted'}`}
@@ -181,6 +193,13 @@ export function CaptureSide({
 			</Panel>
 
 			<Panel title="Capture Controls">
+				<SubLabel
+					text={
+						cap.auto
+							? 'Auto capture saves a set when the view is steady and adds coverage.'
+							: 'Press Capture now, then hold still until the captured set count increases.'
+					}
+				/>
 				<div className="flex items-center justify-between gap-2">
 					<Label text={`Captured sets: ${cap.sets}`} />
 					<div className="flex items-center gap-2">
@@ -198,10 +217,14 @@ export function CaptureSide({
 						className="flex-1"
 						variant="outline"
 						intent="active"
-						disabled={cap.saving}
+						disabled={cap.saving || cap.manualPending}
 						onClick={() => act('capture')}
 					>
-						{cap.saving ? 'Saving...' : 'Capture now'}
+						{cap.saving
+							? 'Saving…'
+							: cap.manualPending
+								? 'Waiting for steady view…'
+								: 'Capture now'}
 					</Button>
 					<Button
 						variant="outline"

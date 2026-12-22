@@ -136,7 +136,7 @@ def main() -> None:
             def request_full(_sockets: List[str]) -> None:
                 group_control.send(dai.GateControl.openGate(1))
                 for queue in full_gates.values():
-                    queue.send(dai.GateControl.openGate(3, fps))
+                    queue.send(dai.GateControl.openGate(3))
 
             capture = pipeline.create(CaptureNode).build(
                 live_sync.out,

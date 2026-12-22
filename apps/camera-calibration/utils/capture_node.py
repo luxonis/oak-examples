@@ -32,6 +32,7 @@ from .guidance import (
 MOTION_PX = 2.0
 STILL_GROUPS = 3
 MIN_INTERVAL = 1.2  # seconds between automatic captures
+MANUAL_TIMEOUT = 5.0  # seconds to wait for a steady view after Capture now
 FULL_TIMEOUT = 3.0  # seconds to wait for full-resolution synced group
 FAILED = "Capture failed — timed out waiting for full-resolution frames."
 
@@ -138,7 +139,7 @@ class CaptureNode(dai.node.ThreadedHostNode):
         self._still = 0
         self._last_set = 0.0
         self._auto = True
-        self._manual = False
+        self._manual_until = 0.0
         self._saving = False
         self._view: Optional[str] = None
         self._message = ""
@@ -276,6 +277,7 @@ class CaptureNode(dai.node.ThreadedHostNode):
         enabled = [s for s in self._sockets if cameras.get(s, {}).get("enabled", True)]
         board, detector = make_detector(spec)
         with self._lock:
+            self._spec = spec
             if not resume or self._stats is None or self._dir != Path(dataset_dir):
                 self._stats = CaptureStats(
                     {s: cameras[s]["name"] for s in enabled},
@@ -292,10 +294,9 @@ class CaptureNode(dai.node.ThreadedHostNode):
                 self._stats.extrinsics_only = extrinsics_only
             self._hfov = {s: float(cameras[s]["hfov"]) for s in enabled}
             self._board, self._detector = board, detector
-            self._spec = spec
             self._previous = {}
             self._still, self._last_set = 0, 0.0
-            self._auto, self._manual, self._saving, self._view = True, False, False, None
+            self._auto, self._manual_until, self._saving, self._view = True, 0.0, False, None
             self._message = ""
             self._active = True
 
@@ -311,7 +312,9 @@ class CaptureNode(dai.node.ThreadedHostNode):
                 self._auto = bool(value)
                 return True
             if name == "capture":
-                self._manual = True
+                if self._saving:
+                    return False
+                self._manual_until = time.monotonic() + MANUAL_TIMEOUT
                 self._message = ""
                 return True
             if name == "undo_set":
@@ -347,6 +350,7 @@ class CaptureNode(dai.node.ThreadedHostNode):
                 "ready": is_ready(stats),
                 "canProcess": can_process(stats),
                 "saving": self._saving,
+                "manualPending": self._manual_until > time.monotonic(),
                 "grid": GRID,
                 "guidance": {"text": g.text, "camera": g.camera},
                 "cameras": {
@@ -460,7 +464,14 @@ class CaptureNode(dai.node.ThreadedHostNode):
             )
             stats.moving = bool(views) and self._still < STILL_GROUPS
             need = min(2, len(stats.names))
-            manual, self._manual = self._manual, False
+            now = time.monotonic()
+            manual = self._manual_until > now
+            if self._manual_until and not manual:
+                self._manual_until = 0.0
+                self._message = (
+                    "Capture timed out. Bring the target into view of "
+                    f"{'at least two cameras' if need == 2 else 'the camera'} and hold still."
+                )
             shot: Optional[Shot] = None
             if (
                 self._active
@@ -471,11 +482,12 @@ class CaptureNode(dai.node.ThreadedHostNode):
                     manual
                     or (
                         self._auto
-                        and time.monotonic() - self._last_set >= MIN_INTERVAL
+                        and now - self._last_set >= MIN_INTERVAL
                         and is_novel(stats)
                     )
                 )
             ):
+                self._manual_until = 0.0
                 shot = (list(views), dict(stats.live), stats.live_bucket)
             guidance = next_step(stats)
             drawn = {

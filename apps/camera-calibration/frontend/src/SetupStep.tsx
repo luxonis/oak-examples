@@ -14,7 +14,7 @@ import {
 	SubLabel,
 	Switch,
 } from '@luxonis/ui-components';
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
 	type Act,
 	type AfCameraState,
@@ -53,13 +53,14 @@ export function SetupMain({
 	state: CalibrationState;
 	act: Act;
 }) {
+	const [expanded, setExpanded] = useState(false);
 	const enabledTopics = Object.entries(state.board.cameras)
 		.filter(([, cam]) => cam.enabled && cam.connected)
 		.map(([socket]) => socket);
 
 	return (
-		<div className="cam-setup-main">
-			{enabledTopics.length > 0 && (
+		<div className="cam-setup-main" data-expanded={expanded}>
+			{!expanded && enabledTopics.length > 0 && (
 				<div className="cam-setup-streams">
 					<Streams
 						defaultTopics={enabledTopics}
@@ -70,11 +71,24 @@ export function SetupMain({
 			<div className="cam-setup-board">
 				<Card
 					title="Cameras & Board Geometry"
+					actions={
+						<Button
+							size="sm"
+							variant="outline"
+							intent="active"
+							aria-pressed={expanded}
+							onClick={() => setExpanded(!expanded)}
+						>
+							{expanded ? 'Show previews' : 'Expand configuration'}
+						</Button>
+					}
+					headerClassName="cam-board-header"
 					variant="outline"
 					intent="white"
 					contentClassName="flex flex-col gap-3"
 				>
-					<BoardTable
+					<SubLabel text="Use the detected geometry for a stock OAK. For a custom rig, enable the cameras you want to calibrate, link cameras with overlapping views, and leave one camera as None (root). Use the rig’s specifications for field of view and offsets." />
+					<BoardCameras
 						key={`${state.board.name}-${state.boardSource}`}
 						board={state.board}
 						af={state.af}
@@ -110,7 +124,7 @@ function afBadge(af?: AfCameraState): {
 	};
 }
 
-function BoardTable({
+function BoardCameras({
 	board,
 	af,
 	mode,
@@ -139,210 +153,180 @@ function BoardTable({
 	};
 
 	return (
-		<table className="cam-table">
-			<thead>
-				<tr>
-					<th>
-						<SubLabel text="On" />
-					</th>
-					<th>
-						<SubLabel text="Socket" />
-					</th>
-					<th>
-						<SubLabel text="Name" />
-					</th>
-					<th>
-						<SubLabel text="Model" />
-					</th>
-					<th>
-						<SubLabel text="Link to" />
-					</th>
-					<th>
-						<SubLabel text="Stored intrinsics" />
-					</th>
-				</tr>
-			</thead>
-			<tbody>
-				{sockets.map((socket) => {
-					const cam = board.cameras[socket];
-					const ext = cam.extrinsics;
-					const linkItems = [
-						{ value: NONE_LINK, component: 'None (root)' },
-						...sockets
-							.filter((s) => s !== socket)
-							.map((s) => ({ value: s, component: s })),
-					];
-					const setLink = (val: string) => {
-						if (val === NONE_LINK) {
-							const { extrinsics: _removed, ...rest } = cam;
-							act('set_board', {
-								board: {
-									...board,
-									cameras: { ...board.cameras, [socket]: rest },
-								},
-							});
-						} else {
-							edit(socket, {
-								extrinsics: {
-									to_cam: val,
-									specTranslation: ext?.specTranslation ?? {
-										x: 0,
-										y: 0,
-										z: 0,
-									},
-									rotation: ext?.rotation ?? { r: 0, p: 0, y: 0 },
-								},
-							});
-						}
-					};
-					const setSpec = (axis: 'x' | 'y' | 'z', v: number) =>
-						ext &&
-						edit(socket, {
-							extrinsics: {
-								...ext,
-								specTranslation: { ...ext.specTranslation, [axis]: v },
+		<div className="cam-camera-configs">
+			{sockets.map((socket) => {
+				const cam = board.cameras[socket];
+				const ext = cam.extrinsics;
+				const linkItems = [
+					{ value: NONE_LINK, component: 'None (root)' },
+					...sockets
+						.filter((s) => s !== socket)
+						.map((s) => ({ value: s, component: s })),
+				];
+				const setLink = (val: string) => {
+					if (val === NONE_LINK) {
+						const { extrinsics: _removed, ...rest } = cam;
+						act('set_board', {
+							board: {
+								...board,
+								cameras: { ...board.cameras, [socket]: rest },
 							},
 						});
-					const afInfo = afBadge(af[socket]);
-					const stored = cam.storedIntrinsics;
+					} else {
+						edit(socket, {
+							extrinsics: {
+								to_cam: val,
+								specTranslation: ext?.specTranslation ?? {
+									x: 0,
+									y: 0,
+									z: 0,
+								},
+								rotation: ext?.rotation ?? { r: 0, p: 0, y: 0 },
+							},
+						});
+					}
+				};
+				const setSpec = (axis: 'x' | 'y' | 'z', v: number) =>
+					ext &&
+					edit(socket, {
+						extrinsics: {
+							...ext,
+							specTranslation: { ...ext.specTranslation, [axis]: v },
+						},
+					});
+				const afInfo = afBadge(af[socket]);
+				const stored = cam.storedIntrinsics;
 
-					return (
-						<Fragment key={socket}>
-							<tr>
-								<td>
-									<Switch
-										value={cam.enabled}
-										disabled={!cam.connected}
-										onChange={(enabled) => edit(socket, { enabled })}
-										showActiveLabelOnly
-									/>
-								</td>
-								<td>
-									<div className="flex flex-col">
-										<Label text={socket} />
-										<SubLabel
-											text={
-												cam.connected
-													? `${cam.sensorName} ${cam.size[0]}x${cam.size[1]}`
-													: 'Not connected'
+				return (
+					<section
+						key={socket}
+						className="cam-camera-config"
+						aria-label={socket}
+					>
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<div className="flex flex-col">
+								<Label text={socket} />
+								<SubLabel
+									text={
+										cam.connected
+											? `${cam.sensorName} ${cam.size[0]}×${cam.size[1]}`
+											: 'Not connected'
+									}
+								/>
+							</div>
+							<Switch
+								aria-label={`Calibrate ${socket}`}
+								value={cam.enabled}
+								disabled={!cam.connected}
+								onChange={(enabled) => edit(socket, { enabled })}
+								showActiveLabelOnly
+							/>
+						</div>
+						<div className="cam-board-fields">
+							<Field label="Camera name">
+								<Input
+									aria-label={`Name for ${socket}`}
+									defaultValue={cam.name}
+									onBlur={(e) => edit(socket, { name: e.target.value })}
+								/>
+							</Field>
+							<Field label="Lens model">
+								<Select
+									items={MODELS}
+									value={cam.model}
+									onChange={(m) =>
+										edit(socket, { model: m as BoardCamera['model'] })
+									}
+								/>
+							</Field>
+							<Field label="Link to">
+								<Select
+									items={linkItems}
+									value={ext?.to_cam ?? NONE_LINK}
+									onChange={setLink}
+								/>
+							</Field>
+							<Field label="Horizontal field of view (°)">
+								<Input
+									type="number"
+									step="0.5"
+									defaultValue={cam.hfov}
+									onBlur={(e) =>
+										num(e.target.value, (hfov) => edit(socket, { hfov }))
+									}
+								/>
+							</Field>
+							{ext &&
+								(['x', 'y', 'z'] as const).map((axis) => (
+									<Field key={axis} label={`Spec offset ${axis} (cm)`}>
+										<Input
+											key={ext.to_cam}
+											type="number"
+											step="0.1"
+											defaultValue={ext.specTranslation[axis]}
+											onBlur={(e) =>
+												num(e.target.value, (v) => setSpec(axis, v))
 											}
 										/>
-									</div>
-								</td>
-								<td>
+									</Field>
+								))}
+							{cam.hasAutofocus && cam.connected && (
+								<Field label="Lens position (0–255)">
 									<Input
-										defaultValue={cam.name}
-										onBlur={(e) => edit(socket, { name: e.target.value })}
-									/>
-								</td>
-								<td>
-									<Select
-										items={MODELS}
-										value={cam.model}
-										onChange={(m) =>
-											edit(socket, { model: m as BoardCamera['model'] })
+										key={cam.lensPosition}
+										type="number"
+										min={0}
+										max={255}
+										defaultValue={cam.lensPosition}
+										onBlur={(e) =>
+											num(e.target.value, (lensPosition) =>
+												act('lock_af', { socket, lensPosition }),
+											)
 										}
 									/>
-								</td>
-								<td>
-									<Select
-										items={linkItems}
-										value={ext?.to_cam ?? NONE_LINK}
-										onChange={setLink}
-									/>
-								</td>
-								<td>
-									{stored.available ? (
-										<Badge
-											intent={mode === 'extrinsics_only' ? 'success' : 'gray'}
-											variant="light"
-										>
-											{`${stored.source} (${stored.width}x${stored.height})`}
-										</Badge>
-									) : (
-										<Badge
-											intent={mode === 'extrinsics_only' ? 'error' : 'gray'}
-											variant="light"
-										>
-											Missing
-										</Badge>
-									)}
-								</td>
-							</tr>
-							<tr>
-								<td />
-								<td colSpan={5}>
-									<div className="flex flex-col gap-2 pb-1">
-										<div className="cam-grid-5">
-											<Field label="HFOV (deg)">
-												<Input
-													type="number"
-													step="0.5"
-													defaultValue={cam.hfov}
-													onBlur={(e) =>
-														num(e.target.value, (hfov) =>
-															edit(socket, { hfov }),
-														)
-													}
-												/>
-											</Field>
-											{ext &&
-												(['x', 'y', 'z'] as const).map((axis) => (
-													<Field key={axis} label={`Spec ${axis} (cm)`}>
-														<Input
-															type="number"
-															step="0.1"
-															defaultValue={ext.specTranslation[axis]}
-															onBlur={(e) =>
-																num(e.target.value, (v) => setSpec(axis, v))
-															}
-														/>
-													</Field>
-												))}
-											{cam.hasAutofocus && cam.connected && (
-												<Field label="Lens (0-255)">
-													<Input
-														key={`${socket}-lp-${cam.lensPosition}`}
-														type="number"
-														min={0}
-														max={255}
-														defaultValue={cam.lensPosition}
-														onBlur={(e) =>
-															num(e.target.value, (lensPosition) =>
-																act('lock_af', { socket, lensPosition }),
-															)
-														}
-													/>
-												</Field>
-											)}
-										</div>
-										{cam.hasAutofocus && cam.connected && (
-											<div className="flex flex-wrap items-center gap-2">
-												<SubLabel text="Autofocus:" />
-												<Badge intent={afInfo.intent} variant="light">
-													{afInfo.text}
-												</Badge>
-												<Button
-													size="sm"
-													variant="outline"
-													intent="active"
-													disabled={af[socket]?.status === 'measuring'}
-													onClick={() => act('measure_af', { socket })}
-												>
-													{af[socket]?.status === 'measuring'
-														? 'Settling focus...'
-														: 'Measure & lock focus'}
-												</Button>
-											</div>
-										)}
-									</div>
-								</td>
-							</tr>
-						</Fragment>
-					);
-				})}
-			</tbody>
-		</table>
+								</Field>
+							)}
+						</div>
+						<div className="flex flex-wrap items-center gap-2">
+							<SubLabel text="Stored intrinsics" />
+							<Badge
+								intent={
+									mode === 'extrinsics_only'
+										? stored.available
+											? 'success'
+											: 'error'
+										: 'gray'
+								}
+								variant="light"
+							>
+								{stored.available
+									? `${stored.source} (${stored.width}×${stored.height})`
+									: 'Missing'}
+							</Badge>
+							{cam.hasAutofocus && cam.connected && (
+								<>
+									<SubLabel text="Autofocus" />
+									<Badge intent={afInfo.intent} variant="light">
+										{afInfo.text}
+									</Badge>
+									<Button
+										size="sm"
+										variant="outline"
+										intent="active"
+										disabled={af[socket]?.status === 'measuring'}
+										onClick={() => act('measure_af', { socket })}
+									>
+										{af[socket]?.status === 'measuring'
+											? 'Settling focus…'
+											: 'Measure & lock focus'}
+									</Button>
+								</>
+							)}
+						</div>
+					</section>
+				);
+			})}
+		</div>
 	);
 }
 
@@ -372,6 +356,7 @@ export function SetupSide({
 	return (
 		<>
 			<Panel title="Board & Mode">
+				<SubLabel text="Start by checking the board config and the connected sockets. If the names or geometry differ from your rig, choose its board config or edit Cameras & Board Geometry." />
 				<Field label={`Board config (${state.boardSource})`}>
 					<Select
 						items={boardItems}
@@ -387,6 +372,9 @@ export function SetupSide({
 						onChange={(mode) => act('set_mode', { mode })}
 					/>
 				</Field>
+				{state.mode === 'full' && (
+					<SubLabel text="Use Full to measure lens parameters and camera positions. Use Extrinsics only when the cameras already have valid stored intrinsics." />
+				)}
 				{state.mode === 'extrinsics_only' && (
 					<SubLabel text="Reuses stored CBA or device EEPROM intrinsics and calibrates camera extrinsics only. Recommended for FFC modules with pre-calibrated intrinsics." />
 				)}
@@ -629,6 +617,13 @@ function TargetSetupCard({
 					onChange={(m) => switchMode(m as TargetMode)}
 				/>
 			</Field>
+			<SubLabel
+				text={
+					isScreen
+						? 'Use the display you will point the device at. Pick a board that fits on that display, then show it and measure a square before starting.'
+						: 'Pick the pattern that matches your printed board, then enter its measured square size.'
+				}
+			/>
 
 			<Field label="ChArUco board">
 				<Select
