@@ -1,5 +1,5 @@
 import { Button, Card, NormalText, SubLabel } from '@luxonis/ui-components';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Matrix, Rig3D, Vec3 } from './api.ts';
 
 const AXIS_COLORS = [
@@ -15,6 +15,8 @@ const VIEWS = {
 	Side: [Math.PI / 2, 0],
 } as const;
 type ViewName = keyof typeof VIEWS;
+const RIG_MODES = ['New calibration', 'Stored EEPROM', 'Overlay'] as const;
+type RigMode = (typeof RIG_MODES)[number];
 
 interface ViewState {
 	yaw: number;
@@ -51,12 +53,8 @@ const apply = (m: Matrix, p: Vec3): Vec3 => [
 const dist = (a: Vec3, b: Vec3) =>
 	Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-function sceneOf(
-	stored: Rig3D,
-	calibrated: Rig3D | null,
-	flashed: boolean,
-): Scene {
-	const cameras: CameraFrame[] = stored.cameras.map((c) => ({
+function sceneOf(base: Rig3D | null, calibrated: Rig3D | null): Scene {
+	const cameras: CameraFrame[] = (base?.cameras ?? []).map((c) => ({
 		name: c.name,
 		pose: c.pose,
 		aspect: c.height / Math.max(c.width, 1),
@@ -84,9 +82,9 @@ function sceneOf(
 		}
 	};
 
-	addLinks(stored, false);
+	if (base) addLinks(base, false);
 
-	if (calibrated && !flashed) {
+	if (calibrated) {
 		for (const c of calibrated.cameras) {
 			cameras.push({
 				name: `${c.name} (new)`,
@@ -199,7 +197,7 @@ function drawRig(
 	const primary = color('--lux-primary');
 
 	for (const l of links) {
-		line(l.a, l.b, l.dashed ? primary : muted, 1.2, true);
+		line(l.a, l.b, l.dashed ? primary : muted, 1.2, l.dashed);
 		const mid: Vec3 = [
 			(l.a[0] + l.b[0]) / 2,
 			(l.a[1] + l.b[1]) / 2,
@@ -261,17 +259,20 @@ function drawRig(
 export function RigView({
 	stored,
 	calibrated,
-	flashed,
 }: {
 	stored: Rig3D;
 	calibrated: Rig3D | null;
-	flashed: boolean;
 }) {
+	const [selected, setSelected] = useState<RigMode | null>(null);
+	const mode = calibrated ? (selected ?? 'New calibration') : 'Stored EEPROM';
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const view = useRef(home('Reset'));
-	const scene = useRef(sceneOf(stored, calibrated, flashed));
+	const scene = useRef<Scene>({ cameras: [], links: [] });
 	const drag = useRef<{ x: number; y: number; pan: boolean } | null>(null);
-	scene.current = sceneOf(stored, calibrated, flashed);
+	scene.current = sceneOf(
+		mode === 'New calibration' ? calibrated : stored,
+		mode === 'Overlay' ? calibrated : null,
+	);
 
 	const redraw = () => {
 		if (canvasRef.current) {
@@ -316,13 +317,13 @@ export function RigView({
 						<NormalText text="3D Camera Rig" />
 						<SubLabel
 							text={
-								calibrated && !flashed
-									? 'Solid: stored EEPROM, Dashed: new calibration (x red, y green, z blue).'
-									: 'Camera frames from stored EEPROM (x red, y green, z blue).'
+								mode === 'Overlay'
+									? 'Stored EEPROM in solid lines. New calibration in dashed lines.'
+									: `${mode} camera positions and optical axes.`
 							}
 						/>
 					</div>
-					<div className="flex gap-1">
+					<div className="flex flex-wrap gap-1">
 						{(Object.keys(VIEWS) as ViewName[]).map((name) => (
 							<Button
 								key={name}
@@ -345,8 +346,28 @@ export function RigView({
 			className="cam-rig-card flex min-h-0 flex-1 flex-col"
 			contentClassName="relative flex min-h-0 flex-1 p-0"
 		>
+			{calibrated && (
+				<div
+					className="cam-rig-modes flex flex-wrap gap-1"
+					aria-label="Calibration shown in 3D"
+				>
+					{RIG_MODES.map((option) => (
+						<Button
+							key={option}
+							size="sm"
+							aria-pressed={mode === option}
+							variant={mode === option ? 'filled' : 'outline'}
+							intent={mode === option ? 'active' : 'gray'}
+							onClick={() => setSelected(option)}
+						>
+							{option}
+						</Button>
+					))}
+				</div>
+			)}
 			<canvas
 				ref={canvasRef}
+				aria-label={`3D camera rig showing ${mode}`}
 				className="cam-rig h-full w-full"
 				onPointerDown={(e) => {
 					e.currentTarget.setPointerCapture(e.pointerId);

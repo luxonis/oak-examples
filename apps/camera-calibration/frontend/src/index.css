@@ -269,6 +269,234 @@
 	flex-shrink: 0;
 }
 
+.cam-section-description {
+	color: color-mix(in srgb, var(--lux-foreground) 70%, var(--lux-background));
+	font-size: 0.9375rem;
+	line-height: 1.5;
+}
+
+.cam-metric-grid {
+	display: grid;
+	gap: 0.75rem;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.cam-metric-card {
+	background: color-mix(in srgb, var(--lux-muted) 65%, var(--lux-background));
+	border: 1px solid var(--lux-border);
+	border-radius: var(--lux-radius-lg);
+	color: var(--lux-foreground);
+	display: grid;
+	gap: 0.75rem;
+	min-width: 0;
+	padding: 0.875rem 1rem;
+}
+
+.cam-metric-card h3,
+.cam-review-summary h3,
+.cam-stereo-summary h3 {
+	color: var(--lux-foreground);
+	font-size: 1.125rem;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+.cam-metric-card p,
+.cam-metric-detail,
+.cam-error-baseline {
+	color: color-mix(in srgb, var(--lux-foreground) 70%, var(--lux-background));
+	font-size: 0.875rem;
+}
+
+.cam-error-value {
+	color: var(--lux-foreground);
+	font-size: 2rem;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.1;
+	white-space: nowrap;
+}
+
+.cam-error-value span {
+	color: color-mix(in srgb, var(--lux-foreground) 70%, var(--lux-background));
+	font-size: 0.9375rem;
+	font-weight: 600;
+}
+
+.cam-error-baseline,
+.cam-metric-detail {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem 0.75rem;
+	margin-top: 0.35rem;
+}
+
+.cam-metric-detail {
+	border-top: 1px solid var(--lux-border);
+	padding-top: 0.5rem;
+}
+
+.cam-error-change,
+.cam-detection {
+	background: color-mix(in srgb, var(--lux-warning) 14%, var(--lux-background));
+	border-radius: 0.375rem;
+	color: color-mix(in srgb, var(--lux-warning) 45%, var(--lux-foreground));
+	font-size: 0.8125rem;
+	font-weight: 650;
+	padding: 0.2rem 0.4rem;
+}
+
+.cam-error-change[data-trend="lower"],
+.cam-detection[data-detected="true"] {
+	background: color-mix(in srgb, var(--lux-success) 17%, var(--lux-background));
+	color: color-mix(in srgb, var(--lux-success) 40%, var(--lux-foreground));
+}
+
+.cam-review-summary {
+	background: var(--lux-muted);
+	border-radius: var(--lux-radius-md);
+	padding: 0.75rem;
+}
+
+.cam-stereo-summary,
+.cam-depth-metrics {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem 1.5rem;
+	justify-content: space-between;
+}
+
+.cam-rectified-figure {
+	display: grid;
+	gap: 0.4rem;
+}
+
+.cam-result-files {
+	color: color-mix(in srgb, var(--lux-foreground) 70%, var(--lux-background));
+	font-size: 0.875rem;
+}
+
+.cam-result-files p {
+	margin-top: 0.5rem;
+}
+
+.cam-capture-status {
+	background: var(--lux-foreground);
+	border-radius: var(--lux-radius-lg);
+	color: var(--lux-background);
+	display: grid;
+	gap: 0.35rem;
+	padding: 0.875rem;
+}
+
+.cam-capture-count b {
+	color: var(--lux-background);
+	font-size: 1.5rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.cam-capture-status h3 {
+	color: var(--lux-background);
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.cam-capture-status p,
+.cam-capture-visible,
+.cam-camera-state,
+.cam-coverage-row {
+	font-size: 0.9375rem;
+}
+
+.cam-capture-visible {
+	color: var(--lux-foreground);
+	font-weight: 650;
+}
+
+.cam-camera-states {
+	display: grid;
+	gap: 0.3rem;
+}
+
+.cam-camera-state {
+	align-items: center;
+	background: var(--lux-muted);
+	border-radius: var(--lux-radius-md);
+	color: var(--lux-foreground);
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.5rem;
+	justify-content: space-between;
+	padding: 0.4rem 0.5rem;
+}
+
+.cam-camera-state div span {
+	color: color-mix(in srgb, var(--lux-foreground) 70%, var(--lux-background));
+	font-size: 0.8125rem;
+}
+
+.cam-coverage-row {
+	align-items: center;
+	display: grid;
+	gap: 0.5rem;
+	grid-template-columns: minmax(3.5rem, auto) minmax(0, 1fr) 3rem;
+}
+
+.cam-depth-metrics {
+	background: var(--lux-muted);
+	border-radius: var(--lux-radius-md);
+	color: var(--lux-foreground);
+	justify-content: flex-start;
+	padding: 0.8rem 1rem;
+}
+
+.cam-depth-metrics label {
+	display: grid;
+	font-size: 0.875rem;
+	gap: 0.25rem;
+}
+
+.cam-depth-metrics input {
+	background: var(--lux-background);
+	border: 1px solid var(--lux-border);
+	border-radius: var(--lux-radius-md);
+	padding: 0.35rem 0.5rem;
+	width: 9rem;
+}
+
+.cam-depth-image {
+	align-self: center;
+	background: var(--lux-foreground);
+	cursor: crosshair;
+	display: block;
+	max-width: 56rem;
+	position: relative;
+	touch-action: none;
+	width: 100%;
+}
+
+.cam-depth-image img {
+	display: block;
+	width: 100%;
+}
+
+.cam-depth-roi {
+	border: 3px solid var(--lux-background);
+	box-shadow: 0 0 0 1px var(--lux-foreground), inset 0 0 0 1px
+		var(--lux-foreground);
+	pointer-events: none;
+	position: absolute;
+}
+
+.cam-rig-modes {
+	left: 0.75rem;
+	position: absolute;
+	top: 0.75rem;
+	z-index: 1;
+}
+
 .cam-path {
 	overflow-wrap: anywhere;
 }

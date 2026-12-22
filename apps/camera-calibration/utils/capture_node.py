@@ -139,6 +139,8 @@ class CaptureNode(dai.node.ThreadedHostNode):
         self._dir: Optional[Path] = None
         self._records: List[dict] = []
         self._previous: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
+        self._latest_live: Dict[str, np.ndarray] = {}
+        self._latest_live_at = 0.0
         self._still = 0
         self._last_set = 0.0
         self._auto = True
@@ -354,12 +356,14 @@ class CaptureNode(dai.node.ThreadedHostNode):
                 "canProcess": can_process(stats),
                 "saving": self._saving,
                 "manualPending": self._manual_until > time.monotonic(),
+                "moving": stats.moving,
                 "grid": GRID,
                 "guidance": {"text": g.text, "camera": g.camera},
                 "cameras": {
                     s: {
                         "coverage": coverage(camera_cells(stats, s)),
                         "detected": s in stats.live,
+                        "corners": len(self._previous[s][0]) if s in self._previous else 0,
                         "sets": sum(1 for st in stats.sets if s in st),
                     }
                     for s in stats.names
@@ -387,6 +391,14 @@ class CaptureNode(dai.node.ThreadedHostNode):
 
     # ---- Main processing loop ----
 
+    def latest_stereo(self, left: str, right: str) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+        with self._lock:
+            if time.monotonic() - self._latest_live_at > 2.0:
+                return None
+            if left not in self._latest_live or right not in self._latest_live:
+                return None
+            return self._latest_live[left], self._latest_live[right]
+
     def run(self) -> None:
         while self.isRunning():
             group = self.live_input.tryGet()
@@ -403,6 +415,9 @@ class CaptureNode(dai.node.ThreadedHostNode):
                         except RuntimeError:
                             pass
                     frames[name] = msg.getCvFrame()
+            with self._lock:
+                self._latest_live = frames
+                self._latest_live_at = time.monotonic()
             previews, shot = self._on_live(frames)
             for socket, img in previews.items():
                 if socket in self.previews:
@@ -552,8 +567,20 @@ class CaptureNode(dai.node.ThreadedHostNode):
 
         if view is not None:
             det, _ = view
+            hull = cv2.convexHull(np.rint(det.corners).astype(np.int32))
+            cv2.polylines(vis, [hull], True, (10, 25, 16), 5, cv2.LINE_AA)
+            cv2.polylines(vis, [hull], True, (0, 255, 145), 2, cv2.LINE_AA)
             for pt in det.corners:
-                cv2.circle(vis, (int(pt[0]), int(pt[1])), 3, (0, 255, 120), -1)
+                center = (int(pt[0]), int(pt[1]))
+                cv2.circle(vis, center, 5, (10, 25, 16), -1, cv2.LINE_AA)
+                cv2.circle(vis, center, 3, (0, 255, 145), -1, cv2.LINE_AA)
+        text = f"{stats.names[socket]}  |  "
+        text += f"{len(view[0].ids)} corners" if view is not None else "Target out of view"
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        width, _ = cv2.getTextSize(text, font, 0.6, 2)[0]
+        cv2.rectangle(vis, (8, 8), (min(width + 24, w - 1), 38), (20, 25, 30), -1)
+        color = (105, 255, 180) if view is not None else (140, 217, 255)
+        cv2.putText(vis, text, (16, 29), font, 0.6, color, 2, cv2.LINE_AA)
         return vis
 
     def _capture(self, shot: Shot) -> None:

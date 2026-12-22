@@ -158,6 +158,7 @@ def main() -> None:
         visualizer.registerService("Camera Calib Action", session.action)
         visualizer.registerService("Board Preview", session.board_preview)
         visualizer.registerService("Rectified Preview", session.rectified_preview)
+        visualizer.registerService("Depth Verification", session.depth_preview)
 
         pipeline.start()
         print("Camera Calibration pipeline started.")

@@ -130,11 +130,12 @@ export interface CaptureState {
 	canProcess: boolean;
 	saving: boolean;
 	manualPending: boolean;
+	moving?: boolean;
 	grid: number;
 	guidance: { text: string; camera: string | null };
 	cameras: Record<
 		string,
-		{ coverage: number; detected: boolean; sets: number }
+		{ coverage: number; detected: boolean; sets: number; corners?: number }
 	>;
 	pairs: PairState[];
 	view: string | null;
@@ -199,6 +200,7 @@ export interface CalibrationState {
 	problems: string[];
 	dryRun: boolean;
 	flashed: boolean;
+	savingCalibration: boolean;
 	backupPath: string | null;
 }
 

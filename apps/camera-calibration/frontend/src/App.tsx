@@ -3,6 +3,7 @@ import { LogoSvg } from '@luxonis/ui-components';
 import { useEffect, useState } from 'react';
 import { AppShell, LoadingState } from './AppShell.tsx';
 import { CaptureMain, CaptureSide } from './CaptureStep.tsx';
+import { DepthCheck } from './DepthCheck.tsx';
 import {
 	ProcessingMain,
 	ProcessingSide,
@@ -26,6 +27,11 @@ function App() {
 	const [state, setState] = useState<CalibrationState | null>(null);
 	const [view, setView] = useState<View>('Live');
 	const [showTarget, setShowTarget] = useState(false);
+	const [depthReport, setDepthReport] = useState<string | null>(null);
+	const depthMode =
+		state?.phase === 'results' &&
+		depthReport !== null &&
+		state.reportPath === depthReport;
 	const targetVisible =
 		state?.target.mode === 'screen' && showTarget && view === 'Live';
 
@@ -57,7 +63,17 @@ function App() {
 					{state && (
 						<div className="cam-status">
 							<StepBadges phase={state.phase} />
-							<ViewSwitch view={view} setView={setView} />
+							<ViewSwitch
+								view={view}
+								setView={setView}
+								liveLabel={
+									state.phase === 'results'
+										? depthMode
+											? 'Depth check'
+											: 'Results'
+										: 'Live'
+								}
+							/>
 						</div>
 					)}
 				</>
@@ -69,6 +85,7 @@ function App() {
 					connected={connected}
 					act={act}
 					targetVisible={targetVisible}
+					depthMode={depthMode}
 				/>
 			}
 		>
@@ -89,7 +106,19 @@ function App() {
 					{state.phase === 'processing' && (
 						<ProcessingSide state={state} act={act} />
 					)}
-					{state.phase === 'results' && <ResultsSide state={state} act={act} />}
+					{state.phase === 'results' && (
+						<ResultsSide
+							state={state}
+							act={act}
+							depthMode={depthMode && view === 'Live'}
+							onToggleDepth={() => {
+								setDepthReport(
+									depthMode && view === 'Live' ? null : state.reportPath,
+								);
+								setView('Live');
+							}}
+						/>
+					)}
 					<DeviceCard device={state.device} />
 				</>
 			)}
@@ -103,12 +132,14 @@ function MainArea({
 	connected,
 	act,
 	targetVisible,
+	depthMode,
 }: {
 	state: CalibrationState | null;
 	view: View;
 	connected: boolean;
 	act: Act;
 	targetVisible: boolean;
+	depthMode: boolean;
 }) {
 	if (!state) {
 		return (
@@ -121,8 +152,7 @@ function MainArea({
 		return (
 			<RigView
 				stored={state.device.rig}
-				calibrated={state.newRig}
-				flashed={state.flashed}
+				calibrated={state.phase === 'results' ? state.newRig : null}
 			/>
 		);
 	}
@@ -131,6 +161,7 @@ function MainArea({
 	}
 	if (state.phase === 'setup') return <SetupMain state={state} act={act} />;
 	if (state.phase === 'processing') return <ProcessingMain state={state} />;
+	if (depthMode) return <DepthCheck />;
 	return <ResultsMain state={state} />;
 }
 

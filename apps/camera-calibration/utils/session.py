@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
+import cv2
 import depthai as dai
 
 from .board_config import (
@@ -40,6 +41,7 @@ from .charuco import (
     render_png,
 )
 from .capture_node import CaptureNode
+from .depth_verification import DepthVerification
 from .device_info import read_device_info
 from .eeprom import (
     apply_rig,
@@ -155,10 +157,13 @@ class Session:
         self._reset()
 
     def _refresh_device_calibration(self) -> None:
-        self._stored_calibs, self._stored_summary = read_stored_intrinsics(
+        stored_calibs, stored_summary = read_stored_intrinsics(
             self._device, self._features, self._args.intrinsics_file
         )
-        self._device_info = read_device_info(self._device, self._features)
+        device_info = read_device_info(self._device, self._features)
+        with self._lock:
+            self._stored_calibs, self._stored_summary = stored_calibs, stored_summary
+            self._device_info = device_info
 
     def _apply_initial_focus_locks(self) -> None:
         for s, cam in self._board.get("cameras", {}).items():
@@ -222,6 +227,8 @@ class Session:
         self._result: Optional[dict] = None
         self._rectified_png: Optional[bytes] = None
         self._flashed = False
+        self._saving_calibration = False
+        self._depth_verification: Optional[DepthVerification] = None
         self._backup: Optional[str] = None
         self._report_path: Optional[str] = None
         self._calib_path: Optional[str] = None
@@ -285,6 +292,27 @@ class Session:
             return {"png": None}
         return {"png": base64.b64encode(png).decode()}
 
+    def depth_preview(self, request: dict) -> dict:
+        try:
+            roi = tuple(float(v) for v in request.get("roi", (0.35, 0.35, 0.65, 0.65)))
+            x0, y0, x1, y1 = roi
+            if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
+                return {"error": "Select an area inside the depth preview."}
+            with self._lock:
+                stereo = self._result.get("stereo") if self._result else None
+                if self._phase != RESULTS or self._rig is None or stereo is None:
+                    return {"error": "Finish calibrating a stereo pair to verify depth."}
+                left, right = stereo["left"], stereo["right"]
+                if self._depth_verification is None:
+                    self._depth_verification = DepthVerification(self._rig, left, right)
+                verifier = self._depth_verification
+            frames = self._capture.latest_stereo(left, right)
+            if frames is None:
+                return {"error": f"Waiting for live frames from {left} and {right}."}
+            return verifier.preview(frames, roi)
+        except (CalibrationError, cv2.error, TypeError, ValueError) as e:
+            return {"error": str(e)}
+
     def state(self, _request: dict) -> dict:
         with self._lock:
             capture = dict(self._capture.state()) if self._phase == CAPTURE else None
@@ -329,6 +357,7 @@ class Session:
                 "problems": self._blockers(),
                 "dryRun": bool(self._args.dry_run),
                 "flashed": self._flashed,
+                "savingCalibration": self._saving_calibration,
                 "backupPath": self._backup,
             }
 
@@ -340,6 +369,8 @@ class Session:
                     "ok": False,
                     "error": f"'{name}' is not available in the {self._phase} step.",
                 }
+            if self._saving_calibration:
+                return {"ok": False, "error": "Calibration save is in progress."}
             self._message, self._message_ok = "", False
             error = getattr(self, f"_do_{name}")(request)
             if error:
@@ -646,6 +677,7 @@ class Session:
                 self._rig = rig
                 self._obs = obs
                 self._result = res
+                self._depth_verification = None
                 self._rectified_png = rect_png
                 self._report_path = str(report_path)
                 self._flashed = False
@@ -691,35 +723,49 @@ class Session:
         blockers = self._blockers()
         if blockers:
             return f"Cannot flash: {blockers[0]}"
+        self._saving_calibration = True
+        threading.Thread(
+            target=self._save_calibration,
+            args=(self._rig, self._board, self._board_info),
+            daemon=True,
+        ).start()
+        return None
 
-        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        current = self._device.readCalibration2()
-        backup_path = self._out / f"eeprom_backup_{ts}.json"
-        current.eepromToJsonFile(str(backup_path))
+    def _save_calibration(self, rig: Rig, board: dict, board_info: Tuple[str, str]) -> None:
+        backup_path = calib_path = None
+        success = False
+        message = "Calibration save failed."
+        try:
+            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            current = self._device.readCalibration2()
+            backup = self._out / f"eeprom_backup_{ts}.json"
+            current.eepromToJsonFile(str(backup))
+            backup_path = str(backup)
 
-        updated = apply_rig(current, self._rig, self._board, self._board_info)
-        dev_id = self._device.getDeviceId() or "device"
-        calib_path = self._out / f"calibration_{dev_id}_{ts}.json"
-        updated.eepromToJsonFile(str(calib_path))
+            updated = apply_rig(current, rig, board, board_info)
+            dev_id = self._device.getDeviceId() or "device"
+            output = self._out / f"calibration_{dev_id}_{ts}.json"
+            updated.eepromToJsonFile(str(output))
+            calib_path = str(output)
 
-        if not self._args.dry_run:
-            try:
+            if self._args.dry_run:
+                message = f"Saved calibration JSON to {output.name}. EEPROM was not written."
+            else:
                 if hasattr(self._device, "flashCalibration2"):
                     self._device.flashCalibration2(updated)
                 else:
                     self._device.flashCalibration(updated)
-                verify_flashed_lens_positions(self._device, updated, self._board)
-            except RuntimeError as e:
-                return f"Flashing failed: {e}"
-            self._refresh_device_calibration()
-
-        self._flashed = True
-        self._backup = str(backup_path)
-        self._calib_path = str(calib_path)
-        self._message = (
-            f"Dry run complete — wrote {calib_path.name} without flashing EEPROM."
-            if self._args.dry_run
-            else f"Flashed user calibration to device EEPROM. Backup saved to {backup_path.name}."
-        )
-        self._message_ok = True
-        return None
+                verify_flashed_lens_positions(self._device, updated, board)
+                self._refresh_device_calibration()
+                message = f"Flashed user calibration to EEPROM. Backup saved to {backup.name}."
+            success = True
+        except (OSError, RuntimeError, ValueError, TypeError) as e:
+            message = f"Calibration save failed: {e}"
+        finally:
+            with self._lock:
+                self._backup = backup_path
+                self._calib_path = calib_path
+                self._flashed = success
+                self._message = message
+                self._message_ok = success
+                self._saving_calibration = False

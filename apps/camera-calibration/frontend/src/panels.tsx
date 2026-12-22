@@ -61,9 +61,11 @@ const VIEWS: View[] = ['Live', '3D view'];
 export function ViewSwitch({
 	view,
 	setView,
+	liveLabel = 'Live',
 }: {
 	view: View;
 	setView: (v: View) => void;
+	liveLabel?: string;
 }) {
 	return (
 		<div className="cam-view" aria-label="Main view">
@@ -75,7 +77,7 @@ export function ViewSwitch({
 					intent={view === v ? 'active' : 'gray'}
 					onClick={() => setView(v)}
 				>
-					{v}
+					{v === 'Live' ? liveLabel : v}
 				</Button>
 			))}
 		</div>

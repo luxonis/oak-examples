@@ -1,15 +1,17 @@
 import { useDaiConnection } from '@luxonis/depthai-viewer-common';
 import {
+	Accordion,
+	AccordionContent,
+	AccordionItem,
+	AccordionTrigger,
 	Alert,
-	Badge,
 	Button,
 	Card,
-	Label,
 	NormalText,
 	Progress,
 	SubLabel,
 } from '@luxonis/ui-components';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import {
 	type Act,
 	type CalibrationState,
@@ -36,21 +38,57 @@ function comparisons(r: CameraResult): [number, number | null][] {
 	].filter(([, old]) => old !== null);
 }
 
-function DeltaLabel({
-	newVal,
-	oldVal,
-}: {
-	newVal: number;
-	oldVal: number | null;
-}) {
-	if (oldVal === null) return <SubLabel font="monospace" text="n/a" />;
-	const d = Number((newVal - oldVal).toFixed(2));
+function ErrorComparison({
+	value,
+	stored,
+}: { value: number; stored: number | null }) {
+	const difference = stored === null ? null : value - stored;
 	return (
-		<SubLabel
-			font="monospace"
-			color={d <= 0 ? 'success' : 'warning'}
-			text={`${d > 0 ? '+' : ''}${d.toFixed(2)}`}
-		/>
+		<div className="cam-error-comparison">
+			<div className="cam-error-value">
+				<strong>{px(value)}</strong> <span>px</span>
+			</div>
+			<div className="cam-error-baseline">
+				<span>
+					Stored <b>{stored === null ? 'unavailable' : `${px(stored)} px`}</b>
+				</span>
+				{difference !== null && (
+					<span
+						className="cam-error-change"
+						data-trend={difference <= 0 ? 'lower' : 'higher'}
+					>
+						{Math.abs(difference) < 0.005
+							? 'No change'
+							: `${Math.abs(difference).toFixed(2)} px ${difference < 0 ? 'lower' : 'higher'}`}
+					</span>
+				)}
+			</div>
+		</div>
+	);
+}
+
+function MetricCard({
+	title,
+	detail,
+	children,
+	value,
+	stored,
+}: {
+	title: string;
+	detail?: string;
+	children: ReactNode;
+	value: number;
+	stored: number | null;
+}) {
+	return (
+		<article className="cam-metric-card">
+			<div>
+				<h3>{title}</h3>
+				{detail && <p>{detail}</p>}
+			</div>
+			<ErrorComparison value={value} stored={stored} />
+			<div className="cam-metric-detail">{children}</div>
+		</article>
 	);
 }
 
@@ -124,177 +162,94 @@ export function ResultsMain({ state }: { state: CalibrationState }) {
 
 	return (
 		<div className="cam-results-main">
-			<Card
-				title="Cameras"
-				variant="outline"
-				intent="white"
-				contentClassName="flex flex-col gap-2"
-			>
-				<table className="cam-table">
-					<thead>
-						<tr>
-							{[
-								'Camera',
-								'Source',
-								'Model',
-								'Views',
-								'Coverage',
-								'RMS old (px)',
-								'RMS new (px)',
-								'Delta',
-							].map((h) => (
-								<th key={h}>
-									<SubLabel text={h} />
-								</th>
-							))}
-						</tr>
-					</thead>
-					<tbody>
-						{r.cameras.map((c) => (
-							<tr key={c.socket}>
-								<td>
-									<Label text={`${c.name} (${c.socket})`} />
-								</td>
-								<td>
-									<Badge
-										intent={c.source === 'reused' ? 'gray' : 'active'}
-										variant="light"
-									>
-										{c.source === 'reused' ? 'Reused' : 'Calibrated'}
-									</Badge>
-								</td>
-								<td>
-									<SubLabel text={c.model} />
-								</td>
-								<td>
-									<SubLabel font="monospace" text={String(c.views)} />
-								</td>
-								<td>
-									<SubLabel
-										font="monospace"
-										text={`${Math.round(c.coverage * 100)}%`}
-									/>
-								</td>
-								<td>
-									<SubLabel font="monospace" text={px(c.rmsOld)} />
-								</td>
-								<td>
-									<SubLabel font="monospace" text={px(c.rmsNew)} />
-								</td>
-								<td>
-									<DeltaLabel newVal={c.rmsNew} oldVal={c.rmsOld} />
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</Card>
-
-			{r.pairs.length > 0 && (
-				<Card
-					title="Cross-Camera Reprojection & Baselines"
-					variant="outline"
-					intent="white"
-					contentClassName="flex flex-col gap-2"
-				>
-					<table className="cam-table">
-						<thead>
-							<tr>
-								{[
-									'Pair',
-									'Views',
-									'Baseline (measured / spec)',
-									'Old (px)',
-									'New (px)',
-									'Delta',
-								].map((h) => (
-									<th key={h}>
-										<SubLabel text={h} />
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{r.pairs.map((p) => (
-								<tr key={`${p.from}-${p.to}`}>
-									<td>
-										<Label text={`${name(p.from)} -> ${name(p.to)}`} />
-									</td>
-									<td>
-										<SubLabel font="monospace" text={String(p.views)} />
-									</td>
-									<td>
-										<SubLabel
-											font="monospace"
-											text={`${cm(p.baselineCm)} / ${cm(p.specBaselineCm)}`}
-										/>
-									</td>
-									<td>
-										<SubLabel font="monospace" text={px(p.oldPx)} />
-									</td>
-									<td>
-										<SubLabel font="monospace" text={px(p.newPx)} />
-									</td>
-									<td>
-										<DeltaLabel newVal={p.newPx} oldVal={p.oldPx} />
-									</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</Card>
-			)}
+			<Panel title="Camera reprojection error">
+				<p className="cam-section-description">
+					How closely the new calibration fits the observed ChArUco corners.
+					Lower is better.
+				</p>
+				<div className="cam-metric-grid">
+					{r.cameras.map((c) => (
+						<MetricCard
+							key={c.socket}
+							title={c.name}
+							detail={c.socket}
+							value={c.rmsNew}
+							stored={c.rmsOld}
+						>
+							<span>
+								<b>{c.views}</b> views
+							</span>
+							<span>
+								<b>{Math.round(c.coverage * 100)}%</b> coverage
+							</span>
+							<span>
+								{c.source === 'reused' ? 'Reused intrinsics' : 'Calibrated'} /{' '}
+								{c.model}
+							</span>
+						</MetricCard>
+					))}
+				</div>
+			</Panel>
 
 			{r.stereo && (
-				<Card
-					title="Stereo Epipolar Verification"
-					variant="outline"
-					intent="white"
-					contentClassName="flex flex-col gap-3"
-				>
-					<table className="cam-table">
-						<thead>
-							<tr>
-								{['Pair', 'Old (px)', 'New (px)', 'Delta'].map((h) => (
-									<th key={h}>
-										<SubLabel text={h} />
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							<tr>
-								<td>
-									<Label
-										text={`${name(r.stereo.left)} / ${name(r.stereo.right)}`}
-									/>
-								</td>
-								<td>
-									<SubLabel font="monospace" text={px(r.stereo.epipolarOld)} />
-								</td>
-								<td>
-									<SubLabel font="monospace" text={px(r.stereo.epipolarNew)} />
-								</td>
-								<td>
-									<DeltaLabel
-										newVal={r.stereo.epipolarNew}
-										oldVal={r.stereo.epipolarOld}
-									/>
-								</td>
-							</tr>
-						</tbody>
-					</table>
+				<Panel title="Stereo alignment">
+					<div className="cam-stereo-summary">
+						<div>
+							<h3>
+								{name(r.stereo.left)} / {name(r.stereo.right)}
+							</h3>
+							<p className="cam-section-description">
+								Vertical error between matching points after rectification.
+								Lower is better.
+							</p>
+						</div>
+						<ErrorComparison
+							value={r.stereo.epipolarNew}
+							stored={r.stereo.epipolarOld}
+						/>
+					</div>
 					{rectPng && (
-						<div className="flex flex-col gap-1">
-							<SubLabel text="Rectified stereo pair with horizontal epipolar guide lines — matching features should lie on the same green line." />
+						<figure className="cam-rectified-figure">
 							<img
 								src={`data:image/png;base64,${rectPng}`}
-								alt="Rectified stereo epipolar preview"
+								alt="Rectified stereo pair with horizontal guide lines"
 								className="cam-rectified-img"
 							/>
-						</div>
+							<figcaption className="cam-section-description">
+								Matching features should sit on the same green line.
+							</figcaption>
+						</figure>
 					)}
-				</Card>
+				</Panel>
+			)}
+
+			{r.pairs.length > 0 && (
+				<Panel title="Camera pairs">
+					<p className="cam-section-description">
+						Reprojection error between each connected pair, with the measured
+						distance between cameras.
+					</p>
+					<div className="cam-metric-grid">
+						{r.pairs.map((p) => (
+							<MetricCard
+								key={`${p.from}-${p.to}`}
+								title={`${name(p.from)} → ${name(p.to)}`}
+								value={p.newPx}
+								stored={p.oldPx}
+							>
+								<span>
+									<b>{p.views}</b> shared views
+								</span>
+								<span>
+									Baseline <b>{cm(p.baselineCm)}</b>
+								</span>
+								<span>
+									Specification <b>{cm(p.specBaselineCm)}</b>
+								</span>
+							</MetricCard>
+						))}
+					</div>
+				</Panel>
 			)}
 		</div>
 	);
@@ -303,9 +258,13 @@ export function ResultsMain({ state }: { state: CalibrationState }) {
 export function ResultsSide({
 	state,
 	act,
+	depthMode,
+	onToggleDepth,
 }: {
 	state: CalibrationState;
 	act: Act;
+	depthMode: boolean;
+	onToggleDepth: () => void;
 }) {
 	const r = state.cameraResult;
 	if (!r) return null;
@@ -315,21 +274,20 @@ export function ResultsSide({
 
 	return (
 		<Panel title="Review & Flash">
-			{checks.length > 0 ? (
-				<NormalText
-					text={`New calibration beats or matches stored EEPROM on ${better} of ${checks.length} checks.`}
-				/>
-			) : (
-				<NormalText text="Calibration complete. Review the metrics and 3D rig before flashing." />
-			)}
-
-			{!blocked && r.warnings.length === 0 && (
-				<Alert
-					intent="success"
-					variant="light"
-					description="All checks passed."
-				/>
-			)}
+			<div className="cam-review-summary">
+				<h3>
+					{blocked
+						? 'Calibration needs attention'
+						: r.warnings.length
+							? 'Ready with warnings'
+							: 'All checks passed'}
+				</h3>
+				<p className="cam-section-description">
+					{checks.length
+						? `${better} of ${checks.length} error measurements improved or matched stored EEPROM.`
+						: 'Review the measured errors and camera geometry.'}
+				</p>
+			</div>
 
 			{state.problems.map((p) => (
 				<Alert key={p} intent="error" variant="light" description={p} />
@@ -347,14 +305,27 @@ export function ResultsSide({
 				/>
 			)}
 
-			<Button disabled={blocked || state.flashed} onClick={() => act('flash')}>
-				{state.flashed
+			{r.stereo && (
+				<Button variant="outline" intent="active" onClick={onToggleDepth}>
+					{depthMode ? 'Back to results' : 'Verify live depth'}
+				</Button>
+			)}
+
+			<Button
+				disabled={blocked || state.flashed || state.savingCalibration}
+				onClick={() => act('flash')}
+			>
+				{state.savingCalibration
 					? state.dryRun
-						? 'Saved (dry run)'
-						: 'Flashed to EEPROM'
-					: state.dryRun
-						? 'Save calibration (dry run)'
-						: 'Flash to device'}
+						? 'Saving calibration…'
+						: 'Flashing calibration…'
+					: state.flashed
+						? state.dryRun
+							? 'Calibration JSON saved'
+							: 'Flashed to EEPROM'
+						: state.dryRun
+							? 'Save calibration JSON'
+							: 'Flash to device'}
 			</Button>
 
 			<div className="flex gap-2">
@@ -362,6 +333,7 @@ export function ResultsSide({
 					className="flex-1"
 					variant="outline"
 					intent="gray"
+					disabled={state.savingCalibration}
 					onClick={() => act('recapture')}
 				>
 					Capture more
@@ -370,33 +342,35 @@ export function ResultsSide({
 					className="flex-1"
 					variant="outline"
 					intent="gray"
+					disabled={state.savingCalibration}
 					onClick={() => act('reset')}
 				>
 					Start over
 				</Button>
 			</div>
 
-			{state.datasetPath && (
-				<SubLabel
-					font="monospace"
-					className="cam-path"
-					text={`Dataset: ${state.datasetPath}`}
-				/>
-			)}
-			{state.reportPath && (
-				<SubLabel
-					font="monospace"
-					className="cam-path"
-					text={`Report: ${state.reportPath}`}
-				/>
-			)}
-			{state.backupPath && (
-				<SubLabel
-					font="monospace"
-					className="cam-path"
-					text={`EEPROM backup: ${state.backupPath}`}
-				/>
-			)}
+			<Accordion type="single" collapsible className="cam-result-files">
+				<AccordionItem value="files">
+					<AccordionTrigger>Session files</AccordionTrigger>
+					<AccordionContent>
+						{[
+							['Dataset', state.datasetPath],
+							['Report', state.reportPath],
+							['Calibration JSON', state.calibPath],
+							['EEPROM backup', state.backupPath],
+						].map(
+							([label, path]) =>
+								path && (
+									<p key={label} className="cam-path">
+										<b>{label}</b>
+										<br />
+										{path}
+									</p>
+								),
+						)}
+					</AccordionContent>
+				</AccordionItem>
+			</Accordion>
 		</Panel>
 	);
 }
