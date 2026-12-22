@@ -41,7 +41,7 @@ from .charuco import (
     render_png,
 )
 from .capture_node import CaptureNode
-from .depth_verification import DepthVerification
+from .depth_verification import DepthVerification, NativeStereo
 from .device_info import read_device_info
 from .eeprom import (
     apply_rig,
@@ -102,12 +102,14 @@ class Session:
         capture: CaptureNode,
         features: Sequence[dai.CameraFeatures],
         args,
+        stereo: Optional[NativeStereo] = None,
     ) -> None:
         self._lock = threading.Lock()
         self._id = int(time.time() * 1000)
         self._device = device
         self._boards = boards
         self._capture = capture
+        self._native_stereo = stereo
         self._features = list(features)
         self._args = args
         self._out: Path = Path(args.output_dir)
@@ -294,9 +296,9 @@ class Session:
 
     def depth_preview(self, request: dict) -> dict:
         try:
-            view = request.get("view", "camera")
-            if view not in ("camera", "depth"):
-                return {"error": "Choose the camera preview or depth map."}
+            view = request.get("view", "overlay")
+            if view not in ("overlay", "camera", "depth"):
+                return {"error": "Choose the overlay, camera preview, or depth map."}
             roi = tuple(float(v) for v in request.get("roi", (0.35, 0.35, 0.65, 0.65)))
             x0, y0, x1, y1 = roi
             if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
@@ -305,15 +307,19 @@ class Session:
                 stereo = self._result.get("stereo") if self._result else None
                 if self._phase != RESULTS or self._rig is None or stereo is None:
                     return {"error": "Finish calibrating a stereo pair to verify depth."}
+                if self._native_stereo is None:
+                    return {"error": "Depth verification needs two connected cameras."}
                 left, right = stereo["left"], stereo["right"]
                 if self._depth_verification is None:
-                    self._depth_verification = DepthVerification(self._rig, left, right)
+                    self._depth_verification = DepthVerification(
+                        self._rig, left, right, self._native_stereo
+                    )
                 verifier = self._depth_verification
             frames = self._capture.latest_stereo(left, right)
             if frames is None:
                 return {"error": f"Waiting for live frames from {left} and {right}."}
             return verifier.preview(frames, roi, view)
-        except (CalibrationError, cv2.error, TypeError, ValueError) as e:
+        except (CalibrationError, cv2.error, RuntimeError, TypeError, ValueError) as e:
             return {"error": str(e)}
 
     def state(self, _request: dict) -> dict:

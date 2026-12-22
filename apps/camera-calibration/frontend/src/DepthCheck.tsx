@@ -6,7 +6,12 @@ import { Panel } from './panels.tsx';
 
 type Point = [number, number];
 type Roi = [number, number, number, number];
-type DepthView = 'camera' | 'depth';
+const DEPTH_VIEWS = {
+	overlay: 'Overlay',
+	camera: 'Camera',
+	depth: 'Depth map',
+} as const;
+type DepthView = keyof typeof DEPTH_VIEWS;
 type Preview = {
 	jpeg?: string;
 	size?: [number, number];
@@ -47,7 +52,7 @@ export function useDepthCheck(report: string | null) {
 	const { connected, daiConnection } = useDaiConnection();
 	const [roi, setRoi] = useState<Roi>([0.35, 0.35, 0.65, 0.65]);
 	const [draft, setDraft] = useState<Roi | null>(null);
-	const [view, setView] = useState<DepthView>('camera');
+	const [view, setView] = useState<DepthView>('overlay');
 	const [result, setResult] = useState<{
 		report: string;
 		roi: Roi;
@@ -234,7 +239,7 @@ export function DepthCheckSide({
 				</dl>
 			)}
 			<div className="cam-depth-views" aria-label="Depth preview">
-				{(['camera', 'depth'] as const).map((option) => (
+				{(Object.keys(DEPTH_VIEWS) as DepthView[]).map((option) => (
 					<Button
 						key={option}
 						variant={view === option ? 'filled' : 'outline'}
@@ -242,13 +247,16 @@ export function DepthCheckSide({
 						aria-pressed={view === option}
 						onClick={() => setView(option)}
 					>
-						{option === 'camera' ? 'Camera' : 'Depth map'}
+						{DEPTH_VIEWS[option]}
 					</Button>
 				))}
 			</div>
-			{view === 'depth' && (
+			{view !== 'camera' && (
 				<p className="cam-section-description">
-					Yellow is nearer, purple is farther. Dark areas have no valid depth.
+					Yellow is nearer and purple is farther.{' '}
+					{view === 'overlay'
+						? 'Grayscale areas have no valid depth.'
+						: 'Dark areas have no valid depth.'}
 				</p>
 			)}
 			<Button variant="outline" intent="gray" onClick={onBack}>

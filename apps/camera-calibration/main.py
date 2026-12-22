@@ -14,6 +14,7 @@ import depthai as dai
 from utils.arguments import initialize_argparser
 from utils.board_config import SUPPORTED_SENSOR_TYPES, load_boards
 from utils.capture_node import CaptureNode, DatasetReplay
+from utils.depth_verification import NativeStereo
 from utils.session import Session
 
 FRONTEND_PORT = 8082
@@ -151,7 +152,8 @@ def main() -> None:
         for socket, out in capture.previews.items():
             visualizer.addTopic(socket, out)
 
-        session = Session(device, boards, capture, features, args)
+        stereo = NativeStereo(pipeline) if len(features) >= 2 else None
+        session = Session(device, boards, capture, features, args, stereo=stereo)
         capture._on_af_locked = session.on_af_locked
 
         visualizer.registerService("Camera Calib State", session.state)

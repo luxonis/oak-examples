@@ -24,7 +24,7 @@ The header shows the current step (`1 Setup` -> `2 Capture` -> `3 Process` -> `4
 4. **Results & Flash**
    - **Old vs. New metrics:** Per-camera reprojection RMS, cross-camera reprojection error, measured vs. spec baselines, and stereo epipolar error.
    - **Rectified stereo preview:** Side-by-side rectified pair with horizontal epipolar guide lines.
-   - **Verify live depth:** For a calibrated stereo pair, point the device at a textured object and drag a region on the full-size camera preview. Read the median distance and valid pixel coverage in the sidebar. Switch to **Depth map** to inspect depth coverage, or enter a known distance for comparison. Both views use the new calibration before or after saving.
+   - **Verify live depth:** Drag a region on the full-size stereo overlay. Read median depth and valid pixel coverage in the sidebar, or enter a known distance for comparison. The device's standard `StereoDepth` node computes disparity from previews rectified with the new calibration. Camera-only and depth-only views are also available.
    - **3D view:** Opens the new camera poses by default. Switch to the stored EEPROM rig or overlay both to compare poses and baselines.
    - **Save or flash:** Dry run writes the calibration and EEPROM backup to JSON. Flash writes the user calibration after backing up EEPROM, then reads it back to check autofocus lens positions.
 

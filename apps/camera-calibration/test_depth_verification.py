@@ -1,15 +1,16 @@
 import base64
 import unittest
+from unittest.mock import Mock
 
 import cv2
 import numpy as np
 
 from utils.camera_calibration import CameraCalib, Rig
-from utils.depth_verification import DepthVerification
+from utils.depth_verification import STEREO_SIZE, DepthVerification
 
 
 class DepthVerificationTest(unittest.TestCase):
-    def test_depth_for_both_camera_orders_and_rejects_flat_images(self):
+    def test_native_disparity_is_measured_in_the_same_region_in_every_view(self):
         camera = CameraCalib(
             np.array([[480.0, 0, 320.0], [0, 480.0, 200.0], [0, 0, 1.0]]),
             np.zeros(5),
@@ -18,7 +19,6 @@ class DepthVerificationTest(unittest.TestCase):
         )
         pixels = np.random.default_rng(42).integers(10, 245, (400, 640), dtype=np.uint8)
         left = cv2.GaussianBlur(pixels, (5, 5), 1.0)
-        flat = np.zeros_like(left)
         roi = (0.3, 0.3, 0.7, 0.7)
         for shift in (24, -24):
             with self.subTest(disparity=shift):
@@ -29,18 +29,22 @@ class DepthVerificationTest(unittest.TestCase):
                     {("CAM_B", "CAM_C"): pose},
                     (np.eye(3), np.eye(3)),
                 )
-                checker = DepthVerification(rig, "CAM_B", "CAM_C")
+                disparity = np.full(STEREO_SIZE[::-1], 24, dtype=np.float32)
+                stereo = Mock()
+                stereo.match.return_value = disparity
+                checker = DepthVerification(rig, "CAM_B", "CAM_C", stereo)
                 frames = (left, np.roll(left, -shift, axis=1))
-                measured = checker.preview(frames, roi)
+                measured = checker.preview(frames, roi, "camera")
                 self.assertAlmostEqual(measured["medianCm"], 150.0, delta=0.1)
                 self.assertGreater(measured["validFraction"], 0.95)
                 self.assertEqual(measured["size"], [640, 400])
                 depth = checker.preview(frames, roi, "depth")
                 self.assertEqual(measured["medianCm"], depth["medianCm"])
                 self.assertEqual(measured["validFraction"], depth["validFraction"])
-                for preview, color in ((measured, False), (depth, True)):
+                for preview, color in ((measured, False), (depth, True), (checker.preview(frames, roi), True)):
                     encoded = np.frombuffer(base64.b64decode(preview["jpeg"]), dtype=np.uint8)
                     image = cv2.imdecode(encoded, cv2.IMREAD_UNCHANGED)
                     self.assertEqual(image.ndim, 3 if color else 2)
-                empty = checker.preview((flat, flat), roi)
+                stereo.match.return_value = np.zeros_like(disparity)
+                empty = checker.preview(frames, roi)
                 self.assertIsNone(empty["medianCm"])
