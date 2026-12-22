@@ -7,7 +7,6 @@ import logging
 import depthai as dai
 import numpy as np
 import json
-import time
 from collections import deque
 from threading import RLock
 
@@ -38,9 +37,8 @@ class MeasurementNode(dai.node.ThreadedHostNode):
     Node for point cloud volume and dimensions measurement
 
     Inputs:
-        - in_pcl            : PointCloudData (organized, colored, in centimeters, from the PointCloud node)
-        - in_enable_measure : Buffer, holds measuring mode value (0 - disabled, 1 - enabled, 2 - plane capture)
-        - in_imu            : IMU packets
+        - in_sync : Point cloud and selection mode for the same depth frame
+        - in_imu  : IMU packets
 
     Outputs:
         - out_result : Buffer(JSON)  -> {"dims":[L,W,H], "vol": V}
@@ -56,9 +54,10 @@ class MeasurementNode(dai.node.ThreadedHostNode):
     def __init__(self):
         dai.node.ThreadedHostNode.__init__(self)
 
-        self.in_pcl = self.createInput()
-        self.in_enable_measure = self.createInput()
+        self.in_sync = self.createInput()
         self.in_imu = self.createInput()
+        self.in_imu.setBlocking(False)
+        self.in_imu.setMaxSize(1)
 
         self.out_result = self.createOutput()
         self.out_ann = self.createOutput()
@@ -85,14 +84,10 @@ class MeasurementNode(dai.node.ThreadedHostNode):
         self.plane_status = None
         self._state_lock = RLock()
         self.g_imu_plane = None
-        self.latest_mode = self.MODE_NOMEASURE
         self.latest_imu = None
 
-    def build(
-        self, pcl: dai.Node.Output, measure: dai.Node.Output, imu: dai.Node.Output
-    ):
-        pcl.link(self.in_pcl)
-        measure.link(self.in_enable_measure)
+    def build(self, synced: dai.Node.Output, imu: dai.Node.Output):
+        synced.link(self.in_sync)
         imu.link(self.in_imu)
         return self
 
@@ -278,37 +273,15 @@ class MeasurementNode(dai.node.ThreadedHostNode):
 
     def run(self):
         while self.isRunning():
-            read_any = False
-
-            while True:
-                mb = cast(dai.Buffer | None, self.in_enable_measure.tryGet())
-                if not mb:
-                    break
-                try:
-                    self.latest_mode = int(bytes(mb.getData())[0])
-                except Exception:
-                    self.latest_mode = self.MODE_NOMEASURE
-                read_any = True
-
-            while True:
-                imu_msg = self.in_imu.tryGet()
-                if not imu_msg:
-                    break
+            group = cast(dai.MessageGroup, self.in_sync.get())
+            imu_msg = self.in_imu.tryGet()
+            if imu_msg is not None:
                 self.latest_imu = imu_msg
-                read_any = True
 
-            processed = False
-            while True:
-                pcl_msg = self.in_pcl.tryGet()
-                if not pcl_msg:
-                    break
-                processed = True
-
-                with self._state_lock:
-                    self._process_cloud(pcl_msg, self.latest_mode)
-
-            if not (read_any or processed):
-                time.sleep(0.002)
+            mode = cast(dai.Buffer, group["mode"])
+            cloud = cast(dai.PointCloudData, group["cloud"])
+            with self._state_lock:
+                self._process_cloud(cloud, int(mode.getData()[0]))
 
     def _capture_plane(self, pcl_msg):
         self._emit_overlay(pcl_msg, None)

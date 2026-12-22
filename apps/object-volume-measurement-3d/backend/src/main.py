@@ -162,9 +162,15 @@ with serve_frontend(
         annotation_node.out_segm_depth.link(pcl_seg.inputDepth)
         annotation_node.out_segm.link(pcl_seg.inputColor)
 
-        # Measurement node
+        measurement_sync = pipeline.create(dai.node.Sync)
+        measurement_sync.setRunOnHost(True)
+        measurement_sync.setTimestampSource(dai.node.Sync.TimestampSource.DEVICE)
+        measurement_sync.setSyncThreshold(timedelta(milliseconds=1))
+        pcl_seg.outputPointCloud.link(measurement_sync.inputs["cloud"])
+        annotation_node.out_selection.link(measurement_sync.inputs["mode"])
+
         measurement_node = pipeline.create(MeasurementNode).build(
-            pcl_seg.outputPointCloud, annotation_node.out_selection, imu.out
+            measurement_sync.out, imu.out
         )
         measurement_node.out_result.link(annotation_node.in_meas_result)
 

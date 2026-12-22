@@ -108,11 +108,10 @@ class AnnotationNode(dai.node.ThreadedHostNode):
                     return idx
 
         self._missed_frames += 1
-        if self._selected_label is None or self._missed_frames > self.MAX_MISSED_FRAMES:
+        if self._missed_frames > self.MAX_MISSED_FRAMES:
             self._selection_point = None
             self.clearCachedMeasurements()
-            if self._selected_label is not None:
-                self._lost_until = monotonic() + 1.5
+            self._lost_until = monotonic() + 1.5
         return None
 
     def requestPlaneCapture(self, enable: bool = True) -> None:
@@ -142,7 +141,7 @@ class AnnotationNode(dai.node.ThreadedHostNode):
     def _send_outputs(self, helper, rgb: dai.ImgFrame, depth: dai.ImgFrame, mode: int):
         mode_message = dai.Buffer()
         mode_message.setData(bytes([mode]))
-        mode_message.setBufferMetadataFrom(rgb)
+        mode_message.setBufferMetadataFrom(depth)
         annotations = helper.build(rgb.getTimestamp(), rgb.getSequenceNum())
         annotations.setBufferMetadataFrom(rgb)
         annotations.setTransformation(rgb.getTransformation())
