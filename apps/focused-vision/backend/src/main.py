@@ -12,7 +12,6 @@ from depthai_nodes.node import (
     ExtendedNeuralNetwork,
     FrameCropper,
     GatherData,
-    ImgDetectionsFilter,
     ParsingNeuralNetwork,
     Tiling,
 )
@@ -210,17 +209,16 @@ with serve_frontend(
         face_detections_tiling_merged = pipeline.create(
             host_nodes.MergeImgDetections
         ).build(collection_out=face_detection_tiling_collector.out)
-        face_detection_tiling_filter = (
-            pipeline.create(ImgDetectionsFilter)
-            .minConfidence(
-                threshold=0.75,
-            )
-            .useNms(
-                confThresh=0.75,
-            )
-            .build(
-                input=face_detections_tiling_merged.out,
-            )
+        face_detection_tiling_filter = pipeline.create(dai.node.ImgDetectionsFilter)
+        face_detection_tiling_filter.setRunOnHost(True)
+        nms = face_detection_tiling_filter.initialConfig
+        nms.minConfidence = 0.75
+        nms.overlapMode = dai.ImgDetectionsFilterConfig.OverlapMode.NMS
+        nms.overlapIouThreshold = 0.4
+        nms.suppressWithinInputs = True
+        nms.sortByConfidence = True
+        face_detections_tiling_merged.out.link(
+            face_detection_tiling_filter.inputs["tiles"]
         )
         largest_face_detection_tiling = pipeline.create(
             host_nodes.PickLargestBbox

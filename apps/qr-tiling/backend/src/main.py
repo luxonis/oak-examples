@@ -7,8 +7,6 @@ import depthai as dai
 from depthai_nodes.runtime import serve_frontend
 from depthai_nodes.node import (
     FrameCropper,
-    ImgDetectionsFilter,
-    MessageCollector,
     ParsingNeuralNetwork,
 )
 from tiling import Tiling, TileGridOverlay
@@ -112,29 +110,24 @@ with serve_frontend(
         nn.out.link(detections_in_display_space.input)
         fps_controller.rgb_nn.link(detections_in_display_space.inputAlignTo)
 
-        collected_detections = pipeline.create(MessageCollector).build(
-            inputData=detections_in_display_space.outputAligned,
-            cameraFps=300000,
-        )
-        logger.debug(f"collected_detections ID: {collected_detections.id=}")
-
         logger.debug(
             f"detections_in_display_space ID: {detections_in_display_space.id=}"
         )
 
         merged_detections = pipeline.create(MergeImgDetections).build(
-            input=collected_detections.out
+            input=detections_in_display_space.outputAligned
         )
         logger.debug(f"merged_detections ID: {merged_detections.id=}")
 
-        filtered_detections = (
-            pipeline.create(ImgDetectionsFilter)
-            .useNms(
-                confThresh=0.3,
-                iouThresh=0.2,
-            )
-            .build(input=merged_detections.out)
-        )
+        filtered_detections = pipeline.create(dai.node.ImgDetectionsFilter)
+        filtered_detections.setRunOnHost(True)
+        nms = filtered_detections.initialConfig
+        nms.minConfidence = 0.3
+        nms.overlapMode = dai.ImgDetectionsFilterConfig.OverlapMode.NMS
+        nms.overlapIouThreshold = 0.2
+        nms.suppressWithinInputs = True
+        nms.sortByConfidence = True
+        merged_detections.out.link(filtered_detections.inputs["tiles"])
         logger.debug(f"filtered_detections ID: {filtered_detections.id=}")
 
         qr_decoder = pipeline.create(QRDecoder).build(

@@ -5,7 +5,6 @@ import depthai as dai
 from depthai_nodes.node import (
     FrameCropper,
     GatherData,
-    ImgDetectionsFilter,
     ParsingNeuralNetwork,
     Tiling,
 )
@@ -94,14 +93,15 @@ with dai.Pipeline(device) as pipeline:
         input=gathered_detections.out
     )
 
-    filtered_detections = (
-        pipeline.create(ImgDetectionsFilter)
-        .useNms(
-            confThresh=0.3,
-            iouThresh=0.2,
-        )
-        .build(input=merged_detections.out)
-    )
+    filtered_detections = pipeline.create(dai.node.ImgDetectionsFilter)
+    filtered_detections.setRunOnHost(True)
+    nms = filtered_detections.initialConfig
+    nms.minConfidence = 0.3
+    nms.overlapMode = dai.ImgDetectionsFilterConfig.OverlapMode.NMS
+    nms.overlapIouThreshold = 0.2
+    nms.suppressWithinInputs = True
+    nms.sortByConfidence = True
+    merged_detections.out.link(filtered_detections.inputs["tiles"])
 
     scanner = pipeline.create(QRScanner).build(
         preview=cam_out,
