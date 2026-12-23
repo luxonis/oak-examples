@@ -17,7 +17,7 @@ import depthai as dai
 logger = logging.getLogger(__name__)
 
 LOAD_INTERVAL_S = 0.5
-COVERAGE_TIMEOUT_S = 60.0
+COVERAGE_TIMEOUT_S = 30.0
 RESPONSE_TIMEOUT_S = 30.0
 INVALID_TRANSLATION_INFO = "A multisensor pairwise recalibration changed the translation direction by 15 degrees or more"
 
@@ -40,6 +40,9 @@ class Run:
     progress: Progress = field(default_factory=Progress)
     request_sent_at: Optional[float] = None
     last_coverage_at: Optional[float] = None
+    # When data or coverage last grew. A run stops only after 30 seconds without
+    # growth: an unsynchronized FFC rig gains data slowly but steadily.
+    last_progress_at: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -82,7 +85,8 @@ class DynamicCalibrationRunner:
             self._configure()
         if not force:
             self._reset()
-        self.run = Run(kind=kind, force=force, started_at=time.monotonic())
+        now = time.monotonic()
+        self.run = Run(kind=kind, force=force, started_at=now, last_progress_at=now)
 
     def cancel(self):
         self.run = None
@@ -125,7 +129,13 @@ class DynamicCalibrationRunner:
         if coverage is not None:
             run.request_sent_at = None
             run.last_coverage_at = now
-            run.progress = Progress(coverage.dataAcquired, coverage.coverageAcquired)
+            progress = Progress(coverage.dataAcquired, coverage.coverageAcquired)
+            if (
+                progress.data_acquired > run.progress.data_acquired
+                or progress.coverage_acquired > run.progress.coverage_acquired
+            ):
+                run.last_progress_at = now
+            run.progress = progress
             self._on_coverage(coverage)
             self._evaluate_coverage(run, now)
             if run.phase == "solving":
@@ -168,11 +178,13 @@ class DynamicCalibrationRunner:
                     True,
                 )
             )
-        if now - run.started_at > COVERAGE_TIMEOUT_S:
+        if now - run.last_progress_at > COVERAGE_TIMEOUT_S:
             raise _RunEnded(
                 RunFailure(
                     "timed_out",
-                    f"Not enough image features were found within {COVERAGE_TIMEOUT_S:.0f} seconds.",
+                    f"No new image features were found for {COVERAGE_TIMEOUT_S:.0f} seconds"
+                    f" ({progress.data_acquired:.0f}% of the images,"
+                    f" {progress.coverage_acquired:.0f}% coverage).",
                     True,
                 )
             )
