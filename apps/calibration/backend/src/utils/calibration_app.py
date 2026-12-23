@@ -20,7 +20,7 @@ from .calibration_graph import (
     reconcile,
 )
 from .calibration_history import CalibrationHistory
-from .calibration_pipeline import COVERAGE_SUFFIX, DEPTH_TOPIC, CalibrationPipeline
+from .calibration_pipeline import DEPTH_TOPIC, OVERLAY_SUFFIX, CalibrationPipeline
 from .calibration_quality import summarize
 from .calibration_writer import (
     CAMERA_FIELDS,
@@ -125,7 +125,7 @@ class CalibrationApp:
         topics = {}
         for socket in self._profile.calibratable_sockets:
             topics[socket.name] = socket.name
-            topics[f"{socket.name}{COVERAGE_SUFFIX}"] = socket.name
+            topics[f"{socket.name}{OVERLAY_SUFFIX}"] = socket.name
         if self._profile.stereo_pairs():
             topics[DEPTH_TOPIC] = DEPTH_TOPIC
         return topics

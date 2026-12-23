@@ -1,10 +1,10 @@
 """Build the pipeline for one calibration group.
 
-Every color and mono camera streams an H.264 preview. Cameras in the active
-group also feed full-resolution frames to DynamicCalibration, with a coverage
-overlay on their previews. When the group holds a stereo pair, a colorized
-disparity preview, computed from the preview frames, shows the effect of the
-calibration on depth.
+Every color and mono camera streams an H.264 preview with its name drawn on it.
+Cameras in the active group feed full-resolution frames to DynamicCalibration;
+their previews are scaled down from those frames and carry a coverage overlay.
+When the group holds a stereo pair, a colorized disparity preview, computed from
+the preview frames, shows the effect of the calibration on depth.
 """
 
 from datetime import timedelta
@@ -14,11 +14,12 @@ import cv2
 import depthai as dai
 from depthai_nodes.node import ApplyDepthColormap
 
+from .camera_label import CameraLabel, camera_label
 from .coverage_overlay import CoverageOverlay
 from .device_profile import DeviceProfile
 
 SYNC_ATTEMPTS = 5
-COVERAGE_SUFFIX = " coverage"
+OVERLAY_SUFFIX = " overlay"
 DEPTH_TOPIC = "Depth"
 
 
@@ -68,6 +69,9 @@ class CalibrationPipeline:
                 calibration_outputs,
                 {socket: encoded_previews[socket] for socket in group},
             )
+        for socket in profile.calibratable_sockets:
+            if f"{socket.name}{OVERLAY_SUFFIX}" not in self.topics:
+                self._add_label(socket, encoded_previews[socket])
 
     def _create_camera(
         self, socket: dai.CameraBoardSocket, calibration: dai.CalibrationHandler
@@ -110,11 +114,20 @@ class CalibrationPipeline:
         node.sync.setSyncAttempts(SYNC_ATTEMPTS)
         for socket, output in inputs.items():
             output.link(node.inputs[socket.name])
-        coverage = self._pipeline.create(CoverageOverlay).build(previews)
+        coverage = self._pipeline.create(CoverageOverlay).build(
+            previews, {socket: self._label(socket) for socket in previews}
+        )
         for socket, output in coverage.outputs.items():
-            self.topics[f"{socket.name}{COVERAGE_SUFFIX}"] = (output, socket.name)
+            self.topics[f"{socket.name}{OVERLAY_SUFFIX}"] = (output, socket.name)
         self.dynamic_calibration = node
         self.coverage = coverage
+
+    def _add_label(self, socket: dai.CameraBoardSocket, preview: dai.Node.Output):
+        label = self._pipeline.create(CameraLabel).build(preview, self._label(socket))
+        self.topics[f"{socket.name}{OVERLAY_SUFFIX}"] = (label.labels, socket.name)
+
+    def _label(self, socket: dai.CameraBoardSocket):
+        return camera_label(socket, self._profile.camera(socket).sensor_name)
 
     def _add_depth_preview(self, left: dai.Node.Output, right: dai.Node.Output):
         stereo = self._pipeline.create(dai.node.StereoDepth).build(

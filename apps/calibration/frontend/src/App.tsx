@@ -1,4 +1,4 @@
-import { Streams } from '@luxonis/depthai-viewer-common';
+import { Streams, type Topic } from '@luxonis/depthai-viewer-common';
 import {
 	Accordion,
 	AccordionContent,
@@ -126,24 +126,29 @@ function Controls({
 	);
 }
 
-const COVERAGE_SUFFIX = ' coverage';
+const OVERLAY_SUFFIX = ' overlay';
+
+// Panels in socket order (CAM_A first), with the depth preview after the cameras.
+function byTopicName(a: Topic, b: Topic) {
+	return a.name.localeCompare(b.name);
+}
 
 function CameraStreams({
 	streams,
 	failed,
 }: { streams: string[]; failed: boolean }) {
 	const defaultTopics = useMemo(
-		() => streams.filter((name) => !name.endsWith(COVERAGE_SUFFIX)),
+		() => streams.filter((name) => !name.endsWith(OVERLAY_SUFFIX)),
 		[streams],
 	);
-	// Each coverage overlay belongs to its camera's panel only.
+	// Each overlay (camera name and coverage) belongs to its camera's panel only.
 	const topicGroups = useMemo(
 		() =>
 			Object.fromEntries(
 				streams.map((name) => [
 					name,
-					name.endsWith(COVERAGE_SUFFIX)
-						? name.slice(0, -COVERAGE_SUFFIX.length)
+					name.endsWith(OVERLAY_SUFFIX)
+						? name.slice(0, -OVERLAY_SUFFIX.length)
 						: name,
 				]),
 			),
@@ -161,6 +166,7 @@ function CameraStreams({
 			key={defaultTopics.join(',')}
 			defaultTopics={defaultTopics}
 			topicGroups={topicGroups}
+			topicSortingFunction={byTopicName}
 			numberOfColumns={defaultTopics.length > 2 ? 2 : defaultTopics.length}
 			hideToolbar
 		/>
