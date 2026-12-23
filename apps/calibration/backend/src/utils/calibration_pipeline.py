@@ -32,6 +32,10 @@ class CalibrationPipeline:
         stereo_pair: Optional[tuple[dai.CameraBoardSocket, dai.CameraBoardSocket]],
     ) -> None:
         self._pipeline = pipeline
+        # DepthAI adds an implicit AutoCalibration node to any pipeline without
+        # a DynamicCalibration node, such as while FFC poses are missing. It
+        # would recalibrate on its own, and fails on a rig that is not linked.
+        pipeline.setAutoCalibrationMode(dai.Pipeline.AutoCalibrationMode.OFF)
         self._profile = profile
         self._fps = profile.fps
         self.topics: dict[str, tuple[dai.Node.Output, str]] = {}
