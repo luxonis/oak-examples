@@ -55,8 +55,8 @@ The following controls can be selected and modified with `+` and `-` keys:
 | `0` | Sharpness                  |
 | `o` | Manual white balance       |
 | `p` | Manual focus               |
-| `[` | Luma denoise               |
-| `]` | Chroma denoise             |
+| `[` | Chroma denoise             |
+| `]` | Luma denoise               |
 
 ## Peripheral Mode
 
