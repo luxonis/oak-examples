@@ -45,7 +45,7 @@ class Camera:
 
     @property
     def label(self):
-        return f"{self.socket.name} · {self.sensor_name}"
+        return f"{self.socket.name} ({self.sensor_name})"
 
     @property
     def preview_size(self):

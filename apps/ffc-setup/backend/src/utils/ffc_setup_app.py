@@ -50,7 +50,7 @@ class FfcSetupApp:
         self._state: dict = {}
         logger.info(
             "Cameras: %s",
-            ", ".join(f"{camera.label} ({camera.port})" for camera in self._cameras)
+            ", ".join(f"{camera.label} on {camera.port}" for camera in self._cameras)
             or "none",
         )
 
