@@ -104,8 +104,17 @@ def _validate(
         raise InvalidCameraPoses(
             f"{root.name} has no intrinsics, so it cannot be the reference camera."
         )
-    if set(poses) != sockets - {root}:
-        missing = sorted(socket.name for socket in sockets - {root} - set(poses))
+    unknown = sorted(socket.name for socket in set(poses) - sockets)
+    if unknown:
+        raise InvalidCameraPoses(
+            f"{', '.join(unknown)} {'has' if len(unknown) == 1 else 'have'} no intrinsic calibration, so the poses cannot be saved."
+        )
+    if root in poses:
+        raise InvalidCameraPoses(
+            f"{root.name} is the reference camera and must not have a pose."
+        )
+    missing = sorted(socket.name for socket in sockets - {root} - set(poses))
+    if missing:
         raise InvalidCameraPoses(
             f"Enter a pose for every camera except {root.name}. Missing: {', '.join(missing)}."
         )

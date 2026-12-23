@@ -55,6 +55,15 @@ class DeviceProfile:
             _to_camera(feature) for feature in device.getConnectedCameraFeatures()
         ]
         self.is_ffc = "FFC" in f"{self.product_name} {device.getDeviceName()}".upper()
+        # Read once, before any pipeline runs: while a pipeline streams, the module
+        # EEPROMs read as unavailable (DepthAI 3.12, OAK 4 FFC), so cameras known
+        # only from their module dropped out of the calibration mid-session.
+        self._module_optics: dict[dai.CameraBoardSocket, dai.CBACalibrationHandler] = {}
+        if self.is_ffc:
+            for socket in self.calibratable_sockets:
+                optics = self._read_module_optics(socket)
+                if optics is not None:
+                    self._module_optics[socket] = optics
 
     @property
     def calibratable_sockets(self):
@@ -97,9 +106,15 @@ class DeviceProfile:
                 if socket in connected
             }
             calibration = dai.CalibrationHandler(data)
-        if self.is_ffc:
-            for socket in self.calibratable_sockets:
-                self._overlay_module_optics(calibration, socket)
+        for socket, optics in self._module_optics.items():
+            intrinsics, width, height = optics.getDefaultIntrinsics()
+            calibration.setCameraIntrinsics(
+                socket, intrinsics, dai.Size2f(width, height)
+            )
+            calibration.setDistortionCoefficients(
+                socket, optics.getDistortionCoefficients()
+            )
+            calibration.setCameraType(socket, optics.getDistortionModel())
         return calibration
 
     def read_factory_calibration(self):
@@ -122,26 +137,18 @@ class DeviceProfile:
             data.stereoEnableDistortionCorrection and not data.stereoUseSpecTranslation
         )
 
-    def _overlay_module_optics(
-        self, calibration: dai.CalibrationHandler, socket: dai.CameraBoardSocket
-    ):
+    def _read_module_optics(self, socket: dai.CameraBoardSocket):
+        """The camera module's own calibration (CBA EEPROM), or None when it has none."""
         try:
             if not self._device.isCBAEepromAvailable(socket):
-                return
+                return None
             optics = self._device.readCBACalibration(socket)
         except dai.EepromError as error:
             logger.info(
                 "Camera module calibration unavailable for %s: %s", socket.name, error
             )
-            return
-        if not optics.hasCalibrationData():
-            return
-        intrinsics, width, height = optics.getDefaultIntrinsics()
-        calibration.setCameraIntrinsics(socket, intrinsics, dai.Size2f(width, height))
-        calibration.setDistortionCoefficients(
-            socket, optics.getDistortionCoefficients()
-        )
-        calibration.setCameraType(socket, optics.getDistortionModel())
+            return None
+        return optics if optics.hasCalibrationData() else None
 
 
 def _to_camera(feature: dai.CameraFeatures):
