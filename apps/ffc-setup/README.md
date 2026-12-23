@@ -7,7 +7,7 @@ A setup app for OAK FFC devices that runs fully offline. It detects which camera
 - **Port overview**: lists every port of the board, with the sensor, camera module, resolution and focus type of each connected camera. Empty ports are listed too on boards the app knows (OAK 4 FFC).
 - **Live preview of every camera**: each color and mono camera streams an H.264 preview with its port and sensor name drawn in the corner.
 - **Works offline**: the frontend is bundled with the app and needs no network connection.
-- **Recovers from start failures**: if the cameras cannot start, the app shows the error and retries, on its own every few seconds or when you click **Try again**.
+- **Recovers from failures**: if the cameras cannot start or the device loses power, the app shows the error and retries, on its own every few seconds or when you click **Try again**. After a power cycle it detects the camera modules again.
 
 ## Usage
 

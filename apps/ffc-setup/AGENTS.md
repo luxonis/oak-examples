@@ -43,11 +43,11 @@ Offline setup app for OAK FFC devices. It shows which camera module sits in whic
 ## Architecture
 
 - `RemoteConnection(serveFrontend=False)` provides streams and services on port 8765; `depthai_nodes.runtime.serve_frontend` serves `frontend/dist` on port 8082 in peripheral mode.
-- The cameras are detected once at startup with `getConnectedCameraFeatures`. Camera modules can only be changed with the power off, so the list stays valid across reconnects.
+- The cameras are detected with `getConnectedCameraFeatures` every time the app opens the device, because modules can be moved while the board's power is off and the host app keeps running. DepthAI's automatic reconnect is turned off (`setMaxReconnectionAttempts(0)`): it would restart the old pipeline without detecting the cameras again.
 - The module name comes from the module's own EEPROM (`readCBACalibration(socket).getEepromData().productName`, such as `OAK-FFC-V2-IMX586-FF`). A module without its own EEPROM returns the device's calibration, recognized by the device's board name, and is shown without a module name.
 - DepthAI reports only connected cameras. `BOARD_PORTS` lists the ports of known boards so the frontend can show the empty ones.
-- Topics are created once per camera and label ([backend/src/utils/stream_relay.py](backend/src/utils/stream_relay.py)); the main loop forwards each pipeline's outputs into them.
-- A pipeline that fails to start is reported in `pipelineError` and retried after 5 seconds or when the frontend calls `Retry Pipeline`. Every retry opens a new device connection.
+- Each camera and label topic is created once, when its port first holds a camera, and is never removed ([backend/src/utils/stream_relay.py](backend/src/utils/stream_relay.py)); the main loop forwards each pipeline's outputs into them.
+- A pipeline that fails to start is reported in `pipelineError` and retried after 5 seconds or when the frontend calls `Retry Pipeline`. Every retry opens a new device connection, at the `--device` address if one was given, and checks that it is still the same device.
 - The frontend polls `Get Setup State` every second.
 
 ## Data Flow
@@ -70,7 +70,7 @@ Offline setup app for OAK FFC devices. It shows which camera module sits in whic
 
 ## Constraints
 
-- DepthAI 3.12 adds an implicit `AutoCalibration` node to every device pipeline and recalibrates the stereo cameras at each start (`ON_START`). `SetupPipeline` sets `AutoCalibrationMode.OFF`, because a setup app must not change calibration. Without it, an FFC rig whose new modules lack extrinsics logs `DynamicCalibration initialization failed with error code 4`.
+- DepthAI adds an implicit `AutoCalibration` node to every device pipeline and recalibrates the stereo cameras at each start (`ON_START`). `SetupPipeline` sets `AutoCalibrationMode.OFF`, because a setup app must not change calibration. Without it, an FFC rig whose new modules lack extrinsics logs `DynamicCalibration initialization failed with error code 4`.
 - ToF and thermal sensors are listed but not streamed. No ToF or thermal module is available for OAK 4 FFC yet.
 - The five OAK 4 FFC ports are CAM_A to CAM_E (`BOARD_PORTS`). Detected on hardware: CAM_A on CSI_4, CAM_B on CSI_3, CAM_C on CSI_2, CAM_D on CSI_5 and CAM_E on CSI_0.
 - An OV9282 module without its own EEPROM reports `isCBAEepromAvailable` as true, and `readCBACalibration` returns the device's calibration for it.
@@ -96,4 +96,4 @@ Offline setup app for OAK FFC devices. It shows which camera module sits in whic
 - `Hardware check:` connect modules to some ports of an OAK 4 FFC, start the app and check that each module is listed under the right port, that empty ports show as empty, and that covering a lens darkens the video with that port's label.
 - `Run:` standalone: `oakctl app run .`; peripheral: install backend requirements, build `frontend` with `npm ci && npm run build`, then run `python backend/src/main.py --device <DEVICE>`.
 - `Success looks like:` a labeled preview of every color and mono camera and a port list that matches the connected modules.
-- `Common failure meaning:` "The cameras could not start" means the device could not start a camera or encoder; a port shown as empty although a module is connected means the device did not detect it, often a loose or reversed FFC cable.
+- `Common failure meaning:` "The cameras are not streaming" shows why: the device could not start a camera or encoder, or the app cannot reach the device; a port shown as empty although a module is connected means the device did not detect it, often a loose or reversed FFC cable.

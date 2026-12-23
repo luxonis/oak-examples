@@ -20,6 +20,11 @@ logger = logging.getLogger(__name__)
 LOOP_INTERVAL_S = 0.02
 PIPELINE_RETRY_S = 5.0
 RECONNECT_TIMEOUT_S = 60.0
+CONNECTION_LOST = "Lost the connection to the device."
+DEVICE_UNREACHABLE = (
+    "Cannot reach the device. Check that it is turned on, connected and not used "
+    "by another app."
+)
 # XLink states in which an RVC2 device accepts a new connection.
 RVC2_FREE_STATES = (
     dai.XLinkDeviceState.X_LINK_BOOTLOADER,
@@ -36,23 +41,15 @@ class FfcSetupApp:
     ) -> None:
         self._reopen_device = reopen_device
         self._visualizer = visualizer
-        self._device = device
         self._device_id = device.getDeviceId()
         self._platform = device.getPlatform()
         self._product = device.getProductName() or device.getDeviceName()
-        # Camera modules can only be changed with the power off, so the cameras
-        # found at startup stay valid across reconnects.
-        self._cameras = detect_cameras(device)
-        self._ports = board_ports(self._product, self._cameras)
-        self._relay = StreamRelay(visualizer, self._topic_groups())
+        self._relay = StreamRelay(visualizer)
         self._pipeline_error: Optional[str] = None
         self._retry_requested = False
+        self._waiting_for_retry = False
         self._state: dict = {}
-        logger.info(
-            "Cameras: %s",
-            ", ".join(f"{camera.label} on {camera.port}" for camera in self._cameras)
-            or "none",
-        )
+        self._use_device(device)
 
     def register_services(self):
         self._visualizer.registerService("Get Setup State", lambda _: self._state)
@@ -60,23 +57,38 @@ class FfcSetupApp:
 
     def run(self, should_stop: Callable[[], bool]):
         while not should_stop():
-            self._retry_requested = False
             try:
                 if self._device.isClosed():
-                    self._reconnect()
+                    self._reconnect(should_stop)
+                    if should_stop():
+                        return
                 self._publish_state()
+                self._retry_requested = False
                 self._run_pipeline(should_stop)
             except RuntimeError as error:
                 # Reported to the frontend; retried after a delay or on request.
                 logger.error("Pipeline failed: %s", error)
                 self._pipeline_error = str(error)
                 self._relay.detach()
-                self._publish_state()
                 self._wait_for_retry(should_stop)
             finally:
                 self._relay.detach()
                 # Shows the streams as starting while the device reconnects.
                 self._publish_state()
+
+    def _use_device(self, device: dai.Device):
+        """Read the cameras of a newly opened device; modules can move while its power is off."""
+        # DepthAI's own reconnect would restart the old pipeline without this check.
+        device.setMaxReconnectionAttempts(0)
+        self._cameras = detect_cameras(device)
+        self._ports = board_ports(self._product, self._cameras)
+        self._relay.add_topics(self._topic_groups())
+        self._device = device
+        logger.info(
+            "Cameras: %s",
+            ", ".join(f"{camera.label} on {camera.port}" for camera in self._cameras)
+            or "none",
+        )
 
     def _topic_groups(self):
         """Every topic the pipeline can feed, mapped to its camera's panel."""
@@ -95,18 +107,36 @@ class FfcSetupApp:
             logger.info("Pipeline started.")
             self._pipeline_error = None
             self._publish_state()
-            while (
-                pipeline.isRunning() and not should_stop() and not self._retry_requested
-            ):
-                pipeline.processTasks()
-                self._relay.forward()
+            while not should_stop() and not self._retry_requested:
+                if not self._forward_streams(pipeline):
+                    # Closing a device that lost power blocks for about a
+                    # minute, so show the error before leaving this context.
+                    self._pipeline_error = CONNECTION_LOST
+                    self._publish_state()
+                    raise RuntimeError(CONNECTION_LOST)
                 time.sleep(LOOP_INTERVAL_S)
 
+    def _forward_streams(self, pipeline: dai.Pipeline):
+        """Forward the new messages; returns False once the device is lost."""
+        if not pipeline.isRunning():
+            return False
+        pipeline.processTasks()
+        try:
+            self._relay.forward()
+        except dai.MessageQueue.QueueException:
+            # DepthAI closes the queues when it loses the device.
+            return False
+        return True
+
     def _request_retry(self, _payload):
+        """Retry now; a request while the app is already reconnecting has no effect."""
         self._retry_requested = True
         return {"ok": True}
 
     def _wait_for_retry(self, should_stop: Callable[[], bool]):
+        self._retry_requested = False
+        self._waiting_for_retry = True
+        self._publish_state()
         deadline = time.monotonic() + PIPELINE_RETRY_S
         while (
             not should_stop()
@@ -114,29 +144,50 @@ class FfcSetupApp:
             and time.monotonic() < deadline
         ):
             time.sleep(0.1)
+        self._retry_requested = False
+        self._waiting_for_retry = False
 
-    def _reconnect(self):
-        """Open the device again; the previous session can take a few seconds to release it."""
+    def _reconnect(self, should_stop: Callable[[], bool]):
+        """Open the device again; the previous session can take a few seconds to release it.
+
+        Returns without a device when the app should stop.
+        """
         deadline = time.monotonic() + RECONNECT_TIMEOUT_S
         if self._platform == dai.Platform.RVC2:
-            self._wait_until_rvc2_is_free(deadline)
-        while True:
+            self._wait_until_rvc2_is_free(deadline, should_stop)
+        while not should_stop():
             try:
-                self._device = self._reopen_device()
+                self._open_device()
                 return
             except (RuntimeError, ValueError) as error:
-                if time.monotonic() > deadline:
-                    raise
+                # DepthAI raises ValueError for a busy RVC4 device.
                 logger.info("Waiting for the device: %s", error)
+                if time.monotonic() > deadline:
+                    raise RuntimeError(DEVICE_UNREACHABLE) from error
                 time.sleep(1.0)
 
-    def _wait_until_rvc2_is_free(self, deadline: float):
+    def _open_device(self):
+        device = self._reopen_device()
+        try:
+            # An IP address can belong to another device after a power cycle.
+            if device.getDeviceId() != self._device_id:
+                raise RuntimeError(
+                    f"Expected device {self._device_id}, found {device.getDeviceId()}."
+                )
+            self._use_device(device)
+        except RuntimeError:
+            device.close()
+            raise
+
+    def _wait_until_rvc2_is_free(
+        self, deadline: float, should_stop: Callable[[], bool]
+    ):
         """Wait for the closed RVC2 device to reboot into its bootloader.
 
         Opening it before then takes the crash-dump path: on a PoE device the open
         blocks for about a minute and fails, where waiting reconnects in about 20 s.
         """
-        while time.monotonic() < deadline:
+        while not should_stop() and time.monotonic() < deadline:
             if any(
                 info.getDeviceId() == self._device_id and info.state in RVC2_FREE_STATES
                 for info in dai.Device.getAllAvailableDevices()
@@ -157,6 +208,7 @@ class FfcSetupApp:
             ],
             "streams": self._relay.active,
             "pipelineError": self._pipeline_error,
+            "waitingForRetry": self._waiting_for_retry,
         }
 
 

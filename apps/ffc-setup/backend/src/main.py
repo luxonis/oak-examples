@@ -33,7 +33,8 @@ with serve_frontend(
     device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
     logger.info("Connected to %s (%s).", device.getProductName(), device.getDeviceId())
 
-    device_id = device.getDeviceId()
-    app = FfcSetupApp(device, lambda: dai.Device(dai.DeviceInfo(device_id)), visualizer)
+    # Reopen the address the user gave: discovery by device ID may not reach it.
+    reopen_info = dai.DeviceInfo(args.device or device.getDeviceId())
+    app = FfcSetupApp(device, lambda: dai.Device(reopen_info), visualizer)
     app.register_services()
     app.run(lambda: shutdown_requested)

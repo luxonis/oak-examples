@@ -2,7 +2,7 @@
 
 Retrying a failed start restarts the pipeline. Adding and removing topics on a
 RemoteConnection while a browser is subscribed stalled its WebSocket server, so
-the topics are created once and each pipeline's outputs are forwarded into them.
+each topic is created once, never removed, and fed by every later pipeline.
 """
 
 import depthai as dai
@@ -11,20 +11,23 @@ QUEUE_SIZE = 4
 
 
 class StreamRelay:
-    def __init__(
-        self, visualizer: dai.RemoteConnection, topics: dict[str, str]
-    ) -> None:
-        """Create one topic per name in `topics`, which maps topic names to their panel group."""
-        self._topics = {
-            name: visualizer.addTopic(name, group, maxSize=QUEUE_SIZE, blocking=False)
-            for name, group in topics.items()
-        }
+    def __init__(self, visualizer: dai.RemoteConnection) -> None:
+        self._visualizer = visualizer
+        self._topics: dict[str, dai.MessageQueue] = {}
         self._sources: dict[str, dai.MessageQueue] = {}
 
     @property
     def active(self):
         """Names of the topics the current pipeline feeds."""
         return list(self._sources)
+
+    def add_topics(self, topics: dict[str, str]):
+        """Create the missing topics of `topics`, which maps topic names to their panel group."""
+        for name, group in topics.items():
+            if name not in self._topics:
+                self._topics[name] = self._visualizer.addTopic(
+                    name, group, maxSize=QUEUE_SIZE, blocking=False
+                )
 
     def attach(self, outputs: dict[str, dai.Node.Output]):
         """Feed the topics from `outputs`; call before the pipeline starts."""
