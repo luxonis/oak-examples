@@ -46,14 +46,21 @@ class CalibrationPipeline:
         encoded_previews = {}
         for socket in profile.calibratable_sockets:
             camera = self._create_camera(socket, calibration)
-            previews[socket] = self._request(
-                camera, profile.camera(socket).preview_size
-            )
+            info = profile.camera(socket)
+            if socket in group:
+                # One output per camera, with the preview scaled down from it. On an
+                # OAK 4 FFC with five cameras, an OV9282 given a second output
+                # streamed nothing at all (DepthAI 3.12.2, Luxonis OS 1.51.1).
+                calibration_outputs[socket] = self._request(
+                    camera, info.calibration_size
+                )
+                previews[socket] = self._scale(
+                    calibration_outputs[socket], info.preview_size
+                )
+            else:
+                previews[socket] = self._request(camera, info.preview_size)
             encoded_previews[socket] = self._encode(previews[socket])
             self.topics[socket.name] = (encoded_previews[socket], socket.name)
-            if socket in group:
-                size = profile.camera(socket).calibration_size
-                calibration_outputs[socket] = self._request(camera, size)
         if stereo_pair is not None:
             self._add_depth_preview(previews[stereo_pair[0]], previews[stereo_pair[1]])
         if len(group) >= 2:
@@ -76,6 +83,14 @@ class CalibrationPipeline:
         return camera.requestOutput(
             size, dai.ImgFrame.Type.NV12, fps=self._fps, enableUndistortion=False
         )
+
+    def _scale(self, output: dai.Node.Output, size: tuple[int, int]):
+        manip = self._pipeline.create(dai.node.ImageManip)
+        manip.initialConfig.setOutputSize(*size)
+        # NV12 needs 1.5 bytes per pixel; the device pads rows beyond that.
+        manip.setMaxOutputFrameSize(size[0] * size[1] * 2)
+        output.link(manip.inputImage)
+        return manip.out
 
     def _encode(self, output: dai.Node.Output):
         encoder = self._pipeline.create(dai.node.VideoEncoder)
