@@ -56,14 +56,15 @@ Offline calibration app for stereo, ToF and FFC devices. It checks and recalibra
 - A recalibration result is merged back into the full rig (`merge_result`) before it is applied with `ApplyCalibration` or flashed.
 - Flashing copies only `cameraData` into the current USER EEPROM calibration and keeps board info. It verifies the readback and restores the previous calibration on a mismatch. The pipeline then restarts with the new calibration.
 - Before every write, the replaced USER calibration is saved to `calibration-history-<device id>.json` in the storage directory (`OAKAGENT_STORAGE_APP` in standalone mode, `data/` otherwise). The frontend offers these and the factory calibration for restore.
-- FFC rigs without linking extrinsics show a pose editor. The entered poses are flashed, `posesPending` is stored in the history file, and Dynamic Calibration then runs with `keepCameraCenters=False` and relaxed coverage until the last group is saved.
+- FFC rigs without linking extrinsics show a pose editor. It starts from the poses already stored between cameras with intrinsics (`stored_poses`, sent as `storedPoses` and `poseReference`), so only unlinked cameras need new values. The entered poses are flashed, `posesPending` is stored in the history file, and Dynamic Calibration then runs with `keepCameraCenters=False` and relaxed coverage until the last group is saved.
 - The frontend shows calibration guide links only when it can reach `docs.luxonis.com`.
 
 ## Data Flow
 
 - `Camera (group sockets) -> 1280x800-bounded NV12 -> DynamicCalibration.inputs[socket]`
 - `Camera (all color/mono) -> preview NV12 -> VideoEncoder H.264 -> StreamRelay -> <socket> topic`
-- `encoded previews -> CoverageOverlay host node -> StreamRelay -> <socket> coverage annotations`
+- `encoded previews of the group -> CoverageOverlay host node -> StreamRelay -> <socket> overlay annotations (coverage cells and camera name)`
+- `encoded previews outside the group -> CameraLabel host node -> StreamRelay -> <socket> overlay annotations (camera name)`
 - `preview NV12 of the stereo pair -> StereoDepth -> ApplyDepthColormap -> StreamRelay -> Depth`
 - `frontend action -> service -> command queue -> main loop -> DynamicCalibration / EEPROM`
 
@@ -81,7 +82,7 @@ Offline calibration app for stereo, ToF and FFC devices. It checks and recalibra
 
 ## Constraints
 
-- Dynamic Calibration needs at least two color or mono cameras with intrinsics and a textured, static scene that the camera moves across. A run stops after 60 seconds without full coverage, or when its images are complete but cover too little of the image. Loaded images are kept for a forced solve; a normal run starts over.
+- Dynamic Calibration needs at least two color or mono cameras with intrinsics and a textured, static scene that the camera moves across. A run stops after 30 seconds in which neither its data nor its coverage grew (the longest pause in growth seen on an unsynchronized five-camera OAK 4 FFC was 6 seconds), or when its images are complete but cover too little of the image. A fixed 60-second limit was too short for an OAK 4 FFC with five unsynchronized cameras: coverage was full within 40 seconds, but data reached only 16 to 31%. Loaded images are kept for a forced solve; a normal run starts over.
 - ToF sensors are not recalibrated; their extrinsics need the board-based manual calibration.
 - RVC2 devices need `stereoEnableDistortionCorrection` set and `stereoUseSpecTranslation` unset in EEPROM.
 - The frontend needs `@luxonis/depthai-viewer-common` 4.6.0 or later. With 4.2.9 the CAM_B and CAM_C H.264 previews of an OAK-D PoE (RVC2) never displayed, although the backend sent them; 4.6.0 includes the RVC2 H.264 decoder fixes.
@@ -89,6 +90,9 @@ Offline calibration app for stereo, ToF and FFC devices. It checks and recalibra
 - A closed RVC2 device reboots into its bootloader. Opening it before then takes the crash-dump path, which on PoE blocks for about a minute and fails, so `_reconnect` first waits for the bootloader state. A restart still takes 20–60 s on an OAK-D PoE.
 - DepthAI 3.12.2 on RVC2 sometimes crashes the device when a pipeline with `StereoDepth` stops (1 of 6 probe runs, more often with the full app pipeline). The app survives it through `_reconnect`.
 - Every color and mono camera streams a preview, as in the Viewer, so the user sees the whole rig. Cameras outside the active group run without calibration data while the temporary group calibration is set, and DepthAI logs a missing intrinsics warning for them.
+- DepthAI 3.12 adds an implicit `AutoCalibration` node to every pipeline without a `DynamicCalibration` node, such as while the pose editor is shown. `CalibrationPipeline` sets `AutoCalibrationMode.OFF`: the app owns calibration, and on an unlinked FFC rig the implicit node logs `Calibration must contain a single socketConnection head` and `DynamicCalibration initialization failed with error code 4`.
+- Cameras in the active group request a single output, the calibration size, and their preview is scaled down from it with `ImageManip`. On an OAK 4 FFC with five cameras (DepthAI 3.12.2, Luxonis OS 1.51.1), an OV9282 given a second output streamed nothing on either output; alone, or with two other cameras, the same two outputs worked.
+- On an OAK 4 FFC, the camera modules' own EEPROMs (`readCBACalibration`) read as empty while a pipeline runs. `DeviceProfile` reads them once when it connects, before any pipeline starts; reading them later dropped cameras known only from their module out of the calibration, and saving poses failed.
 - `StereoDepth.setOutputSize` is not supported on RVC4, so the depth preview uses the preview frames.
 - Stopping a pipeline closes its `dai.Device` (verified on DepthAI 3.12.2 with RVC4), so every pipeline restart opens a new connection to the same device. Do not reuse a `dai.Device` across pipelines.
 - Adding and removing RemoteConnection topics on every restart while a browser was subscribed stalled the WebSocket server after a few restarts (DepthAI 3.12.2, Windows host). Keep topics stable and forward messages through `StreamRelay`; the app also does not call `registerPipeline`.
@@ -96,7 +100,7 @@ Offline calibration app for stereo, ToF and FFC devices. It checks and recalibra
 
 ## Non-Obvious Repo Conventions
 
-- Stream panels group each `<socket> coverage` annotation topic with its `<socket>` image topic through `topicGroups`; without it every panel would show every overlay.
+- Stream panels group each `<socket> overlay` annotation topic with its `<socket>` image topic through `topicGroups`; without it every panel would show every overlay. The `Streams` viewer has no panel titles with `hideToolbar`, so the overlay draws the camera's name.
 - `Pipeline started.` is logged after each pipeline start, including restarts after a flash or a group change.
 - A pipeline start failure, such as an unsynced external frame sync, is reported in the UI with a retry instead of exiting.
 
