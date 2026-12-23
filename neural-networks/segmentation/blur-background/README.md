@@ -1,6 +1,6 @@
 # Background blurring
 
-This example shows how to blur the background and leave only people in focus. The example uses [DeepLab-V3-Plus](https://hub.luxonis.com/ai/models/1189a661-fd0a-44fd-bc9e-64b94d60cb49) model for segmenting the image.
+This example uses [DeepLab-V3-Plus](https://hub.luxonis.com/ai/models/1189a661-fd0a-44fd-bc9e-64b94d60cb49) to keep people in focus and blur the background. The output resolution is 256 × 256 on RVC2 and 512 × 288 on RVC4.
 
 ## Demo
 
@@ -18,7 +18,7 @@ Here is a list of all available parameters:
 -d DEVICE, --device DEVICE
                     Optional name, DeviceID or IP of the camera to connect to. (default: None)
 -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                    FPS limit for the model runtime. (default: 20 for RVC2 and 30 for RVC4)
+                    Model FPS limit (default: 15 for RVC2 and 30 for RVC4).
 -media MEDIA_PATH, --media_path MEDIA_PATH
                     Path to the media file you aim to run the model on. If not set, the model will run on the camera input. (default: None)
 ```
