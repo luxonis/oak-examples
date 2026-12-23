@@ -145,23 +145,3 @@ def check_frontend_ports():
                 raise RuntimeError(
                     f"Port {port} is occupied; stop the other app before testing."
                 ) from error
-
-
-def port_is_free(port):
-    with socket.socket() as sock:
-        try:
-            sock.bind(("", port))
-        except OSError:
-            return False
-    return True
-
-
-def wait_for_free_ports(ports=(8082, 8765), timeout: float = 70):
-    start = time.monotonic()
-    while busy := [port for port in ports if not port_is_free(port)]:
-        if time.monotonic() - start >= timeout:
-            logger.warning("Ports %s are still in use after %ss.", busy, timeout)
-            return
-        time.sleep(1)
-    if (waited := time.monotonic() - start) >= 1:
-        logger.info("Waited %.0fs for ports %s to be released.", waited, list(ports))
