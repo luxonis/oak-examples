@@ -101,9 +101,15 @@ function Controls({
 				/>
 			) : null}
 			{state.needsPoses ? (
-				<PoseEditor cameras={calibratableCameras} required send={send} />
+				<PoseEditor
+					cameras={calibratableCameras}
+					stored={state.storedPoses}
+					initialReference={state.poseReference}
+					required
+					send={send}
+				/>
 			) : null}
-			{canCalibrate ? <CalibrationCard state={state} send={send} /> : null}
+			{/* Choose the cameras first, then calibrate them. */}
 			{showCameras ? (
 				<CameraSelection
 					state={state}
@@ -111,10 +117,18 @@ function Controls({
 					docsReachable={docsReachable}
 				/>
 			) : null}
+			{canCalibrate ? <CalibrationCard state={state} send={send} /> : null}
 			{state.device.isFfc &&
 			!state.needsPoses &&
 			calibratableCameras.length > 1 ? (
-				<ReenterPoses cameras={calibratableCameras} send={send} />
+				<ReenterPoses
+					// A save changes the stored poses; start the editor from the new ones.
+					key={JSON.stringify(state.storedPoses)}
+					cameras={calibratableCameras}
+					stored={state.storedPoses}
+					initialReference={state.poseReference}
+					send={send}
+				/>
 			) : null}
 			<RestoreCard
 				history={state.history}
@@ -173,10 +187,9 @@ function CameraStreams({
 	);
 }
 
-function ReenterPoses({
-	cameras,
-	send,
-}: { cameras: string[]; send: Parameters<typeof PoseEditor>[0]['send'] }) {
+function ReenterPoses(
+	props: Omit<Parameters<typeof PoseEditor>[0], 'required'>,
+) {
 	return (
 		<Accordion type="single" collapsible>
 			<AccordionItem value="poses">
@@ -184,7 +197,7 @@ function ReenterPoses({
 					Cameras moved? Enter new camera poses
 				</AccordionTrigger>
 				<AccordionContent>
-					<PoseEditor cameras={cameras} required={false} send={send} />
+					<PoseEditor {...props} required={false} />
 				</AccordionContent>
 			</AccordionItem>
 		</Accordion>

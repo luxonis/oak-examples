@@ -14,6 +14,9 @@ import type { CameraPose } from './types.ts';
 
 type PoseEditorProps = {
 	cameras: string[];
+	/** Poses already stored on the device; cameras without one start empty. */
+	stored: Record<string, CameraPose>;
+	initialReference: string | null;
 	required: boolean;
 	send: (service: CalibrationService, body?: Record<string, unknown>) => void;
 };
@@ -34,22 +37,45 @@ const ROTATION_FIELDS = [
 	['yaw', 'Yaw'],
 ] as const;
 
-function createDraft(cameras: string[], reference: string): Draft {
+const LIST_FORMAT = new Intl.ListFormat('en', { type: 'conjunction' });
+
+function createDraft(
+	cameras: string[],
+	reference: string,
+	stored: Record<string, CameraPose>,
+): Draft {
 	return Object.fromEntries(
 		cameras
 			.filter((camera) => camera !== reference)
-			.map((camera) => [
-				camera,
-				{
-					parent: reference,
-					x: '',
-					y: '0',
-					z: '0',
-					roll: '0',
-					pitch: '0',
-					yaw: '0',
-				},
-			]),
+			.map((camera) => {
+				const pose = stored[camera];
+				if (pose && pose.parent !== camera && cameras.includes(pose.parent)) {
+					return [
+						camera,
+						{
+							parent: pose.parent,
+							x: String(pose.translation.x),
+							y: String(pose.translation.y),
+							z: String(pose.translation.z),
+							roll: String(pose.rotation.roll),
+							pitch: String(pose.rotation.pitch),
+							yaw: String(pose.rotation.yaw),
+						},
+					];
+				}
+				return [
+					camera,
+					{
+						parent: reference,
+						x: '',
+						y: '0',
+						z: '0',
+						roll: '0',
+						pitch: '0',
+						yaw: '0',
+					},
+				];
+			}),
 	);
 }
 
@@ -88,14 +114,29 @@ function toPoses(draft: Draft) {
 	return { poses };
 }
 
-export function PoseEditor({ cameras, required, send }: PoseEditorProps) {
-	const [reference, setReference] = useState(cameras[0]);
-	const [draft, setDraft] = useState(() => createDraft(cameras, cameras[0]));
+export function PoseEditor({
+	cameras,
+	stored,
+	initialReference,
+	required,
+	send,
+}: PoseEditorProps) {
+	const [reference, setReference] = useState(() =>
+		initialReference && cameras.includes(initialReference)
+			? initialReference
+			: cameras[0],
+	);
+	const [draft, setDraft] = useState(() =>
+		createDraft(cameras, reference, stored),
+	);
 	const [error, setError] = useState<string | null>(null);
+	const unlinked = cameras.filter(
+		(camera) => !stored[camera] && camera !== initialReference,
+	);
 
 	const changeReference = (camera: string) => {
 		setReference(camera);
-		setDraft(createDraft(cameras, camera));
+		setDraft(createDraft(cameras, camera, stored));
 	};
 	const update = (camera: string, field: keyof Draft[string], value: string) =>
 		setDraft((current) => ({
@@ -118,13 +159,17 @@ export function PoseEditor({ cameras, required, send }: PoseEditorProps) {
 				{required ? (
 					<Alert
 						intent="warning"
-						description="The cameras on this FFC board are not calibrated to each other yet. Enter their approximate poses so Dynamic Calibration knows which cameras overlap."
+						description={
+							Object.keys(stored).length > 0 && unlinked.length > 0
+								? `${LIST_FORMAT.format(unlinked)} ${unlinked.length === 1 ? 'is' : 'are'} not linked to the other cameras yet. Enter ${unlinked.length === 1 ? 'its' : 'their'} approximate pose so Dynamic Calibration knows which cameras overlap.`
+								: 'The cameras on this FFC board are not calibrated to each other yet. Enter their approximate poses so Dynamic Calibration knows which cameras overlap.'
+						}
 					/>
 				) : null}
 				<Steps
 					items={[
 						'Pick a reference camera.',
-						'For every other camera, enter its position relative to another camera in centimeters, as seen from that camera.',
+						'For every other camera, enter its position relative to another camera in centimeters, as seen from that camera. Cameras that are already linked start from the poses stored on the device.',
 						'Enter its rotation in degrees. Rough values are enough; Dynamic Calibration solves the exact poses.',
 					]}
 				/>
@@ -144,6 +189,9 @@ export function PoseEditor({ cameras, required, send }: PoseEditorProps) {
 						<legend>
 							<Label text={camera} weight="medium" />
 						</legend>
+						{stored[camera] ? null : (
+							<SubLabel text="No pose is stored for this camera yet. Enter at least one distance: a camera cannot sit at the position of the camera it is relative to." />
+						)}
 						<div className="pose-field">
 							<SubLabel text="Relative to" />
 							<Select
@@ -162,6 +210,7 @@ export function PoseEditor({ cameras, required, send }: PoseEditorProps) {
 								<PoseInput
 									key={field}
 									label={`${label}, cm`}
+									placeholder={field === 'x' ? 'e.g. 7.5' : undefined}
 									value={fields[field]}
 									onChange={(value) => update(camera, field, value)}
 								/>
@@ -188,9 +237,15 @@ export function PoseEditor({ cameras, required, send }: PoseEditorProps) {
 
 function PoseInput({
 	label,
+	placeholder,
 	value,
 	onChange,
-}: { label: string; value: string; onChange: (value: string) => void }) {
+}: {
+	label: string;
+	placeholder?: string;
+	value: string;
+	onChange: (value: string) => void;
+}) {
 	const id = useId();
 	return (
 		<div className="pose-field">
@@ -202,6 +257,7 @@ function PoseInput({
 				type="number"
 				step="any"
 				inputMode="decimal"
+				placeholder={placeholder}
 				value={value}
 				onChange={(event) => onChange(event.target.value)}
 			/>

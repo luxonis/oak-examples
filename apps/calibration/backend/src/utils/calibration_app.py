@@ -28,7 +28,12 @@ from .calibration_writer import (
     CalibrationWriteFailed,
     CalibrationWriter,
 )
-from .camera_poses import CameraPose, InvalidCameraPoses, apply_camera_poses
+from .camera_poses import (
+    CameraPose,
+    InvalidCameraPoses,
+    apply_camera_poses,
+    stored_poses,
+)
 from .device_profile import DeviceProfile
 from .dynamic_calibration_runner import DynamicCalibrationRunner, RunFailure, RunResult
 from .overlap_planner import OverlapPlanner
@@ -228,6 +233,22 @@ class CalibrationApp:
     def _create_plan(self):
         calibration = self._profile.read_calibration()
         with_intrinsics = self._profile.sockets_with_intrinsics(calibration)
+        reference, poses = (
+            stored_poses(calibration, set(with_intrinsics))
+            if self._profile.is_ffc
+            else (None, {})
+        )
+        return {
+            **self._plan_groups(calibration, with_intrinsics),
+            "poseReference": reference,
+            "storedPoses": poses,
+        }
+
+    def _plan_groups(
+        self,
+        calibration: dai.CalibrationHandler,
+        with_intrinsics: list[dai.CameraBoardSocket],
+    ):
         stereo_pairs = [
             pair
             for pair in self._profile.stereo_pairs()
@@ -587,6 +608,13 @@ class CalibrationApp:
             "unsupportedReason": self._plan.get("unsupportedReason"),
             "needsPoses": self._plan.get("needsPoses", False),
             "posesPending": self._history.poses_pending,
+            "poseReference": self._plan["poseReference"].name
+            if self._plan.get("poseReference")
+            else None,
+            "storedPoses": {
+                socket.name: pose.to_json()
+                for socket, pose in self._plan.get("storedPoses", {}).items()
+            },
             "run": None
             if run is None
             else {

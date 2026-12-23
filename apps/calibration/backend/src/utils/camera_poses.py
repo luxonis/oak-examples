@@ -8,11 +8,13 @@ a starting point, and Dynamic Calibration then solves the real extrinsics with
 """
 
 import math
+from collections import Counter
 from dataclasses import dataclass
+from typing import AbstractSet, Optional
 
 import depthai as dai
 
-from .calibration_graph import IDENTITY_ROTATION
+from .calibration_graph import IDENTITY_ROTATION, get_transform, link_errors, reconcile
 
 Matrix = list[list[float]]
 
@@ -51,6 +53,15 @@ class CameraPose:
     def rotation_matrix(self):
         return euler_to_rotation(*self.rotation_deg)
 
+    def to_json(self):
+        x, y, z = self.translation
+        roll, pitch, yaw = self.rotation_deg
+        return {
+            "parent": self.parent.name,
+            "translation": {"x": x, "y": y, "z": z},
+            "rotation": {"roll": roll, "pitch": pitch, "yaw": yaw},
+        }
+
 
 def euler_to_rotation(roll: float, pitch: float, yaw: float) -> Matrix:
     """Rotation Rz(yaw) * Ry(pitch) * Rx(roll), matching the Viewer's ZYX Euler order."""
@@ -68,6 +79,64 @@ def euler_to_rotation(roll: float, pitch: float, yaw: float) -> Matrix:
         [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx],
         [-sy, cy * sx, cy * cx],
     ]
+
+
+def rotation_to_euler(rotation: Matrix) -> tuple[float, float, float]:
+    """Roll, pitch and yaw in degrees of a rotation built by `euler_to_rotation`."""
+    pitch = math.asin(max(-1.0, min(1.0, -rotation[2][0])))
+    if math.isclose(math.cos(pitch), 0.0, abs_tol=1e-6):
+        # Gimbal lock: only roll + yaw is defined, so the whole turn goes to yaw.
+        roll, yaw = 0.0, math.atan2(-rotation[0][1], rotation[1][1])
+    else:
+        roll = math.atan2(rotation[2][1], rotation[2][2])
+        yaw = math.atan2(rotation[1][0], rotation[0][0])
+    return tuple(math.degrees(value) for value in (roll, pitch, yaw))
+
+
+def stored_poses(
+    calibration: dai.CalibrationHandler, sockets: AbstractSet[dai.CameraBoardSocket]
+) -> tuple[Optional[dai.CameraBoardSocket], dict[dai.CameraBoardSocket, CameraPose]]:
+    """Poses already stored between `sockets`, and the camera most of them lead to.
+
+    The pose editor starts from these, so cameras that are already linked keep
+    their poses and only the unlinked cameras need new values. Each linked group
+    is read as one chain to its lowest socket, as `reconcile` writes it.
+    """
+    if link_errors(calibration):
+        return None, {}
+    linked = reconcile(calibration, sockets)
+    poses = {}
+    for value, data in linked.eepromToJson()["cameraData"]:
+        socket = dai.CameraBoardSocket(value)
+        parent = dai.CameraBoardSocket(data["extrinsics"]["toCameraSocket"])
+        if socket not in sockets or parent not in sockets:
+            continue
+        transform = get_transform(linked, socket, parent)
+        translation = tuple(_rounded(row[3]) for row in transform[:3])
+        if math.hypot(*translation) == 0:
+            continue
+        rotation = rotation_to_euler([row[:3] for row in transform[:3]])
+        poses[socket] = CameraPose(
+            parent=parent,
+            translation=translation,
+            rotation_deg=tuple(_rounded(angle) for angle in rotation),
+        )
+    roots = Counter(_root(socket, poses) for socket in poses)
+    reference = min(roots, key=lambda root: (-roots[root], root.value), default=None)
+    return reference, poses
+
+
+def _root(
+    socket: dai.CameraBoardSocket, poses: dict[dai.CameraBoardSocket, CameraPose]
+):
+    while socket in poses:
+        socket = poses[socket].parent
+    return socket
+
+
+def _rounded(value: float):
+    """Two decimals, without float32 noise or a negative zero."""
+    return round(value, 2) + 0.0
 
 
 def apply_camera_poses(

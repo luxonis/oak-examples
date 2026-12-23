@@ -63,6 +63,10 @@ export type CalibrationState = {
 	unsupportedReason: string | null;
 	needsPoses: boolean;
 	posesPending: boolean;
+	/** The camera most stored poses lead to, or null when none are stored. */
+	poseReference: string | null;
+	/** Poses already stored on the device, keyed by camera, as the pose editor's starting values. */
+	storedPoses: Record<string, CameraPose>;
 	run: Run | null;
 	result: CalibrationResult | null;
 	hasPendingCalibration: boolean;
