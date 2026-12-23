@@ -20,4 +20,5 @@ export type SetupState = {
 	ports: Port[];
 	streams: string[];
 	pipelineError: string | null;
+	waitingForRetry: boolean;
 };

@@ -49,19 +49,25 @@ function App() {
 					{state.pipelineError ? (
 						<Alert
 							intent="error"
-							title="The cameras could not start"
+							title="The cameras are not streaming"
 							description={state.pipelineError}
 							actions={
 								<Button
 									size="sm"
 									variant="outline"
-									label="Try again"
+									intent="error"
+									label={state.waitingForRetry ? 'Try again' : 'Reconnecting…'}
+									disabled={!state.waitingForRetry}
 									onClick={() => send('Retry Pipeline')}
 								/>
 							}
 						/>
 					) : null}
-					<PortList ports={state.ports} />
+					<PortList
+						ports={state.ports}
+						streams={state.streams}
+						failed={state.pipelineError !== null}
+					/>
 					<Card title="Check each camera" variant="outline" intent="white">
 						<Steps items={CHECK_STEPS} />
 					</Card>

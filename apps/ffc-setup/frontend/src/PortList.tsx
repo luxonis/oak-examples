@@ -9,7 +9,13 @@ const KIND_LABELS: Record<PortCamera['kind'], string> = {
 	other: 'Other',
 };
 
-export function PortList({ ports }: { ports: Port[] }) {
+type PortListProps = {
+	ports: Port[];
+	streams: string[];
+	failed: boolean;
+};
+
+export function PortList({ ports, streams, failed }: PortListProps) {
 	const used = ports.filter((port) => port.camera !== null).length;
 
 	return (
@@ -24,14 +30,11 @@ export function PortList({ ports }: { ports: Port[] }) {
 					<li key={port.socket} className="port-row">
 						<div className="port-heading">
 							<NormalText text={port.socket} weight="bold" />
-							{port.camera ? (
-								<Badge
-									intent={port.camera.streamable ? 'success' : 'warning'}
-									label={port.camera.streamable ? 'Streaming' : 'Not streamed'}
-								/>
-							) : (
-								<Badge intent="gray" label="Empty" />
-							)}
+							<PortStatus
+								camera={port.camera}
+								active={streams.includes(port.socket)}
+								failed={failed}
+							/>
 						</div>
 						{port.camera ? (
 							<CameraDetails camera={port.camera} />
@@ -42,6 +45,29 @@ export function PortList({ ports }: { ports: Port[] }) {
 				))}
 			</ul>
 		</Card>
+	);
+}
+
+type PortStatusProps = {
+	camera: PortCamera | null;
+	active: boolean;
+	failed: boolean;
+};
+
+function PortStatus({ camera, active, failed }: PortStatusProps) {
+	if (!camera) {
+		return <Badge intent="gray" label="Empty" />;
+	}
+	if (!camera.streamable) {
+		return <Badge intent="warning" label="Not supported" />;
+	}
+	if (failed) {
+		return <Badge intent="error" label="Failed" />;
+	}
+	return active ? (
+		<Badge intent="success" label="Streaming" />
+	) : (
+		<Badge intent="gray" label="Starting" />
 	);
 }
 
