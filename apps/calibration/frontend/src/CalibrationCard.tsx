@@ -40,13 +40,7 @@ export function CalibrationCard({ state, send }: CalibrationCardProps) {
 		<Card title="Dynamic calibration" variant="outline" intent="white">
 			<div className="calibration-card">
 				<NormalText text={`Calibrating ${group.join(' + ')}.`} />
-				<Steps
-					items={[
-						'Point the camera at a static, well-lit scene with plenty of texture.',
-						'Move the camera slowly until the green area covers the whole image.',
-						'Check the calibration first; recalibrate if it needs it.',
-					]}
-				/>
+				<Steps items={steps(state.device.isFfc)} />
 				{state.posesPending ? (
 					<Alert
 						intent="warning"
@@ -60,7 +54,11 @@ export function CalibrationCard({ state, send }: CalibrationCardProps) {
 					/>
 				) : null}
 				{state.failure && !busy ? (
-					<FailureNotice failure={state.failure} send={send} />
+					<FailureNotice
+						failure={state.failure}
+						isFfc={state.device.isFfc}
+						send={send}
+					/>
 				) : null}
 				{state.result && !busy ? <ResultSummary result={state.result} /> : null}
 				{state.hasPendingCalibration && !busy ? (
@@ -120,18 +118,51 @@ function ProgressRow({ label, value }: { label: string; value: number }) {
 	);
 }
 
-const FAILURE_HINTS: Record<Failure['code'], string> = {
-	insufficient_coverage:
-		'Move the camera so the green area covers more of the image, then try again.',
-	timed_out:
-		'Point the camera at a scene with more texture and move it slowly, then try again.',
-	rejected:
-		'The estimated camera positions differed too much from the current calibration. Move to a different well-lit, detailed, static scene and try again.',
-	failed: 'Try again. If it keeps failing, move to a different scene.',
+// Dynamic Calibration needs the cameras to move over a static scene. On an FFC
+// rig that means moving the whole rig, so the cameras keep their relative poses.
+function steps(isFfc: boolean) {
+	return isFfc
+		? [
+				'Point the cameras at a static, well-lit scene with plenty of texture.',
+				'Move the rig slowly, keeping all cameras together, until the green area covers the whole image.',
+				'Check the calibration first; recalibrate if it needs it.',
+			]
+		: [
+				'Point the camera at a static, well-lit scene with plenty of texture.',
+				'Move the camera slowly until the green area covers the whole image.',
+				'Check the calibration first; recalibrate if it needs it.',
+			];
+}
+
+const REJECTED_HINT =
+	'The estimated camera positions differed too much from the current calibration. Move to a different well-lit, detailed, static scene and try again.';
+const FAILED_HINT =
+	'Try again. If it keeps failing, move to a different scene.';
+
+const FAILURE_HINTS: Record<
+	'camera' | 'rig',
+	Record<Failure['code'], string>
+> = {
+	camera: {
+		insufficient_coverage:
+			'Move the camera so the green area covers more of the image, then try again.',
+		timed_out:
+			'Point the camera at a scene with more texture and move it slowly, then try again.',
+		rejected: REJECTED_HINT,
+		failed: FAILED_HINT,
+	},
+	rig: {
+		insufficient_coverage:
+			'Move the rig, keeping all cameras together, so the green area covers more of the image, then try again.',
+		timed_out:
+			'Point the cameras at a scene with more texture and move the rig slowly, keeping all cameras together, then try again.',
+		rejected: REJECTED_HINT,
+		failed: FAILED_HINT,
+	},
 };
 
-function describeFailure(failure: Failure) {
-	const hint = FAILURE_HINTS[failure.code];
+function describeFailure(failure: Failure, isFfc: boolean) {
+	const hint = FAILURE_HINTS[isFfc ? 'rig' : 'camera'][failure.code];
 	if (failure.code === 'rejected') {
 		return hint;
 	}
@@ -141,9 +172,11 @@ function describeFailure(failure: Failure) {
 
 function FailureNotice({
 	failure,
+	isFfc,
 	send,
 }: {
 	failure: Failure;
+	isFfc: boolean;
 	send: CalibrationCardProps['send'];
 }) {
 	return (
@@ -154,7 +187,9 @@ function FailureNotice({
 					? 'Calibration rejected'
 					: 'Calibration did not finish'
 			}
-			description={describeFailure(failure)}
+			description={describeFailure(failure, isFfc)}
+			// Buttons under the text: beside it, they squeezed the text into a narrow column.
+			bodyClassName="flex-col items-start"
 			actions={
 				failure.canForce ? (
 					<div className="calibration-actions">
