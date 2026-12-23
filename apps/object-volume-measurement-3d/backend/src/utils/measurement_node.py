@@ -55,6 +55,8 @@ class MeasurementNode(dai.node.ThreadedHostNode):
         dai.node.ThreadedHostNode.__init__(self)
 
         self.in_sync = self.createInput()
+        self.in_sync.setBlocking(False)
+        self.in_sync.setMaxSize(1)
         self.in_imu = self.createInput()
         self.in_imu.setBlocking(False)
         self.in_imu.setMaxSize(1)

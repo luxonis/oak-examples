@@ -284,18 +284,15 @@ class AnnotationNode(dai.node.ThreadedHostNode):
 
             if sel_i is not None:
                 self._poll_measurement_result()
+            dims, vol = self._last_dims, self._last_vol
 
             for i, d in enumerate(dets):
                 label = f"{d.labelName} {d.confidence:.2f}"
                 if i == sel_i:
-                    if isinstance(self._last_dims, list) and len(self._last_dims) == 3:
-                        label += (
-                            "\n"
-                            + " × ".join(f"{v:.1f}" for v in self._last_dims)
-                            + " cm"
-                        )
-                    if isinstance(self._last_vol, (int, float)):
-                        label += f"\n{round(self._last_vol)} cm³"
+                    if isinstance(dims, list) and len(dims) == 3:
+                        label += "\n" + " × ".join(f"{v:.1f}" for v in dims) + " cm"
+                    if isinstance(vol, (int, float)):
+                        label += f"\n{round(vol)} cm³"
                 self._draw_rotrect_and_label(helper, d, label)
 
             if lost:
