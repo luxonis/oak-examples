@@ -1,0 +1,22 @@
+# Cross-build environment: Debian 12 x86_64 host tools + arm64 libraries/headers
+# (same distribution as luxonis/oakapp-base, so okvis_live runs on its libraries).
+# arm64 packages are only unpacked (no maintainer scripts: those would need to run arm64 binaries).
+FROM debian:bookworm
+ENV DEBIAN_FRONTEND=noninteractive
+RUN dpkg --add-architecture arm64 && apt-get update && apt-get install -y --no-install-recommends \
+    build-essential crossbuild-essential-arm64 cmake ninja-build git ca-certificates pkg-config file \
+    libeigen3-dev
+RUN apt-get install -y --no-install-recommends --download-only \
+    libopencv-dev:arm64 libboost-dev:arm64 libboost-filesystem-dev:arm64 \
+    libgoogle-glog-dev:arm64 libsuitesparse-dev:arm64 libopenblas-openmp-dev:arm64 \
+    libgeographiclib-dev:arm64 libpcl-dev:arm64 \
+    && for d in /var/cache/apt/archives/*.deb; do \
+         dpkg-deb --fsys-tarfile "$d" | tar -x -C / --skip-old-files \
+           --exclude=./usr/bin --exclude=./bin --exclude=./usr/sbin --exclude=./sbin --exclude=./etc 2>/dev/null || true; \
+       done \
+    && L=/usr/lib/aarch64-linux-gnu \
+    && ln -sf openblas-openmp/libblas.so.3 $L/libblas.so.3 && ln -sf openblas-openmp/libblas.so $L/libblas.so \
+    && ln -sf openblas-openmp/liblapack.so.3 $L/liblapack.so.3 && ln -sf openblas-openmp/liblapack.so $L/liblapack.so \
+    && ls -la $L/openblas-openmp/ $L/libopencv_core.so $L/libpcl_io.so \
+    && apt-get clean
+RUN L=/usr/lib/aarch64-linux-gnu && ln -sf openblas-openmp/libopenblas.so.0 $L/libopenblas.so.0 && ln -sf openblas-openmp/libopenblas.so $L/libopenblas.so
