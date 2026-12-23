@@ -397,7 +397,12 @@ class CalibrationApp:
         self._pending = None
         self._applied = False
         last_group = self._active_group >= len(self._plan["groups"]) - 1
-        if self._history.poses_pending and last_group:
+        # Entered poses stay approximate until a selection of every camera has been
+        # solved; saving one pair must not mark the other cameras as calibrated.
+        covers_rig = set(self._selection or []) >= set(
+            self._plan["camerasWithIntrinsics"]
+        )
+        if self._history.poses_pending and last_group and covers_rig:
             self._history.set_poses_pending(False)
         if last_group:
             self._set_notice("success", "Calibration saved on the device.")
