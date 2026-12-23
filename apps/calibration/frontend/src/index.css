@@ -203,3 +203,15 @@
 	gap: 0.5rem;
 	justify-content: space-between;
 }
+
+/* Label above its date; a long label wraps instead of pushing the button. */
+.calibration-history-entry {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.calibration-history li > button {
+	flex-shrink: 0;
+}
