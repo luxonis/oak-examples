@@ -79,7 +79,7 @@ function CameraDetails({ camera }: { camera: PortCamera }) {
 				text={`${camera.sensor}, ${KIND_LABELS[camera.kind].toLowerCase()}${camera.module ? ` (${camera.module})` : ''}`}
 			/>
 			<SubLabel
-				text={`${camera.width} × ${camera.height} (${megapixels >= 1 ? megapixels.toFixed(0) : megapixels.toFixed(1)} MP), ${camera.autofocus ? 'autofocus' : 'fixed focus'}, board port ${camera.port}`}
+				text={`${camera.width} × ${camera.height} (${megapixels >= 1 ? megapixels.toFixed(0) : megapixels.toFixed(1)} MP), ${camera.autofocus ? 'autofocus' : 'fixed focus'}${camera.port ? `, board port ${camera.port}` : ''}`}
 			/>
 			{camera.streamable ? (
 				<SubLabel
