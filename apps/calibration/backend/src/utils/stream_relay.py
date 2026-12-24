@@ -2,7 +2,7 @@
 
 Every calibration change restarts the pipeline. Adding and removing topics on a
 RemoteConnection while a browser is subscribed stalled its WebSocket server, so
-the topics are created once and each pipeline's outputs are forwarded into them.
+each topic is created once, never removed, and fed by every later pipeline.
 """
 
 import depthai as dai
@@ -11,15 +11,21 @@ QUEUE_SIZE = 4
 
 
 class StreamRelay:
-    def __init__(
-        self, visualizer: dai.RemoteConnection, topics: dict[str, str]
-    ) -> None:
-        """Create one topic per name in `topics`, which maps topic names to their panel group."""
-        self._topics = {
-            name: visualizer.addTopic(name, group, maxSize=QUEUE_SIZE, blocking=False)
-            for name, group in topics.items()
-        }
+    def __init__(self, visualizer: dai.RemoteConnection) -> None:
+        self._visualizer = visualizer
+        self._topics: dict[str, dai.MessageQueue] = {}
         self._sources: dict[str, dai.MessageQueue] = {}
+
+    def add_topics(self, topics: dict[str, str]):
+        """Create the topics in `topics` that do not exist yet; it maps topic names to panel groups.
+
+        Topics are never removed, so a camera that is gone after a reconnect keeps an idle topic.
+        """
+        for name, group in topics.items():
+            if name not in self._topics:
+                self._topics[name] = self._visualizer.addTopic(
+                    name, group, maxSize=QUEUE_SIZE, blocking=False
+                )
 
     @property
     def active(self):

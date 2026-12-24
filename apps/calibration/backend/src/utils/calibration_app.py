@@ -45,6 +45,11 @@ logger = logging.getLogger(__name__)
 LOOP_INTERVAL_S = 0.02
 PIPELINE_RETRY_S = 5.0
 RECONNECT_TIMEOUT_S = 60.0
+CONNECTION_LOST = "Lost the connection to the device."
+DEVICE_UNREACHABLE = (
+    "Cannot reach the device. Check that it is turned on, connected and not used "
+    "by another app."
+)
 # XLink states in which an RVC2 device accepts a new connection.
 RVC2_FREE_STATES = (
     dai.XLinkDeviceState.X_LINK_BOOTLOADER,
@@ -67,8 +72,9 @@ class CalibrationApp:
         self._reopen_device = reopen_device
         self._visualizer = visualizer
         self._history = history
+        self._device_id = device.getDeviceId()
+        self._relay = StreamRelay(visualizer)
         self._use_device(device)
-        self._relay = StreamRelay(visualizer, self._topic_groups())
         self._commands: queue.Queue = queue.Queue()
         self._selection: Optional[list[dai.CameraBoardSocket]] = None
         self._active_group = 0
@@ -105,26 +111,36 @@ class CalibrationApp:
     def run(self, should_stop: Callable[[], bool]):
         while not should_stop():
             self._restart_requested = False
-            if self._device.isClosed():
-                self._reconnect()
-            self._plan = self._create_plan()
-            self._publish_state()
             try:
+                if self._device.isClosed():
+                    self._reconnect(should_stop)
+                    if should_stop():
+                        return
+                self._plan = self._create_plan()
+                self._publish_state()
                 self._run_pipeline(should_stop)
-            except RuntimeError as error:
-                # Reported to the frontend; the user can retry after fixing the device.
+            except (RuntimeError, dai.MessageQueue.QueueException) as error:
+                # Reported to the frontend; retried after a delay or on request.
                 logger.error("Pipeline failed: %s", error)
                 self._pipeline_error = str(error)
                 self._relay.detach()
                 self._publish_state()
-                if self._device.isClosed():
-                    # Commands such as Restore still need a device while the pipeline is down.
-                    self._reconnect()
+                self._reconnect_for_commands(should_stop)
                 self._wait_for_retry(should_stop)
             finally:
                 self._relay.detach()
                 # Shows the streams as starting while the device reconnects.
                 self._publish_state()
+
+    def _reconnect_for_commands(self, should_stop: Callable[[], bool]):
+        """Reopen a closed device, since commands such as Restore need one while the pipeline is down."""
+        if not self._device.isClosed():
+            return
+        try:
+            self._reconnect(should_stop)
+        except RuntimeError as error:
+            self._pipeline_error = str(error)
+            self._publish_state()
 
     def _topic_groups(self):
         """Every topic a pipeline of this device can feed, mapped to its panel group."""
@@ -137,32 +153,55 @@ class CalibrationApp:
         return topics
 
     def _use_device(self, device: dai.Device):
+        """Read a newly opened device; camera modules can change while its power is off."""
+        # DepthAI's own reconnect would restart the old pipeline on the new connection.
+        device.setMaxReconnectionAttempts(0)
         self._device = device
         self._profile = DeviceProfile(device)
         self._writer = CalibrationWriter(device, self._profile)
+        self._relay.add_topics(self._topic_groups())
 
-    def _reconnect(self):
-        """Open the device again; the previous session can take a few seconds to release it."""
+    def _reconnect(self, should_stop: Callable[[], bool]):
+        """Open the device again; the previous session can take a few seconds to release it.
+
+        Returns without a device when the app should stop.
+        """
         deadline = time.monotonic() + RECONNECT_TIMEOUT_S
         if self._profile.platform == dai.Platform.RVC2:
-            self._wait_until_rvc2_is_free(deadline)
-        while True:
+            self._wait_until_rvc2_is_free(deadline, should_stop)
+        while not should_stop():
             try:
-                self._use_device(self._reopen_device())
+                self._open_device()
                 return
             except (RuntimeError, ValueError) as error:
-                if time.monotonic() > deadline:
-                    raise
+                # DepthAI raises ValueError for a busy RVC4 device.
                 logger.info("Waiting for the device: %s", error)
+                if time.monotonic() > deadline:
+                    raise RuntimeError(DEVICE_UNREACHABLE) from error
                 time.sleep(1.0)
 
-    def _wait_until_rvc2_is_free(self, deadline: float):
+    def _open_device(self):
+        device = self._reopen_device()
+        try:
+            # An IP address can belong to another device after a power cycle.
+            if device.getDeviceId() != self._device_id:
+                raise RuntimeError(
+                    f"Expected device {self._device_id}, found {device.getDeviceId()}."
+                )
+            self._use_device(device)
+        except RuntimeError:
+            device.close()
+            raise
+
+    def _wait_until_rvc2_is_free(
+        self, deadline: float, should_stop: Callable[[], bool]
+    ):
         """Wait for the closed RVC2 device to reboot into its bootloader.
 
         Opening it before then takes the crash-dump path: on a PoE device the open
         blocks for about a minute and fails, where waiting reconnects in about 20 s.
         """
-        while time.monotonic() < deadline:
+        while not should_stop() and time.monotonic() < deadline:
             if any(
                 info.getDeviceId() == self._profile.device_id
                 and info.state in RVC2_FREE_STATES
@@ -182,30 +221,59 @@ class CalibrationApp:
         group = self._plan["group"]
         full = self._profile.read_calibration()
         self._device.setCalibration(for_group(full, group) if len(group) >= 2 else full)
-        with dai.Pipeline(self._device) as pipeline:
-            self._pipeline = CalibrationPipeline(
-                pipeline, self._profile, full, group, self._plan["stereoPair"]
-            )
-            self._runner = self._create_runner()
-            self._relay.attach(
-                {name: output for name, (output, _) in self._pipeline.topics.items()}
-            )
-            pipeline.start()
-            logger.info("Pipeline started.")
-            self._pipeline_error = None
-            self._publish_state()
-            while (
-                pipeline.isRunning()
-                and not should_stop()
-                and not self._restart_requested
-            ):
-                pipeline.processTasks()
-                self._relay.forward()
-                self._process_commands()
-                self._poll_runner()
-                time.sleep(LOOP_INTERVAL_S)
+        try:
+            with dai.Pipeline(self._device) as pipeline:
+                self._pipeline = CalibrationPipeline(
+                    pipeline, self._profile, full, group, self._plan["stereoPair"]
+                )
+                self._runner = self._create_runner()
+                self._relay.attach(
+                    {
+                        name: output
+                        for name, (output, _) in self._pipeline.topics.items()
+                    }
+                )
+                pipeline.start()
+                logger.info("Pipeline started.")
+                self._pipeline_error = None
+                self._publish_state()
+                while not should_stop() and not self._restart_requested:
+                    if not self._forward_streams(pipeline):
+                        self._lose_device()
+                    self._process_commands()
+                    self._poll_runner()
+                    time.sleep(LOOP_INTERVAL_S)
+        finally:
+            self._runner = None
+            self._pipeline = None
+
+    def _forward_streams(self, pipeline: dai.Pipeline):
+        """Forward the new messages; returns False once the device is lost."""
+        if not pipeline.isRunning():
+            return False
+        pipeline.processTasks()
+        try:
+            self._relay.forward()
+        except dai.MessageQueue.QueueException:
+            # DepthAI closes the queues when it loses the device.
+            return False
+        return True
+
+    def _lose_device(self):
+        """Report the lost device and leave the pipeline."""
+        if self._runner is not None and self._runner.run is not None:
+            self._failure = {
+                "code": "failed",
+                "message": "The connection to the device was lost during the run.",
+                "canForce": False,
+            }
         self._runner = None
-        self._pipeline = None
+        # Closing a device that lost power blocks for about a minute, so show
+        # the error before leaving the pipeline context.
+        self._pipeline_error = CONNECTION_LOST
+        self._relay.detach()
+        self._publish_state()
+        raise RuntimeError(CONNECTION_LOST)
 
     def _create_runner(self):
         node = self._pipeline.dynamic_calibration

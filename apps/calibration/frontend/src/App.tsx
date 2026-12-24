@@ -125,7 +125,7 @@ function Controls({
 			{state.pipelineError ? (
 				<Alert
 					intent="error"
-					title="The camera could not start"
+					title="The camera is not running"
 					description={state.pipelineError}
 					actions={
 						<Button
