@@ -11,21 +11,49 @@ import {
 	ExternalLink,
 	SubLabel,
 } from '@luxonis/ui-components';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell, LoadingState } from './AppShell.tsx';
 import { CalibrationCard } from './CalibrationCard.tsx';
 import { CameraSelection } from './CameraSelection.tsx';
 import { useNotifications } from './Notifications.tsx';
 import { PoseEditor } from './PoseEditor.tsx';
 import { RestoreCard } from './RestoreCard.tsx';
+import { SensorView } from './sensorView/SensorView.tsx';
 import type { CalibrationState } from './types.ts';
 import { useCalibrationState } from './useCalibrationState.ts';
 import { DOCS, useDocsReachable } from './useDocsReachable.ts';
+import { type PoseDraft, usePoseDraft } from './usePoseDraft.ts';
+
+const NO_POSES = {};
 
 function App() {
 	const { state, send } = useCalibrationState();
 	const docsReachable = useDocsReachable();
 	useNoticeToasts(state);
+	const calibratableCameras = useStable(
+		(state?.cameras ?? [])
+			.filter((camera) => camera.hasIntrinsics)
+			.map((camera) => camera.socket),
+	);
+	const intrinsics = useStable(
+		Object.fromEntries(
+			(state?.cameras ?? []).map((camera) => [
+				camera.socket,
+				camera.intrinsics,
+			]),
+		),
+	);
+	const poses = usePoseDraft(
+		calibratableCameras,
+		state?.storedPoses ?? NO_POSES,
+		state?.poseReference ?? null,
+	);
+	const [reenteringPoses, setReenteringPoses] = useState(false);
+	// FFC rigs show the poses being entered in 3D, under the streams where there is room.
+	const showSensorView =
+		state?.device.isFfc === true &&
+		calibratableCameras.length > 1 &&
+		(state.needsPoses || reenteringPoses);
 
 	return (
 		<AppShell
@@ -48,9 +76,21 @@ function App() {
 					<LoadingState title="Connecting to the camera" />
 				)
 			}
+			below={
+				state && showSensorView ? (
+					<SensorView poses={poses} intrinsics={intrinsics} />
+				) : undefined
+			}
 		>
 			{state ? (
-				<Controls state={state} send={send} docsReachable={docsReachable} />
+				<Controls
+					state={state}
+					send={send}
+					docsReachable={docsReachable}
+					poses={poses}
+					reenteringPoses={reenteringPoses}
+					onReenteringPosesChange={setReenteringPoses}
+				/>
 			) : null}
 		</AppShell>
 	);
@@ -60,14 +100,18 @@ function Controls({
 	state,
 	send,
 	docsReachable,
+	poses,
+	reenteringPoses,
+	onReenteringPosesChange,
 }: {
 	state: CalibrationState;
 	send: ReturnType<typeof useCalibrationState>['send'];
 	docsReachable: boolean;
+	poses: PoseDraft;
+	reenteringPoses: boolean;
+	onReenteringPosesChange: (open: boolean) => void;
 }) {
-	const calibratableCameras = state.cameras
-		.filter((camera) => camera.hasIntrinsics)
-		.map((camera) => camera.socket);
+	const calibratableCameras = poses.cameras;
 	const canCalibrate =
 		state.groups.length > 0 && !state.needsPoses && !state.pipelineError;
 	const showCameras =
@@ -101,13 +145,7 @@ function Controls({
 				/>
 			) : null}
 			{state.needsPoses ? (
-				<PoseEditor
-					cameras={calibratableCameras}
-					stored={state.storedPoses}
-					initialReference={state.poseReference}
-					required
-					send={send}
-				/>
+				<PoseEditor poses={poses} required send={send} />
 			) : null}
 			{/* Choose the cameras first, then calibrate them. */}
 			{showCameras ? (
@@ -122,12 +160,10 @@ function Controls({
 			!state.needsPoses &&
 			calibratableCameras.length > 1 ? (
 				<ReenterPoses
-					// A save changes the stored poses; start the editor from the new ones.
-					key={JSON.stringify(state.storedPoses)}
-					cameras={calibratableCameras}
-					stored={state.storedPoses}
-					initialReference={state.poseReference}
+					poses={poses}
 					send={send}
+					open={reenteringPoses}
+					onOpenChange={onReenteringPosesChange}
 				/>
 			) : null}
 			<RestoreCard
@@ -187,11 +223,21 @@ function CameraStreams({
 	);
 }
 
-function ReenterPoses(
-	props: Omit<Parameters<typeof PoseEditor>[0], 'required'>,
-) {
+function ReenterPoses({
+	open,
+	onOpenChange,
+	...props
+}: Omit<Parameters<typeof PoseEditor>[0], 'required'> & {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}) {
 	return (
-		<Accordion type="single" collapsible>
+		<Accordion
+			type="single"
+			collapsible
+			value={open ? 'poses' : ''}
+			onValueChange={(value: string) => onOpenChange(value === 'poses')}
+		>
 			<AccordionItem value="poses">
 				<AccordionTrigger>
 					Cameras moved? Enter new camera poses
@@ -232,6 +278,16 @@ function DocsCard({
 			)}
 		</Card>
 	);
+}
+
+/**
+ * The same value until its content changes. Every state message arrives as new objects,
+ * which would otherwise rebuild the sensor view and drop a drag in progress.
+ */
+function useStable<T>(value: T): T {
+	const key = JSON.stringify(value);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: The key stands for the value.
+	return useMemo(() => value, [key]);
 }
 
 function useNoticeToasts(state: CalibrationState | null) {

@@ -126,6 +126,26 @@ def stored_poses(
     return reference, poses
 
 
+def camera_intrinsics(
+    calibration: dai.CalibrationHandler, sockets: list[dai.CameraBoardSocket]
+):
+    """Pinhole intrinsics at the calibrated resolution, for the view cones of the sensor view."""
+    stored = calibration.getEepromData().cameraData
+    intrinsics = {}
+    for socket in sockets:
+        info = stored[socket]
+        matrix = info.intrinsicMatrix
+        intrinsics[socket] = {
+            "fx": matrix[0][0],
+            "fy": matrix[1][1],
+            "cx": matrix[0][2],
+            "cy": matrix[1][2],
+            "width": info.width,
+            "height": info.height,
+        }
+    return intrinsics
+
+
 def _root(
     socket: dai.CameraBoardSocket, poses: dict[dai.CameraBoardSocket, CameraPose]
 ):

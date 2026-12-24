@@ -1,3 +1,5 @@
+import type { Intrinsics } from './sensorView/SensorScene.tsx';
+
 export type CameraKind = 'color' | 'mono' | 'tof' | 'thermal' | 'other';
 
 export type Camera = {
@@ -5,6 +7,8 @@ export type Camera = {
 	sensor: string;
 	kind: CameraKind;
 	hasIntrinsics: boolean;
+	/** Pinhole intrinsics at the calibrated resolution, or null without intrinsics. */
+	intrinsics: Intrinsics | null;
 };
 
 export type Run = {

@@ -7,24 +7,17 @@ import {
 	Select,
 	SubLabel,
 } from '@luxonis/ui-components';
-import { useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Steps } from './AppShell.tsx';
 import type { CalibrationService } from './services.ts';
 import type { CameraPose } from './types.ts';
+import type { Draft, PoseDraft } from './usePoseDraft.ts';
 
 type PoseEditorProps = {
-	cameras: string[];
-	/** Poses already stored on the device; cameras without one start empty. */
-	stored: Record<string, CameraPose>;
-	initialReference: string | null;
+	poses: PoseDraft;
 	required: boolean;
 	send: (service: CalibrationService, body?: Record<string, unknown>) => void;
 };
-
-type Draft = Record<
-	string,
-	Record<'parent' | 'x' | 'y' | 'z' | 'roll' | 'pitch' | 'yaw', string>
->;
 
 const TRANSLATION_FIELDS = [
 	['x', 'X (right)'],
@@ -38,46 +31,6 @@ const ROTATION_FIELDS = [
 ] as const;
 
 const LIST_FORMAT = new Intl.ListFormat('en', { type: 'conjunction' });
-
-function createDraft(
-	cameras: string[],
-	reference: string,
-	stored: Record<string, CameraPose>,
-): Draft {
-	return Object.fromEntries(
-		cameras
-			.filter((camera) => camera !== reference)
-			.map((camera) => {
-				const pose = stored[camera];
-				if (pose && pose.parent !== camera && cameras.includes(pose.parent)) {
-					return [
-						camera,
-						{
-							parent: pose.parent,
-							x: String(pose.translation.x),
-							y: String(pose.translation.y),
-							z: String(pose.translation.z),
-							roll: String(pose.rotation.roll),
-							pitch: String(pose.rotation.pitch),
-							yaw: String(pose.rotation.yaw),
-						},
-					];
-				}
-				return [
-					camera,
-					{
-						parent: reference,
-						x: '',
-						y: '0',
-						z: '0',
-						roll: '0',
-						pitch: '0',
-						yaw: '0',
-					},
-				];
-			}),
-	);
-}
 
 function toPoses(draft: Draft) {
 	const poses: Record<string, CameraPose> = {};
@@ -114,35 +67,13 @@ function toPoses(draft: Draft) {
 	return { poses };
 }
 
-export function PoseEditor({
-	cameras,
-	stored,
-	initialReference,
-	required,
-	send,
-}: PoseEditorProps) {
-	const [reference, setReference] = useState(() =>
-		initialReference && cameras.includes(initialReference)
-			? initialReference
-			: cameras[0],
-	);
-	const [draft, setDraft] = useState(() =>
-		createDraft(cameras, reference, stored),
-	);
+export function PoseEditor({ poses, required, send }: PoseEditorProps) {
+	const { cameras, stored, storedReference, reference, draft, selected } =
+		poses;
 	const [error, setError] = useState<string | null>(null);
 	const unlinked = cameras.filter(
-		(camera) => !stored[camera] && camera !== initialReference,
+		(camera) => !stored[camera] && camera !== storedReference,
 	);
-
-	const changeReference = (camera: string) => {
-		setReference(camera);
-		setDraft(createDraft(cameras, camera, stored));
-	};
-	const update = (camera: string, field: keyof Draft[string], value: string) =>
-		setDraft((current) => ({
-			...current,
-			[camera]: { ...current[camera], [field]: value },
-		}));
 	const save = () => {
 		const result = toPoses(draft);
 		if ('error' in result) {
@@ -169,7 +100,7 @@ export function PoseEditor({
 				<Steps
 					items={[
 						'Pick a reference camera.',
-						'For every other camera, enter its position relative to another camera in centimeters, as seen from that camera. Cameras that are already linked start from the poses stored on the device.',
+						'For every other camera, enter its position relative to another camera in centimeters, as seen from that camera, or drag it in the sensor view under the streams. Cameras that are already linked start from the poses stored on the device.',
 						'Enter its rotation in degrees. Rough values are enough; Dynamic Calibration solves the exact poses.',
 					]}
 				/>
@@ -181,14 +112,16 @@ export function PoseEditor({
 							component: camera,
 						}))}
 						value={reference}
-						onChange={changeReference}
+						onChange={poses.changeReference}
 					/>
 				</div>
 				{Object.entries(draft).map(([camera, fields]) => (
-					<fieldset key={camera} className="calibration-fieldset">
-						<legend>
-							<Label text={camera} weight="medium" />
-						</legend>
+					<CameraFieldset
+						key={camera}
+						camera={camera}
+						selected={camera === selected}
+						onSelect={() => poses.select(camera)}
+					>
 						{stored[camera] ? null : (
 							<SubLabel text="No pose is stored for this camera yet. Enter at least one distance: a camera cannot sit at the position of the camera it is relative to." />
 						)}
@@ -202,7 +135,7 @@ export function PoseEditor({
 										component: candidate,
 									}))}
 								value={fields.parent}
-								onChange={(value) => update(camera, 'parent', value)}
+								onChange={(value) => poses.update(camera, { parent: value })}
 							/>
 						</div>
 						<div className="pose-grid">
@@ -212,7 +145,7 @@ export function PoseEditor({
 									label={`${label}, cm`}
 									placeholder={field === 'x' ? 'e.g. 7.5' : undefined}
 									value={fields[field]}
-									onChange={(value) => update(camera, field, value)}
+									onChange={(value) => poses.update(camera, { [field]: value })}
 								/>
 							))}
 							{ROTATION_FIELDS.map(([field, label]) => (
@@ -220,11 +153,11 @@ export function PoseEditor({
 									key={field}
 									label={`${label}, °`}
 									value={fields[field]}
-									onChange={(value) => update(camera, field, value)}
+									onChange={(value) => poses.update(camera, { [field]: value })}
 								/>
 							))}
 						</div>
-					</fieldset>
+					</CameraFieldset>
 				))}
 				{error ? <Alert intent="error" description={error} /> : null}
 				<div className="calibration-actions">
@@ -232,6 +165,47 @@ export function PoseEditor({
 				</div>
 			</div>
 		</Card>
+	);
+}
+
+/** One camera's fields; selecting it in the sensor view scrolls it into view. */
+function CameraFieldset({
+	camera,
+	selected,
+	onSelect,
+	children,
+}: {
+	camera: string;
+	selected: boolean;
+	onSelect: () => void;
+	children: ReactNode;
+}) {
+	const ref = useRef<HTMLFieldSetElement>(null);
+	const focused = useRef(false);
+	useEffect(() => {
+		// Only scroll when the selection came from the sensor view, not from typing here.
+		if (selected && !focused.current) {
+			ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+		}
+	}, [selected]);
+	return (
+		<fieldset
+			ref={ref}
+			className="calibration-fieldset"
+			data-selected={selected || undefined}
+			onFocus={() => {
+				focused.current = true;
+				onSelect();
+			}}
+			onBlur={() => {
+				focused.current = false;
+			}}
+		>
+			<legend>
+				<Label text={camera} weight="medium" />
+			</legend>
+			{children}
+		</fieldset>
 	);
 }
 

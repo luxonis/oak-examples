@@ -32,6 +32,7 @@ from .camera_poses import (
     CameraPose,
     InvalidCameraPoses,
     apply_camera_poses,
+    camera_intrinsics,
     stored_poses,
 )
 from .device_profile import DeviceProfile
@@ -242,6 +243,7 @@ class CalibrationApp:
             **self._plan_groups(calibration, with_intrinsics),
             "poseReference": reference,
             "storedPoses": poses,
+            "intrinsics": camera_intrinsics(calibration, with_intrinsics),
         }
 
     def _plan_groups(
@@ -593,6 +595,7 @@ class CalibrationApp:
                     "kind": camera.kind,
                     "hasIntrinsics": camera.socket
                     in self._plan.get("camerasWithIntrinsics", []),
+                    "intrinsics": self._plan.get("intrinsics", {}).get(camera.socket),
                 }
                 for camera in self._profile.cameras
             ],

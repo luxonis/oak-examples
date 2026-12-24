@@ -43,6 +43,7 @@ Offline calibration app for stereo, ToF and FFC devices. It checks and recalibra
 - [backend/src/utils/overlap_planner.py](backend/src/utils/overlap_planner.py): grouping cameras whose views overlap
 - [backend/src/utils/stream_relay.py](backend/src/utils/stream_relay.py): topics that outlive pipeline restarts
 - [frontend/src/App.tsx](frontend/src/App.tsx) and [frontend/src/CalibrationCard.tsx](frontend/src/CalibrationCard.tsx): UI and state polling
+- [frontend/src/sensorView/](frontend/src/sensorView/): 3D sensor view of the FFC camera poses being entered
 
 ## Architecture
 
@@ -57,6 +58,8 @@ Offline calibration app for stereo, ToF and FFC devices. It checks and recalibra
 - Flashing copies only `cameraData` into the current USER EEPROM calibration and keeps board info. It verifies the readback and restores the previous calibration on a mismatch. The pipeline then restarts with the new calibration.
 - Before every write, the replaced USER calibration is saved to `calibration-history-<device id>.json` in the storage directory (`OAKAGENT_STORAGE_APP` in standalone mode, `data/` otherwise). The frontend offers these and the factory calibration for restore.
 - FFC rigs without linking extrinsics show a pose editor. It starts from the poses already stored between cameras with intrinsics (`stored_poses`, sent as `storedPoses` and `poseReference`), so only unlinked cameras need new values. The entered poses are flashed, `posesPending` is stored in the history file, and Dynamic Calibration then runs with `keepCameraCenters=False` and relaxed coverage until the last group is saved.
+- While the pose editor is open on an FFC rig, `SensorView` draws the poses being entered in 3D under the streams (the `AppShell` `below` slot). The pose editor and the sensor view share one draft (`usePoseDraft`, held in `App`). Dragging a camera's handles writes its pose relative to its parent camera; selecting a camera in either one selects it in the other. `cameras[].intrinsics` in the state shapes the view cones.
+- The scene is adapted from the Viewer's Sensor View (`FfcCalibrationScene`) without the IMU and board parts. It draws in the reference camera's frame with -Y as screen up; the Viewer mirrors X instead, which shows the rig vertically flipped.
 - The frontend shows calibration guide links only when it can reach `docs.luxonis.com`.
 
 ## Data Flow
@@ -96,6 +99,7 @@ Offline calibration app for stereo, ToF and FFC devices. It checks and recalibra
 - `StereoDepth.setOutputSize` is not supported on RVC4, so the depth preview uses the preview frames.
 - Stopping a pipeline closes its `dai.Device` (verified on DepthAI 3.12.2 with RVC4), so every pipeline restart opens a new connection to the same device. Do not reuse a `dai.Device` across pipelines.
 - Adding and removing RemoteConnection topics on every restart while a browser was subscribed stalled the WebSocket server after a few restarts (DepthAI 3.12.2, Windows host). Keep topics stable and forward messages through `StreamRelay`; the app also does not call `registerPipeline`.
+- Every state poll (500 ms) parses into new objects. Values passed to the sensor view go through `useStable` in `App`; without it the scene rebuilt twice a second and dropped every drag before it ended.
 - `StreamRelay` source queues must stay blocking. A full non-blocking queue frees its oldest message inside the queue lock, and freeing a message made by a Python host node (`CoverageOverlay`, `ApplyDepthColormap`) needs the GIL that the main thread holds in `tryGetAll`. That deadlocked the app and every service call timed out.
 
 ## Non-Obvious Repo Conventions

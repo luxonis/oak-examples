@@ -215,3 +215,42 @@
 .calibration-history li > button {
 	flex-shrink: 0;
 }
+
+/* The camera that is selected in the sensor view. */
+.calibration-fieldset[data-selected] {
+	border-color: var(--lux-intent-active-border);
+}
+
+.sensor-scene {
+	border: 1px solid var(--lux-border);
+	border-radius: var(--lux-radius-lg);
+	height: 24rem;
+	overflow: hidden;
+	position: relative;
+}
+
+.sensor-scene-fallback {
+	align-items: center;
+	background: var(--lux-background);
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	inset: 0;
+	justify-content: center;
+	padding: 1rem;
+	position: absolute;
+	text-align: center;
+	z-index: 1;
+}
+
+.sensor-view-footer {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1rem;
+}
+
+.sensor-view-modes {
+	display: flex;
+	gap: 0.5rem;
+}
