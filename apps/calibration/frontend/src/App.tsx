@@ -131,6 +131,7 @@ function Controls({
 						<Button
 							size="sm"
 							variant="outline"
+							intent="error"
 							label="Try again"
 							onClick={() => send('Retry Pipeline')}
 						/>

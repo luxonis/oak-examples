@@ -179,9 +179,10 @@ function FailureNotice({
 	isFfc: boolean;
 	send: CalibrationCardProps['send'];
 }) {
+	const intent = failure.code === 'rejected' ? 'error' : 'warning';
 	return (
 		<Alert
-			intent={failure.code === 'rejected' ? 'error' : 'warning'}
+			intent={intent}
 			title={
 				failure.code === 'rejected'
 					? 'Calibration rejected'
@@ -195,12 +196,14 @@ function FailureNotice({
 					<div className="calibration-actions">
 						<Button
 							variant="outline"
+							intent={intent}
 							size="sm"
 							label="Force check"
 							onClick={() => send('Check Calibration', { force: true })}
 						/>
 						<Button
 							variant="outline"
+							intent={intent}
 							size="sm"
 							label="Force recalibration"
 							onClick={() => send('Recalibrate', { force: true })}
