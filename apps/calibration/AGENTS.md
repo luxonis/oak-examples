@@ -107,7 +107,7 @@ Offline calibration app for stereo, ToF and FFC devices. It checks and recalibra
 
 - Stream panels group each `<socket> overlay` annotation topic with its `<socket>` image topic through `topicGroups`; without it every panel would show every overlay. The `Streams` viewer has no panel titles with `hideToolbar`, so the overlay draws the camera's name.
 - `Pipeline started.` is logged after each pipeline start, including restarts after a flash or a group change.
-- A pipeline start failure, such as an unsynced external frame sync, is reported in the UI with a retry instead of exiting.
+- A pipeline start failure, such as an unsynced external frame sync, is reported in the UI and retried every few seconds instead of exiting. There is no retry button: the app retries on its own, and a click queued while it reconnected restarted the pipeline that had just started.
 
 ## Related Examples
 

@@ -103,7 +103,6 @@ class CalibrationApp:
             "Select Group": self._select_group,
             "Set Camera Poses": self._set_camera_poses,
             "Restore Calibration": self._restore,
-            "Retry Pipeline": self._retry_pipeline,
         }
         for name, handler in commands.items():
             self._visualizer.registerService(name, self._queue_command(handler))
@@ -120,7 +119,7 @@ class CalibrationApp:
                 self._publish_state()
                 self._run_pipeline(should_stop)
             except (RuntimeError, dai.MessageQueue.QueueException) as error:
-                # Reported to the frontend; retried after a delay or on request.
+                # Reported to the frontend and retried after a delay.
                 logger.error("Pipeline failed: %s", error)
                 self._pipeline_error = str(error)
                 self._relay.detach()
@@ -588,9 +587,6 @@ class CalibrationApp:
             raise CommandRejected(
                 f"The factory calibration could not be read: {error}"
             ) from error
-
-    def _retry_pipeline(self, _: dict):
-        self._restart()
 
     def _require_pending(self):
         if self._pending is None or self._runner is None:

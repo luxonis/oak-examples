@@ -6,7 +6,6 @@ import {
 	AccordionTrigger,
 	Alert,
 	Badge,
-	Button,
 	Card,
 	ExternalLink,
 	SubLabel,
@@ -126,16 +125,7 @@ function Controls({
 				<Alert
 					intent="error"
 					title="The camera is not running"
-					description={state.pipelineError}
-					actions={
-						<Button
-							size="sm"
-							variant="outline"
-							intent="error"
-							label="Try again"
-							onClick={() => send('Retry Pipeline')}
-						/>
-					}
+					description={`${state.pipelineError} The app retries on its own.`}
 				/>
 			) : null}
 			{state.unsupportedReason && !state.needsPoses ? (

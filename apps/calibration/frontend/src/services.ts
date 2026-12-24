@@ -15,8 +15,7 @@ export type CalibrationService =
 	| 'Select Cameras'
 	| 'Select Group'
 	| 'Set Camera Poses'
-	| 'Restore Calibration'
-	| 'Retry Pipeline';
+	| 'Restore Calibration';
 
 export function postToCalibrationService(
 	connection: DAIConnection | null,
