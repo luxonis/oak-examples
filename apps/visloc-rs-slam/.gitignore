@@ -1,0 +1,3 @@
+native/bin/
+__pycache__/
+*.oakapp
