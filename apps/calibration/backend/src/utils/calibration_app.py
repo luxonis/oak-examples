@@ -3,11 +3,13 @@
 Frontend services only queue commands and read a state snapshot. All device
 access, including pipeline restarts and EEPROM writes, happens on the main loop.
 Stopping a pipeline closes its device, so every pipeline gets a new connection.
+Another device can take the place of a lost one without restarting the app.
 """
 
 import logging
 import queue
 import time
+from pathlib import Path
 from typing import Callable, Optional
 
 import depthai as dai
@@ -65,30 +67,24 @@ class CalibrationApp:
     def __init__(
         self,
         device: dai.Device,
-        reopen_device: Callable[[], dai.Device],
+        address: Optional[str],
         visualizer: dai.RemoteConnection,
-        history: CalibrationHistory,
+        storage: Path,
     ) -> None:
-        self._reopen_device = reopen_device
+        """`address` is the --device name, ID or IP; `storage` holds each device's history."""
+        self._address = address
         self._visualizer = visualizer
-        self._history = history
-        self._device_id = device.getDeviceId()
+        self._storage = storage
+        self._device_id: Optional[str] = None
         self._relay = StreamRelay(visualizer)
-        self._use_device(device)
         self._commands: queue.Queue = queue.Queue()
-        self._selection: Optional[list[dai.CameraBoardSocket]] = None
-        self._active_group = 0
-        self._plan: dict = {}
         self._runner: Optional[DynamicCalibrationRunner] = None
         self._pipeline: Optional[CalibrationPipeline] = None
-        self._pending: Optional[dict] = None
-        self._result: Optional[dict] = None
-        self._failure: Optional[dict] = None
         self._notice: Optional[dict] = None
-        self._applied = False
         self._pipeline_error: Optional[str] = None
         self._restart_requested = False
         self._state: dict = {}
+        self._use_device(device)
 
     def register_services(self):
         self._visualizer.registerService("Get Calibration State", lambda _: self._state)
@@ -152,16 +148,26 @@ class CalibrationApp:
         return topics
 
     def _use_device(self, device: dai.Device):
-        """Read a newly opened device; camera modules can change while its power is off."""
+        """Read a newly opened device, which can be another device than before.
+
+        Camera modules can also change while the power is off, so the profile is read again.
+        """
         # DepthAI's own reconnect would restart the old pipeline on the new connection.
         device.setMaxReconnectionAttempts(0)
+        device_id = device.getDeviceId()
+        if device_id != self._device_id:
+            if self._device_id is not None:
+                logger.info("Another device took over: %s.", device_id)
+            self._device_id = device_id
+            self._history = CalibrationHistory(self._storage, device_id)
+            self._forget_device_state()
         self._device = device
         self._profile = DeviceProfile(device)
         self._writer = CalibrationWriter(device, self._profile)
         self._relay.add_topics(self._topic_groups())
 
     def _reconnect(self, should_stop: Callable[[], bool]):
-        """Open the device again; the previous session can take a few seconds to release it.
+        """Open a device again; the previous session can take a few seconds to release it.
 
         Returns without a device when the app should stop.
         """
@@ -179,18 +185,37 @@ class CalibrationApp:
                     raise RuntimeError(DEVICE_UNREACHABLE) from error
                 time.sleep(1.0)
 
+    def _forget_device_state(self):
+        """Drop the selection and results of the previous device."""
+        self._selection: Optional[list[dai.CameraBoardSocket]] = None
+        self._active_group = 0
+        self._plan: dict = {}
+        self._pending: Optional[dict] = None
+        self._result: Optional[dict] = None
+        self._failure: Optional[dict] = None
+        self._applied = False
+
     def _open_device(self):
-        device = self._reopen_device()
+        device = self._open()
         try:
-            # An IP address can belong to another device after a power cycle.
-            if device.getDeviceId() != self._device_id:
-                raise RuntimeError(
-                    f"Expected device {self._device_id}, found {device.getDeviceId()}."
-                )
             self._use_device(device)
         except RuntimeError:
+            # Close it, or the next attempt finds the device busy.
             device.close()
             raise
+
+    def _open(self):
+        """Open the --device address; without one, the previous device while it is
+        still connected, else the first device found, so the user can swap devices."""
+        if self._address:
+            # Reopen the address the user gave: discovery by device ID may not reach it.
+            return dai.Device(dai.DeviceInfo(self._address))
+        if any(
+            info.getDeviceId() == self._device_id
+            for info in dai.Device.getAllAvailableDevices()
+        ):
+            return dai.Device(dai.DeviceInfo(self._device_id))
+        return dai.Device()
 
     def _wait_until_rvc2_is_free(
         self, deadline: float, should_stop: Callable[[], bool]
