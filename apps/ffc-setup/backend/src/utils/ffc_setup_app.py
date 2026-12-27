@@ -1,6 +1,7 @@
 """Stream every connected camera and report which camera sits in which port.
 
-A pipeline that fails to start is retried every few seconds, or at once when the
+The app starts before a device is connected and opens one as soon as it can. A
+pipeline that fails to start is retried every few seconds, or at once when the
 user asks. Stopping a pipeline closes its device, so every attempt opens a new
 connection.
 """
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 LOOP_INTERVAL_S = 0.02
 PIPELINE_RETRY_S = 5.0
 RECONNECT_TIMEOUT_S = 60.0
+DEVICE_SEARCH_INTERVAL_S = 2.0
 CONNECTION_LOST = "Lost the connection to the device."
 DEVICE_UNREACHABLE = (
     "Cannot reach the device. Check that it is turned on, connected and not used "
@@ -34,22 +36,24 @@ RVC2_FREE_STATES = (
 
 class FfcSetupApp:
     def __init__(
-        self,
-        device: dai.Device,
-        reopen_device: Callable[[], dai.Device],
-        visualizer: dai.RemoteConnection,
+        self, address: Optional[str], visualizer: dai.RemoteConnection
     ) -> None:
-        self._reopen_device = reopen_device
+        """`address` is the --device name, ID or IP; without it the first device found is used."""
+        self._address = address
         self._visualizer = visualizer
-        self._device_id = device.getDeviceId()
-        self._platform = device.getPlatform()
-        self._product = device.getProductName() or device.getDeviceName()
+        self._device: Optional[dai.Device] = None
+        # Known once the first device is open; later connections must reach the same one.
+        self._device_id: Optional[str] = None
+        self._platform: Optional[dai.Platform] = None
+        self._product: Optional[str] = None
+        self._cameras: list[Camera] = []
+        self._ports: list[str] = []
         self._relay = StreamRelay(visualizer)
         self._pipeline_error: Optional[str] = None
         self._retry_requested = False
         self._waiting_for_retry = False
         self._state: dict = {}
-        self._use_device(device)
+        self._publish_state()
 
     def register_services(self):
         self._visualizer.registerService("Get Setup State", lambda _: self._state)
@@ -58,10 +62,12 @@ class FfcSetupApp:
     def run(self, should_stop: Callable[[], bool]):
         while not should_stop():
             try:
-                if self._device.isClosed():
+                if self._device is None:
+                    self._wait_for_device(should_stop)
+                elif self._device.isClosed():
                     self._reconnect(should_stop)
-                    if should_stop():
-                        return
+                if should_stop():
+                    return
                 self._publish_state()
                 self._retry_requested = False
                 self._run_pipeline(should_stop)
@@ -75,6 +81,33 @@ class FfcSetupApp:
                 self._relay.detach()
                 # Shows the streams as starting while the device reconnects.
                 self._publish_state()
+
+    def _wait_for_device(self, should_stop: Callable[[], bool]):
+        """Open the first device, however long it takes to be connected."""
+        while not should_stop():
+            try:
+                device = self._open()
+            except (RuntimeError, ValueError) as error:
+                logger.info("Waiting for a device: %s", error)
+                time.sleep(DEVICE_SEARCH_INTERVAL_S)
+                continue
+            self._device_id = device.getDeviceId()
+            self._platform = device.getPlatform()
+            self._product = str(device.getProductName() or device.getDeviceName())
+            logger.info("Connected to %s (%s).", self._product, self._device_id)
+            try:
+                self._use_device(device)
+            except RuntimeError:
+                # Close it, or the next attempt finds the device busy.
+                device.close()
+                raise
+            return
+
+    def _open(self):
+        """Open the --device address, else the device opened before, else the first one found."""
+        # Reopen the address the user gave: discovery by device ID may not reach it.
+        target = self._address or self._device_id
+        return dai.Device(dai.DeviceInfo(target)) if target else dai.Device()
 
     def _use_device(self, device: dai.Device):
         """Read the cameras of a newly opened device; modules can move while its power is off."""
@@ -167,7 +200,7 @@ class FfcSetupApp:
                 time.sleep(1.0)
 
     def _open_device(self):
-        device = self._reopen_device()
+        device = self._open()
         try:
             # An IP address can belong to another device after a power cycle.
             if device.getDeviceId() != self._device_id:
@@ -198,11 +231,14 @@ class FfcSetupApp:
     def _publish_state(self):
         cameras = {camera.socket.name: camera for camera in self._cameras}
         self._state = {
-            "device": {
+            "device": None
+            if self._platform is None
+            else {
                 "id": self._device_id,
                 "product": self._product,
                 "platform": self._platform.name,
             },
+            "address": self._address,
             "ports": [
                 _port_state(socket, cameras.get(socket)) for socket in self._ports
             ],

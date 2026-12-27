@@ -16,7 +16,10 @@ export type Port = {
 };
 
 export type SetupState = {
-	device: { id: string; product: string; platform: string };
+	/** Null until the app has opened a device. */
+	device: { id: string; product: string; platform: string } | null;
+	/** The --device name, ID or IP the app looks for, or null for the first device found. */
+	address: string | null;
 	ports: Port[];
 	streams: string[];
 	pipelineError: string | null;

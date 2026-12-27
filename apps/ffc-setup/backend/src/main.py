@@ -30,11 +30,7 @@ with serve_frontend(
     enabled=not args.no_frontend and not os.environ.get("OAKAPP_STATIC_FRONTEND_PORT"),
 ):
     visualizer = dai.RemoteConnection(serveFrontend=False)
-    device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
-    logger.info("Connected to %s (%s).", device.getProductName(), device.getDeviceId())
-
-    # Reopen the address the user gave: discovery by device ID may not reach it.
-    reopen_info = dai.DeviceInfo(args.device or device.getDeviceId())
-    app = FfcSetupApp(device, lambda: dai.Device(reopen_info), visualizer)
+    # The app opens the device itself and waits until one is connected.
+    app = FfcSetupApp(args.device, visualizer)
     app.register_services()
     app.run(lambda: shutdown_requested)

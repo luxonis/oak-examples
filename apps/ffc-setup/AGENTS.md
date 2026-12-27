@@ -47,6 +47,7 @@ Offline setup app for OAK FFC devices. It shows which camera module sits in whic
 - The module name comes from the module's own EEPROM (`readCBACalibration(socket).getEepromData().productName`, such as `OAK-FFC-V2-IMX586-FF`). A module without its own EEPROM returns the device's calibration, recognized by the device's board name, and is shown without a module name.
 - DepthAI reports only connected cameras. `BOARD_PORTS` lists the ports of known boards so the frontend can show the empty ones.
 - Each camera and label topic is created once, when its port first holds a camera, and is never removed ([backend/src/utils/stream_relay.py](backend/src/utils/stream_relay.py)); the main loop forwards each pipeline's outputs into them.
+- The app starts without a device. Until it opens one, the state has `device: null` and the frontend shows "Waiting for a device" with the `--device` address. It tries to open the device every 2 seconds after each search (a search for a missing address takes about 12 seconds), so the app can be started before the device is plugged in or booted.
 - A pipeline that fails to start is reported in `pipelineError` and retried after 5 seconds or when the frontend calls `Retry Pipeline`. Every retry opens a new device connection, at the `--device` address if one was given, and checks that it is still the same device.
 - The frontend polls `Get Setup State` every second.
 

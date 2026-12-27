@@ -25,7 +25,7 @@ function App() {
 		<AppShell
 			title="FFC Setup"
 			status={
-				state ? (
+				state?.device ? (
 					<Badge
 						intent="gray"
 						label={`${state.device.product} (${state.device.platform})`}
@@ -33,7 +33,16 @@ function App() {
 				) : null
 			}
 			streams={
-				state ? (
+				state && !state.device ? (
+					<LoadingState
+						title="Waiting for a device"
+						subtitle={
+							state.address
+								? `Looking for the device at ${state.address}. Check that it is turned on and connected.`
+								: 'Connect an OAK device. The app opens the first one it finds.'
+						}
+					/>
+				) : state ? (
 					<CameraStreams
 						streams={state.streams}
 						failed={state.pipelineError !== null}
@@ -44,7 +53,7 @@ function App() {
 				)
 			}
 		>
-			{state ? (
+			{state?.device ? (
 				<>
 					{state.pipelineError ? (
 						<Alert
