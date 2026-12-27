@@ -1,9 +1,9 @@
 """Stream every connected camera and report which camera sits in which port.
 
-The app starts before a device is connected and opens one as soon as it can. A
-pipeline that fails to start is retried every few seconds, or at once when the
-user asks. Stopping a pipeline closes its device, so every attempt opens a new
-connection.
+The app starts before a device is connected and opens one as soon as it can.
+Another device can take its place without restarting the app. A pipeline that
+fails to start is retried every few seconds, or at once when the user asks.
+Stopping a pipeline closes its device, so every attempt opens a new connection.
 """
 
 import logging
@@ -42,7 +42,7 @@ class FfcSetupApp:
         self._address = address
         self._visualizer = visualizer
         self._device: Optional[dai.Device] = None
-        # Known once the first device is open; later connections must reach the same one.
+        # The open device's identity; another device can take its place on a reconnect.
         self._device_id: Optional[str] = None
         self._platform: Optional[dai.Platform] = None
         self._product: Optional[str] = None
@@ -86,40 +86,56 @@ class FfcSetupApp:
         """Open the first device, however long it takes to be connected."""
         while not should_stop():
             try:
-                device = self._open()
+                self._open_device()
+                return
             except (RuntimeError, ValueError) as error:
                 logger.info("Waiting for a device: %s", error)
                 time.sleep(DEVICE_SEARCH_INTERVAL_S)
-                continue
-            self._device_id = device.getDeviceId()
-            self._platform = device.getPlatform()
-            self._product = str(device.getProductName() or device.getDeviceName())
-            logger.info("Connected to %s (%s).", self._product, self._device_id)
-            try:
-                self._use_device(device)
-            except RuntimeError:
-                # Close it, or the next attempt finds the device busy.
-                device.close()
-                raise
-            return
+
+    def _open_device(self):
+        device = self._open()
+        try:
+            self._use_device(device)
+        except RuntimeError:
+            # Close it, or the next attempt finds the device busy.
+            device.close()
+            raise
 
     def _open(self):
-        """Open the --device address, else the device opened before, else the first one found."""
-        # Reopen the address the user gave: discovery by device ID may not reach it.
-        target = self._address or self._device_id
-        return dai.Device(dai.DeviceInfo(target)) if target else dai.Device()
+        """Open the --device address; without one, the previous device while it is
+        still connected, else the first device found, so the user can swap devices."""
+        if self._address:
+            # Reopen the address the user gave: discovery by device ID may not reach it.
+            return dai.Device(dai.DeviceInfo(self._address))
+        if self._device_id and any(
+            info.getDeviceId() == self._device_id
+            for info in dai.Device.getAllAvailableDevices()
+        ):
+            return dai.Device(dai.DeviceInfo(self._device_id))
+        return dai.Device()
 
     def _use_device(self, device: dai.Device):
-        """Read the cameras of a newly opened device; modules can move while its power is off."""
+        """Read a newly opened device, which can be another device than before.
+
+        Camera modules can also move while the power is off, so the cameras are detected again.
+        """
         # DepthAI's own reconnect would restart the old pipeline without this check.
         device.setMaxReconnectionAttempts(0)
+        self._device_id = device.getDeviceId()
+        self._platform = device.getPlatform()
+        self._product = str(device.getProductName() or device.getDeviceName())
+        logger.info("Connected to %s (%s).", self._product, self._device_id)
         self._cameras = detect_cameras(device)
         self._ports = board_ports(self._product, self._cameras)
         self._relay.add_topics(self._topic_groups())
         self._device = device
         logger.info(
             "Cameras: %s",
-            ", ".join(f"{camera.label} on {camera.port}" for camera in self._cameras)
+            # RVC2 reports no board port name.
+            ", ".join(
+                f"{camera.label} on {camera.port}" if camera.port else camera.label
+                for camera in self._cameras
+            )
             or "none",
         )
 
@@ -181,7 +197,7 @@ class FfcSetupApp:
         self._waiting_for_retry = False
 
     def _reconnect(self, should_stop: Callable[[], bool]):
-        """Open the device again; the previous session can take a few seconds to release it.
+        """Open a device again; the previous session can take a few seconds to release it.
 
         Returns without a device when the app should stop.
         """
@@ -198,19 +214,6 @@ class FfcSetupApp:
                 if time.monotonic() > deadline:
                     raise RuntimeError(DEVICE_UNREACHABLE) from error
                 time.sleep(1.0)
-
-    def _open_device(self):
-        device = self._open()
-        try:
-            # An IP address can belong to another device after a power cycle.
-            if device.getDeviceId() != self._device_id:
-                raise RuntimeError(
-                    f"Expected device {self._device_id}, found {device.getDeviceId()}."
-                )
-            self._use_device(device)
-        except RuntimeError:
-            device.close()
-            raise
 
     def _wait_until_rvc2_is_free(
         self, deadline: float, should_stop: Callable[[], bool]
