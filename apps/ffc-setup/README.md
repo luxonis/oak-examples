@@ -2,6 +2,8 @@
 
 A setup app for OAK FFC devices that runs fully offline. It detects which camera ports hold a camera module and streams every connected sensor, so you can check that each module works, which port it sits in and how it is mounted. It is meant as the default app on OAK 4 FFC; on other OAK devices it lists and streams their cameras the same way.
 
+![Covering a camera to find its port in the FFC Setup app](media/demo.gif)
+
 ## Features
 
 - **Port overview**: lists every port of the board, with the sensor, camera module, resolution and focus type of each connected camera. Empty ports are listed too on boards the app knows (OAK 4 FFC).
