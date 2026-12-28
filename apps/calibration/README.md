@@ -2,6 +2,10 @@
 
 An offline calibration app for stereo, ToF and FFC devices. It checks the calibration between the device's cameras with [Dynamic Calibration](https://docs.luxonis.com/hardware/platform/depth/dynamic-calibration/), recalibrates them, saves the result to the device, and restores earlier calibrations. It needs no network connection; links to the calibration guides appear once the docs site is reachable.
 
+![Checking and recalibrating an OAK4-D in the Calibration app](media/demo.gif)
+
+The demo is sped up while the app collects images.
+
 ## Features
 
 - **Check calibration**: compares the current calibration with what the scene supports and rates it Good, Can be improved or Needs recalibration.
