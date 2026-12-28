@@ -102,6 +102,7 @@ Offline calibration app for stereo, ToF and FFC devices. It checks and recalibra
 - Adding and removing RemoteConnection topics on every restart while a browser was subscribed stalled the WebSocket server after a few restarts (DepthAI 3.12.2, Windows host). Keep topics stable and forward messages through `StreamRelay`; the app also does not call `registerPipeline`.
 - Every state poll (500 ms) parses into new objects. Values passed to the sensor view go through `useStable` in `App`; without it the scene rebuilt twice a second and dropped every drag before it ended.
 - `StreamRelay` source queues must stay blocking. A full non-blocking queue frees its oldest message inside the queue lock, and freeing a message made by a Python host node (`CoverageOverlay`, `ApplyDepthColormap`) needs the GIL that the main thread holds in `tryGetAll`. That deadlocked the app and every service call timed out.
+- `StreamRelay` must pause after each camera and depth frame (`SEND_INTERVAL_S`). `RemoteConnection` keeps at most three unsent messages per browser and drops the rest; without the pause, an OAK4-D lost up to 10% of its depth frames and some camera frames.
 
 ## Non-Obvious Repo Conventions
 
