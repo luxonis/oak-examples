@@ -44,7 +44,7 @@ export function CalibrationCard({ state, send }: CalibrationCardProps) {
 				{state.posesPending ? (
 					<Alert
 						intent="warning"
-						description="The camera poses you entered are approximate. Run Recalibrate to solve the exact poses."
+						description="The camera poses you entered are not calibrated yet. Run Recalibrate to refine them. It cannot correct the distances between the cameras, so make sure you measured those."
 					/>
 				) : null}
 				{state.run ? (

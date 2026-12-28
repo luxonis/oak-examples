@@ -1,10 +1,11 @@
 """Approximate camera poses entered by the user for an FFC rig.
 
 A new FFC rig has camera intrinsics but no extrinsics, so Dynamic Calibration
-cannot tell which cameras overlap. The user enters each camera's rough position
-and orientation relative to another camera. These are written to the device as
-a starting point, and Dynamic Calibration then solves the real extrinsics with
-`keepCameraCenters=False`.
+cannot tell which cameras overlap. The user enters each camera's measured position
+and rough orientation relative to another camera. These are written to the device
+as a starting point, and Dynamic Calibration then refines them with
+`keepCameraCenters=False`. It cannot recover the scale from images, so the
+distances between cameras must be measured.
 """
 
 import math

@@ -12,7 +12,7 @@ The demo is sped up while the app collects images.
 - **Recalibrate**: solves new extrinsics, shows the rotation change and Sampson error, and lets you try the result on the streams before saving it.
 - **Save to device**: writes the cameras' calibration to EEPROM, keeps board information, verifies the written data and restores the previous calibration if the readback differs.
 - **Restore**: every saved or restored calibration keeps a copy of the one it replaced, so you can return to it or to the factory calibration.
-- **Multi-camera and FFC rigs**: cameras whose views overlap are calibrated together, one group at a time. An FFC board whose cameras are not yet calibrated to each other asks for approximate camera poses first, and shows them in a 3D sensor view as you enter or drag them.
+- **Multi-camera and FFC rigs**: cameras whose views overlap are calibrated together, one group at a time. An FFC board whose cameras are not yet calibrated to each other asks for the camera poses first, and shows them in a 3D sensor view as you enter or drag them. Rough angles are enough, but measure the distances between the lens centers: Dynamic Calibration cannot, and depth is only as accurate as they are.
 - **ToF devices**: the color and stereo cameras are recalibrated; the ToF sensor keeps its factory calibration, which needs a calibration board to change.
 
 ## Usage

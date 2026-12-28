@@ -580,7 +580,7 @@ class CalibrationApp:
         self._active_group = 0
         self._clear_results()
         self._set_notice(
-            "success", "Camera poses saved. Run Recalibrate to solve the exact poses."
+            "success", "Camera poses saved. Run Recalibrate to refine them."
         )
         self._restart()
 

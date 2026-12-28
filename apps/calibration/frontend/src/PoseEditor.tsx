@@ -92,8 +92,8 @@ export function PoseEditor({ poses, required, send }: PoseEditorProps) {
 						intent="warning"
 						description={
 							Object.keys(stored).length > 0 && unlinked.length > 0
-								? `${LIST_FORMAT.format(unlinked)} ${unlinked.length === 1 ? 'is' : 'are'} not linked to the other cameras yet. Enter ${unlinked.length === 1 ? 'its' : 'their'} approximate pose so Dynamic Calibration knows which cameras overlap.`
-								: 'The cameras on this FFC board are not calibrated to each other yet. Enter their approximate poses so Dynamic Calibration knows which cameras overlap.'
+								? `${LIST_FORMAT.format(unlinked)} ${unlinked.length === 1 ? 'is' : 'are'} not linked to the other cameras yet. Enter ${unlinked.length === 1 ? 'its' : 'their'} pose so Dynamic Calibration knows which cameras overlap and how far apart they are.`
+								: 'The cameras on this FFC board are not calibrated to each other yet. Enter their poses so Dynamic Calibration knows which cameras overlap and how far apart they are.'
 						}
 					/>
 				) : null}
@@ -101,7 +101,8 @@ export function PoseEditor({ poses, required, send }: PoseEditorProps) {
 					items={[
 						'Pick a reference camera.',
 						'For every other camera, enter its position relative to another camera in centimeters, as seen from that camera, or drag it in the sensor view under the streams. Cameras that are already linked start from the poses stored on the device.',
-						'Enter its rotation in degrees. Rough values are enough; Dynamic Calibration solves the exact poses.',
+						'Measure the distance between the lens centers. Dynamic Calibration cannot measure it, and a wrong distance makes every depth value wrong by the same percentage.',
+						'Enter the rotation of each camera in degrees. Rough angles are enough; Dynamic Calibration refines them.',
 					]}
 				/>
 				<div className="pose-field">
