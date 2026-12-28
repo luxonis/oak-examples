@@ -80,6 +80,7 @@ Offline setup app for OAK FFC devices. It shows which camera module sits in whic
 - The RVC2 H.264 encoder needs a width that is a multiple of 32 and a height that is a multiple of 8; `camera_ports._fit` rounds every preview size that way.
 - Stopping a pipeline closes its `dai.Device`, so every retry opens a new connection. A closed RVC2 device must reboot into its bootloader first, so `_reconnect` waits for that state.
 - `StreamRelay` source queues must stay blocking. A full non-blocking queue frees its oldest message inside the queue lock, and freeing a message made by a Python host node (`PortLabel`) needs the GIL that the main thread holds in `tryGetAll`.
+- `StreamRelay` must pause after each video frame (`SEND_INTERVAL_S`). `RemoteConnection` keeps at most three unsent messages per browser and drops the rest; without the pause, four cameras lost up to 40% of the last camera's frames and its video broke up.
 - `HostNode` already defines a read-only `out` property, so `PortLabel` names its output `labels`.
 
 ## Non-Obvious Repo Conventions

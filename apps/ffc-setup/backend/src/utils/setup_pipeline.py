@@ -6,6 +6,9 @@ from .camera_ports import Camera
 from .port_label import PortLabel
 
 LABEL_SUFFIX = " label"
+# The automatic bitrate is about 1 Mbit/s at the preview size, which turns blocky
+# when a camera moves.
+PREVIEW_BITRATE_KBPS = 4000
 
 
 def label_topic(camera: Camera):
@@ -32,6 +35,7 @@ class SetupPipeline:
         encoder.setDefaultProfilePreset(
             camera.preview_fps, dai.VideoEncoderProperties.Profile.H264_MAIN
         )
+        encoder.setBitrateKbps(PREVIEW_BITRATE_KBPS)
         preview.link(encoder.input)
         label = self._pipeline.create(PortLabel).build(encoder.out, camera.label)
         self.topics[camera.socket.name] = encoder.out

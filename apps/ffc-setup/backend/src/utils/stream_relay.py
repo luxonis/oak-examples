@@ -5,9 +5,15 @@ RemoteConnection while a browser is subscribed stalled its WebSocket server, so
 each topic is created once, never removed, and fed by every later pipeline.
 """
 
+import time
+
 import depthai as dai
 
 QUEUE_SIZE = 4
+# RemoteConnection keeps at most three unsent messages per browser and drops the
+# rest. The cameras deliver their frames together, so sending them back to back
+# lost frames, which broke up the H.264 video.
+SEND_INTERVAL_S = 0.004
 
 
 class StreamRelay:
@@ -48,3 +54,5 @@ class StreamRelay:
         for name, source in self._sources.items():
             for message in source.tryGetAll():
                 self._topics[name].send(message)
+                if isinstance(message, dai.EncodedFrame):
+                    time.sleep(SEND_INTERVAL_S)
