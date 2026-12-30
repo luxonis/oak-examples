@@ -1,4 +1,4 @@
 depthai==3.13.0
-depthai-nodes[measure-anything,box-measurement] @ git+https://github.com/luxonis/depthai-nodes.git@a43b1f3a4eca58fe492cb4ab26d6b6a9dcd256b2
+depthai-nodes[measure-anything,box-measurement] @ git+https://github.com/luxonis/depthai-nodes.git@422e40d49208ac81f4c3ff16276ad4e010845473
 numpy==2.2.6
 opencv-python-headless==4.12.0.88
