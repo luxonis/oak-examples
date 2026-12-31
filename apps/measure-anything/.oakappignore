@@ -4,3 +4,12 @@ data/
 node_modules/
 __pycache__/
 .git/
+.boxlab/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+.DS_Store
+*.log
+*.sqlite3*
+.env
+.env.*
