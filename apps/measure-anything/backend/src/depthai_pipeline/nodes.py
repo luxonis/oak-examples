@@ -7,7 +7,7 @@ from collections import OrderedDict, deque
 from copy import deepcopy
 from datetime import timedelta
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import cv2
 import depthai as dai
@@ -59,7 +59,7 @@ class MeasurementController(dai.node.ThreadedHostNode):
         self.ledger = Ledger(self.budget)
         self.pending_scene = None
         self.config_delivery = None
-        self.detector_config_input = None
+        self.detector_config_input: Any = None
         self.profile = profile
         self.store = store
         self._cached_summaries = list(store.list_summaries()) if store else []

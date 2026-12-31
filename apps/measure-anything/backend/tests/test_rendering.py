@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import depthai as dai
 import numpy as np
-import pytest
+import pytest  # pyright: ignore[reportMissingImports]
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from depthai_pipeline.geometry import DEPTH_SIZE

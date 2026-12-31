@@ -4,10 +4,11 @@ import sys
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import Mock
 
 import depthai as dai
-import pytest
+import pytest  # pyright: ignore[reportMissingImports]
 from depthai_nodes.message import (
     MeasureAnythingDetections,
     MeasureAnythingMeasurements,
@@ -237,7 +238,7 @@ def test_actual_streaming_config_barrier_and_retired_half_join():
                     assert time.monotonic() < deadline
                     c._advance_admission()
                     time.sleep(0.001)
-                result = dq.get(timedelta(seconds=10))
+                result = cast(MeasureAnythingDetections, dq.get(timedelta(seconds=10)))
                 fit = mq.get(timedelta(seconds=5))
                 assert result.plane == c.session.plane
                 c._detections(result)
@@ -400,7 +401,7 @@ def test_stale_scene_cannot_advance_saved_update(monkeypatch):
         assert c.latest_scene.sequence == 10
         assert list(c.frames) == [10]
         assert len(c.capture_samples) == 1
-        c.calibration_cloud.send.assert_called_once_with(10)
+        cast(Mock, c.calibration_cloud.send).assert_called_once_with(10)
         assert c.ledger.counts["pre_admission_stale"] == 1
 
 
@@ -430,7 +431,7 @@ def test_host_benchmark_uses_source_host_timestamp():
                 message.setTimestamp(dai.Clock.now() - timedelta(milliseconds=350))
                 message.setTimestampDevice(dai.Clock.now() - timedelta(milliseconds=20))
                 queue.send(message)
-            report = reports.get(timedelta(seconds=3))
+            report = cast(dai.BenchmarkReport | None, reports.get(timedelta(seconds=3)))
             assert report is not None
             assert report.numMessagesReceived > 0
             assert report.averageLatency >= 0.34
