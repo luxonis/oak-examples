@@ -55,6 +55,8 @@ class MeasurementController(dai.node.ThreadedHostNode):
         self.detector_config_input = None
         self.profile = profile
         self.store = store
+        self._cached_summaries = list(store.list_summaries()) if store else []
+        self._state_dirty = True
         self.evidence = Path(evidence) if evidence else None
         if self.evidence:
             self.evidence.mkdir(parents=True, exist_ok=True)
@@ -90,9 +92,7 @@ class MeasurementController(dai.node.ThreadedHostNode):
         self.preview_jobs = self.createOutput("preview_jobs")
         self.session, self.tracker = CalibrationSession(), ObjectTracker()
         self.scheduler = SaveScheduler(
-            known_saved=[row["track_id"] for row in store.list_summaries()]
-            if store
-            else ()
+            known_saved=[row["track_id"] for row in self._cached_summaries]
         )
         if store:
             self.tracker.next_id = store.next_track_id
@@ -151,7 +151,7 @@ class MeasurementController(dai.node.ThreadedHostNode):
                     in_frame=row["track_id"] in visible,
                     track_active=row["track_id"] in active,
                 )
-                for row in self.store.list_summaries()
+                for row in self._cached_summaries
             ]
             if self.store
             else [],
@@ -356,7 +356,13 @@ class MeasurementController(dai.node.ThreadedHostNode):
             return
         first = self.latest_scene is None
         self.latest_scene = frame
-        self.calibration_cloud.send(frame.cloud)
+        now = time.monotonic()
+        if (
+            self.session.phase is not CalibrationPhase.READY
+            or self.pending_verification is not None
+            or now + 0.5 >= self.next_verification_at
+        ):
+            self.calibration_cloud.send(getattr(frame, "filtered_cloud", frame.cloud))
         self.frames[frame.sequence] = frame
         while len(self.frames) > 24:
             self.frames.popitem(last=False)
@@ -473,18 +479,27 @@ class MeasurementController(dai.node.ThreadedHostNode):
             self._submit(frame, plane)
 
     def _submit(self, frame, plane):
-        finite = frame.points[
-            np.isfinite(frame.points).all(axis=1)
-            & (np.linalg.norm(frame.points, axis=1) > 0)
-        ]
+        if getattr(frame, "valid_mask", None) is not None:
+            finite = frame.points[frame.valid_mask]
+        else:
+            finite = frame.points[
+                np.isfinite(frame.points).all(axis=1)
+                & (
+                    (frame.points[:, 0] != 0)
+                    | (frame.points[:, 1] != 0)
+                    | (frame.points[:, 2] != 0)
+                )
+            ]
         cloud = stamp(dai.PointCloudData(), frame.cloud)
         cloud.setPoints(finite)
         # Row filtering changes the cloud layout. Retain the calibrated depth
         # rectangle independently for the detector's visibility checks.
         cloud.setTransformation(frame.depth.getTransformation())
-        images = [image.clone() for image in (frame.color, frame.left, frame.right)]
+        # Preview rendering retains frame.color; left and right are only sent here.
+        images = [frame.color.clone(), frame.left, frame.right]
+        ts = frame.cloud.getTimestampDevice()
         for image in images:
-            image.setTimestampDevice(frame.cloud.getTimestampDevice())
+            image.setTimestampDevice(ts)
         messages = (cloud, *images)
         sources = tuple(
             (
@@ -711,6 +726,8 @@ class MeasurementController(dai.node.ThreadedHostNode):
 
     def _saved(self, acknowledgement):
         self.scheduler.complete(acknowledgement.request, acknowledgement.error)
+        if self.store is not None:
+            self._cached_summaries = list(self.store.list_summaries())
 
     def _display(self, frame, objects, message, failure_code=None):
         self.last_frame = {
@@ -765,14 +782,19 @@ class MeasurementController(dai.node.ThreadedHostNode):
                 events = dai.MessageQueue.getAny(
                     self.events, timedelta(milliseconds=20)
                 )
+                changed = False
                 for name, handler in handlers.items():
                     if name in events:
                         handler(events[name])
+                        if name != "imu":
+                            changed = True
                 # A completion and a newer scene can share this batch. Refill
                 # once, after the newest scene has replaced any waiting frame.
                 self._advance_admission()
                 self._watchdog()
-                self._publish_state()
+                if changed or self._state_dirty:
+                    self._publish_state()
+                    self._state_dirty = False
         except Exception as exception:
             if self.isRunning():
                 self.error = str(exception)

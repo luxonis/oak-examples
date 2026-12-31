@@ -21,6 +21,7 @@ class SceneFrame:
     projection: CameraProjection
     generation: int
     captured_at: str = ""
+    valid_mask: np.ndarray | None = None
 
     @cached_property
     def image(self):
@@ -38,6 +39,13 @@ class SceneFrame:
             strides=(stride, 2, 1),
         )
         return cv2.cvtColorTwoPlane(luminance, chroma, cv2.COLOR_YUV2BGR_NV12)
+
+    @cached_property
+    def filtered_cloud(self):
+        filtered = stamp(dai.PointCloudData(), self.cloud)
+        filtered.setPoints(self.points)
+        filtered.setTransformation(self.cloud.getTransformation())
+        return filtered
 
     @property
     def sequence(self):
@@ -102,19 +110,30 @@ def read_scene(group, generation):
         raise RuntimeError(
             "Aligned depth calibration must match the cloud reference and depth grid."
         )
-    points = np.array(cloud.getPoints(), dtype=np.float32, copy=True)
+    raw_points = cloud.getPoints()
+    if (
+        isinstance(raw_points, np.ndarray)
+        and raw_points.dtype == np.float32
+        and raw_points.flags.c_contiguous
+        and raw_points.flags.owndata
+    ):
+        points = raw_points
+    else:
+        points = np.array(raw_points, dtype=np.float32, copy=True)
     if points.shape != (DEPTH_SIZE[0] * DEPTH_SIZE[1], 3):
         raise RuntimeError(
             f"Expected an organized {DEPTH_SIZE} point cloud, received {points.shape}."
         )
     values = depth.getFrame().reshape(-1)
-    invalid = (values == 0) | (values == 65535) | ~np.isfinite(points).all(axis=1)
-    points[invalid] = 0
-    filtered_cloud = stamp(dai.PointCloudData(), cloud)
-    filtered_cloud.setPoints(points)
-    filtered_cloud.setTransformation(cloud.getTransformation())
+    valid = (values > 0) & (values < 65535) & np.isfinite(points).all(axis=1)
+    invalid = ~valid
+    if invalid.any():
+        points[invalid] = 0
+    valid_nonzero = valid & (
+        (points[:, 0] != 0) | (points[:, 1] != 0) | (points[:, 2] != 0)
+    )
     return SceneFrame(
-        cloud=filtered_cloud,
+        cloud=cloud,
         color=color,
         left=mono_frame(left),
         right=mono_frame(right),
@@ -123,6 +142,7 @@ def read_scene(group, generation):
         projection=CameraProjection.from_frame(color),
         generation=generation,
         captured_at=datetime.now(timezone.utc).isoformat(),
+        valid_mask=valid_nonzero,
     )
 
 
