@@ -27,6 +27,9 @@ logging.basicConfig(level=logging.INFO)
 
 OAKCTL_LOGS = Path(__file__).resolve().parents[1] / "oakctl-logs"
 APP_ID = "00000000-0000-0000-0000-000000000000"
+IMAGE_DOWNLOAD_CUT = re.compile(
+    r"Failed to build application container: Image download failed: .*IncompleteBody"
+)
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -197,7 +200,7 @@ def monitor_app(args, device):
         time.sleep(1)
 
 
-def run_example(example_dir: Path, args: Dict, device: str) -> bool:
+def run_example(example_dir: Path, args: Dict, device: str, retries: int = 1) -> bool:
     assert shutil.which("oakctl"), "'oakctl' command is not available in PATH"
 
     if not connect_to_device(device=device, device_password=args["device_password"]):
@@ -206,11 +209,12 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
     log_file = None
     log_lock = threading.Lock()
     passed = False
+    image_download_cut = False
     recent_lines = deque(maxlen=10)
     if OAKCTL_LOGS.is_dir():
         try:
             log_file = oakctl_log_path(example_dir).open(
-                "w", encoding="utf-8", buffering=1
+                "w" if retries else "a", encoding="utf-8", buffering=1
             )
         except OSError as error:
             logger.warning("Could not create oakctl log file: %s", error)
@@ -277,6 +281,9 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
                 except subprocess.TimeoutExpired:
                     code = None
                 logger.error("Process exited before app started (code: %s)", code)
+                image_download_cut = any(
+                    IMAGE_DOWNLOAD_CUT.search(line) for line in recent_lines
+                )
             else:
                 passed = monitor_app(args, device)
         finally:
@@ -322,6 +329,14 @@ def run_example(example_dir: Path, args: Dict, device: str) -> bool:
         log("Last 10 lines from oakctl app run:")
         for line in recent_lines.copy():
             log("  %s", line)
+    if image_download_cut and retries > 0:
+        logger.warning(
+            "Base image download to the device was cut before the app started. "
+            "Starting the app again in 10s (retries left: %s).",
+            retries,
+        )
+        time.sleep(10)
+        return run_example(example_dir, args, device, retries - 1)
     return passed
 
 
