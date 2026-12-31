@@ -62,6 +62,6 @@ This is the repository reference for open-vocabulary YOLO-World inference with s
 
 ## Validation
 
-- `Run:` `python3 main.py --class_names person car`
-- `Success looks like:` the Visualizer shows `Video` and `Detections`, and only the prompted classes are emitted
+- `Run:` `python3 main.py --class_names person` with a person in view
+- `Success looks like:` the Visualizer shows `Video` and `Detections`, and the person is labeled `person`
 - `Common failure meaning:` too many classes were requested, the run is on non-RVC4 hardware, or the prompt tensor does not match the selected model

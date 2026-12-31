@@ -2,6 +2,7 @@ import logging
 
 import asyncio
 import json
+import os
 import time
 import uuid
 from pathlib import Path
@@ -129,4 +130,5 @@ def create_web_app():
 
 
 app = create_web_app()
-web.run_app(app, access_log=None, port=8080)
+port = int(os.environ.get("OAKAPP_STATIC_FRONTEND_PORT") or 8080)
+web.run_app(app, access_log=None, port=port)

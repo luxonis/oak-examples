@@ -49,6 +49,7 @@ This is the best reference in the repo for autofocus driven by metric face dista
 - `Depth` owns depth-source selection and stereo camera setup when stereo is selected.
 - A `ParsingNeuralNetwork` runs YuNet face detection.
 - Each face detection receives a 3D position from the depth frame captured with it.
+- RVC2 runs YuNet parsing, depth synchronization and spatial calculation on the host. RVC4 keeps these steps on the device.
 - The custom [utils/depth_driven_focus.py](utils/depth_driven_focus.py) host node finds the closest detected face, converts the 3D distance to a lens position, and sends manual-focus commands back into the camera control queue.
 - The host node also publishes annotation text showing the current face distance and current lens position.
 

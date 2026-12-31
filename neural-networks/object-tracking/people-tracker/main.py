@@ -55,6 +55,7 @@ with dai.Pipeline(device) as pipeline:
     tracker = pipeline.create(dai.node.ObjectTracker)
     tracker.setDetectionLabelsToTrack([0])
     if platform == "RVC2":
+        tracker.setRunOnHost(True)
         tracker.setTrackerType(dai.TrackerType.ZERO_TERM_COLOR_HISTOGRAM)
     else:
         tracker.setTrackerType(dai.TrackerType.SHORT_TERM_IMAGELESS)

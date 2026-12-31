@@ -66,9 +66,10 @@ class QRScanner(dai.node.HostNode):
 
         qr_dets.setBufferMetadataFrom(detections)
         grid_annot = self.draw_grid(frame, detections.getTimestamp())
-        grid_annot.setBufferMetadataFrom(preview)
-        grid_annot.setTransformation(preview.getTransformation())
-        self.out_grid.send(grid_annot)
+        if grid_annot is not None:
+            grid_annot.setBufferMetadataFrom(preview)
+            grid_annot.setTransformation(preview.getTransformation())
+            self.out_grid.send(grid_annot)
         self.out.send(qr_dets)
 
     def decode(self, frame, bbox):
@@ -76,23 +77,26 @@ class QRScanner(dai.node.HostNode):
         Decode the QR code present in the given bounding box.
         """
         assert DECODE
-        if bbox[1] == bbox[3] or bbox[0] == bbox[2]:
+        if bbox[1] >= bbox[3] or bbox[0] >= bbox[2]:
             logger.warning("Detection bbox is empty")
             return ""
 
-        bbox = expand_bbox(bbox, frame, 5)  # expand bbox by 5%
-        img = frame[bbox[1] : bbox[3], bbox[0] : bbox[2]]
+        # A wider crop can include a neighboring QR code.
+        for margin in (5, 50):
+            x1, y1, x2, y2 = expand_bbox(bbox, frame, margin)
+            for code in decode(frame[y1:y2, x1:x2]):
+                cx = x1 + code.rect.left + code.rect.width / 2
+                cy = y1 + code.rect.top + code.rect.height / 2
+                if bbox[0] <= cx < bbox[2] and bbox[1] <= cy < bbox[3]:
+                    text = code.data.decode("utf-8")
+                    logger.info("Decoded text %s", text)
+                    return text
+        logger.warning("Decoding failed")
+        return ""
 
-        data = decode(img)
-        if data:
-            text = data[0].data.decode("utf-8")
-            logger.info("Decoded text %s", text)
-            return text
-        else:
-            logger.warning("Decoding failed")
-            return ""
-
-    def draw_grid(self, frame: np.ndarray, timestamp: timedelta) -> None:
+    def draw_grid(
+        self, frame: np.ndarray, timestamp: timedelta
+    ) -> dai.ImgAnnotations | None:
         if not self.tile_positions:
             logger.error("Error: Tile positions are not set.")
             return

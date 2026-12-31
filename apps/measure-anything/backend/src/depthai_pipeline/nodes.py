@@ -7,12 +7,14 @@ from collections import OrderedDict, deque
 from copy import deepcopy
 from datetime import timedelta
 from pathlib import Path
+from typing import cast
 
 import cv2
 import depthai as dai
 import numpy as np
 from depthai_nodes.message import (
     MeasureAnythingDetectorConfig,
+    MeasureAnythingDetections,
     MeasureAnythingMeasurements,
     SupportPlane,
     SupportPlaneCalibrationControl,
@@ -48,6 +50,9 @@ class Command(dai.Buffer):
 
 
 class MeasurementController(dai.node.ThreadedHostNode):
+    encoded_video: dai.Node.Output
+    annotations: dai.Node.Output
+
     def __init__(self, profile, evidence=None, store=None, workers=1):
         super().__init__()
         self.budget = 2 if workers == 1 else workers + 2
@@ -109,7 +114,7 @@ class MeasurementController(dai.node.ThreadedHostNode):
         self.last_result_sequence = -1
         self.latest_scene = None
         self.last_frame = None
-        self.error = None
+        self.last_error = None
         self.config_dirty = False
         self.verification = None
         self.pending_verification = None
@@ -136,7 +141,7 @@ class MeasurementController(dai.node.ThreadedHostNode):
                 "recalibration_required": self.session.recalibration_required,
                 "verification": self.verification,
             },
-            "error": self.error,
+            "error": self.last_error,
             "frame_sequence": self.last_frame["sequence"] if self.last_frame else None,
             "capture": self.profile,
             "rates": self.rates,
@@ -344,9 +349,9 @@ class MeasurementController(dai.node.ThreadedHostNode):
                 track_id = message.payload["track_id"]
                 if track_id in self._current_active():
                     self.scheduler.request_update(track_id, self.latest_scene.sequence)
-            self.error = None
+            self.last_error = None
         except ValueError as exception:
-            self.error = str(exception)
+            self.last_error = str(exception)
 
     def _scene(self, group):
         frame = read_scene(group, self.session.generation)
@@ -794,7 +799,7 @@ class MeasurementController(dai.node.ThreadedHostNode):
                     self._state_dirty = False
         except Exception as exception:
             if self.isRunning():
-                self.error = str(exception)
+                self.last_error = str(exception)
                 self._publish_state()
                 raise
 
@@ -832,12 +837,17 @@ class BenchmarkLogger(dai.node.ThreadedHostNode):
                 ("detector", "MeasureAnythingDetector"),
                 ("dimensioner", "MeasureAnythingDimensioner"),
             ):
-                message = events.get(prefix + "_message")
+                message = cast(
+                    MeasureAnythingDetections | MeasureAnythingMeasurements | None,
+                    events.get(prefix + "_message"),
+                )
                 if message is not None:
                     windows[name].record_message(
                         failed=message.outcome.value == "failed"
                     )
-                report = events.get(prefix + "_report")
+                report = cast(
+                    dai.BenchmarkReport | None, events.get(prefix + "_report")
+                )
                 if report is not None:
                     windows[name].add_report(
                         int(report.numMessagesReceived), report.averageLatency

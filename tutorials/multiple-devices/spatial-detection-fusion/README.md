@@ -1,6 +1,6 @@
 # Spatial detection fusion
 
-This example demonstrates a multiple Luxonis OAK cameras setup that detects objects in 3D space, fuses the data from all connected cameras, and visualizes the results in a unified Bird's Eye View (BEV).
+This example combines 3D detections from two or more calibrated OAK cameras in a single bird's-eye view.
 
 ## Demo
 
@@ -10,7 +10,9 @@ The following GIF shows bird's-eye view of fused detections of label `person` fr
 
 ## Usage
 
-> Before you can run this demo you need to calibrate the cameras, the goal is to figure out the exact position and orientation of every camera relative to each other, so the application can fuse their individual views into a single, unified coordinate system. Go to [multi-device-calibration](../multi-device-calibration) and generate the calibration file for your devices. Once calibration is complete, do not move your cameras. If you do, you will need to re-calibrate. By default the file is read from `calibration.json` next to `main.py`: save it there with `python main.py -o ../spatial-detection-fusion/calibration.json` in the calibration example, or pass its path with `--calibration`.
+Calibrate at least two cameras with [multi-device-calibration](../multi-device-calibration). Run `python main.py -o ../spatial-detection-fusion/calibration.json` in that example to save the file next to this example's `main.py`. If you save it elsewhere, pass its path with `--calibration`.
+
+Keep the cameras in place after calibration. If you move one, calibrate the cameras again.
 
 The program prints the connected camera sockets for each device before starting the pipeline. Below is an example output:
 
@@ -30,12 +32,12 @@ You can run the example using your computer as host ([`PERIPHERAL` mode](#periph
 Here is a list of all available parameters:
 
 ```
--c, --calibration CALIBRATION
-                      Calibration JSON saved by the multi-device-calibration example
-                      (default: calibration.json next to main.py)
--d, --devices DEVICES [DEVICES ...]
-                      Device IDs or IP addresses to use. If omitted, every device in the calibration is used.
---fps_limit FPS_LIMIT FPS limit for the model runtime (default: 30)
+-c CALIBRATION, --calibration CALIBRATION
+                      Calibration file. Defaults to calibration.json next to main.py.
+-d DEVICES [DEVICES ...], --devices DEVICES [DEVICES ...]
+                      Device IDs or IP addresses. Defaults to all calibrated devices.
+--fps_limit FPS_LIMIT
+                      Frame rate limit in fps (default: 30).
 ```
 
 ### Peripheral Mode
@@ -57,13 +59,13 @@ pip install -r requirements.txt
 
 ### How it works
 
-The example runs one `dai.Pipeline` across all devices:
+One `dai.Pipeline` runs across all devices. Each camera reports `SpatialImgDetections` in its own coordinates. The pipeline loads the shared calibration with `pipeline.setMultiDeviceCalibration`. A host `Sync` node groups messages by timestamp.
 
-- **Per device**: a `Camera`, a `Depth` node and a `SpatialDetectionNetwork` are created on the device with `pipeline.create(node, device)`. Each device reports `SpatialImgDetections` in the coordinate system of its own camera.
-- **Shared calibration**: `pipeline.setMultiDeviceCalibration` loads the calibration graph, so the transformation attached to every message refers to one common origin.
-- **Synchronization**: a host `Sync` node groups one detection message per device by timestamp.
-- **Fusion**: the `FusionManager` host node moves all detections into the camera frame of the first device with `SpatialImgDetections.transformTo` and groups detections of the same label that are closer than `DISTANCE_THRESHOLD_M`.
-- **Visualization**: the `BirdsEyeView` host node draws the top-down view of that frame: X to the right, the first camera's viewing direction up.
+`FusionManager` uses `SpatialImgDetections.transformTo` to express all positions in the first camera's coordinates. It processes one camera at a time. A detection can join a group only if its label matches and its distance from the group center is less than `DISTANCE_THRESHOLD_M`, which defaults to 0.5 m.
+
+Each camera can contribute only one detection per group. Unmatched detections start new groups, so two nearby objects in the same image stay separate. When several matches are possible, camera order can affect the result.
+
+`BirdsEyeView` draws the scene from above, with the first camera facing up and the X axis pointing right.
 
 The first device should be mounted roughly level, because the bird's-eye view looks along its vertical axis. Settings are in [`utils/config.py`](utils/config.py).
 

@@ -1,6 +1,6 @@
 # Stereo Runtime Configuration
 
-This example showcases, how to reconfigure the [StereoDepth](https://docs.luxonis.com/software-v3/depthai/depthai-components/nodes/stereo_depth/) node during runtime. It shows a preview of the depth map and allows you to change the stereo depth settings using your keyboard.
+Use the keyboard to tune [StereoDepth](https://docs.luxonis.com/software-v3/depthai/depthai-components/nodes/stereo_depth/) and ImageFilters while the camera streams. The Visualizer shows disparity before (**Depth**) and after (**Filtered disparity**) the ImageFilters chain. Each view scales colors independently.
 
 ## Demo
 
@@ -21,14 +21,19 @@ Here is a list of all available parameters:
                     FPS limit. (default: 20)
 ```
 
-To change the stereo depth settings, use the following keys:
+StereoDepth settings affect both views. The ImageFilters controls affect only **Filtered disparity**.
 
-| Key | Description                     |
-| --- | ------------------------------- |
-| `k` | Change median filtering mode    |
-| `l` | Enable/disable left-right check |
-| `.` | Increase confidence threshold   |
-| `,` | Decrease confidence threshold   |
+| Key       | Description                          |
+| --------- | ------------------------------------ |
+| `k`       | Cycle the StereoDepth median filter  |
+| `l`       | Enable/disable left-right check      |
+| `.`       | Increase confidence threshold        |
+| `,`       | Decrease confidence threshold        |
+| `1`–`4`   | Select a filter in the color preview |
+| `f`       | Cycle filter settings, including off |
+| `[` / `]` | Move the filter earlier or later     |
+
+Changing the filter order or a filter setting clears temporal history.
 
 ## Peripheral Mode
 

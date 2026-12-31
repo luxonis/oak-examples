@@ -60,14 +60,23 @@ with serve_frontend(
         )
 
         depth = pipeline.create(dai.node.Depth)
+        config = (
+            {"config": dai.DeviceModelZoo.__members__[args.depth_model]}
+            if args.depth_model
+            else {}
+        )
         depth.build(
-            dai.node.Depth.Algorithm.AUTO,
+            dai.node.Depth.Algorithm.__members__[args.depth_backend],
             fps=args.fps_limit,
             size=(FRAME_WIDTH, FRAME_HEIGHT),
+            **config,
         )
         depth.setAlignTo(cam_out)
 
         coloredDepth = pipeline.create(ApplyDepthColormap).build(depth.depth)
+        logger.info(
+            "Depth: %s (%s)", depth.getResolvedAlgorithm(), depth.getResolvedConfig()
+        )
         coloredDepth.setColormap(cv2.COLORMAP_JET)
 
         point_tracker = pipeline.create(

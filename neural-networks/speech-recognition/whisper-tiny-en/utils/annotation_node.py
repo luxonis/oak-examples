@@ -1,3 +1,4 @@
+from typing import cast
 import logging
 
 import numpy as np
@@ -67,8 +68,8 @@ class AnnotationNode(dai.node.ThreadedHostNode):
 
     def run(self) -> None:
         while self.isRunning():
-            frame_msg = self.frame_intput.get()
-            token_msg = self.token_input.tryGet()
+            frame_msg = cast(dai.ImgFrame, self.frame_intput.get())
+            token_msg = cast(dai.NNData | None, self.token_input.tryGet())
 
             if token_msg:
                 tokens = token_msg.getTensor("tokens")

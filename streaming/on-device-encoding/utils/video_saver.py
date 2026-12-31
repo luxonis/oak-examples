@@ -24,6 +24,9 @@ class VideoSaver(dai.node.HostNode):
         else:
             self.stream = self.output_container.add_stream(codec, rate=fps)
 
+        if not isinstance(self.stream, av.VideoStream):
+            raise TypeError(f"Expected a video stream for codec {codec}")
+
         if codec == "mjpeg":
             # We need to set pixel format for MJPEG, for H264/H265 it's yuv420p by default
             self.stream.pix_fmt = "yuvj420p"
@@ -47,9 +50,9 @@ class VideoSaver(dai.node.HostNode):
             encoded_frame.getTimestamp() - self.start_time
         ).total_seconds() * 1_000_000
 
-        packet.pts = timestamp
-        packet.dts = timestamp
-        packet.time_base = self.stream.time_base
+        packet.pts = round(timestamp)
+        packet.dts = round(timestamp)
+        packet.time_base = Fraction(1, 1_000_000)
         packet.stream = self.stream
 
         # Mux the packet into container

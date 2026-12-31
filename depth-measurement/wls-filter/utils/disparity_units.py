@@ -2,7 +2,11 @@ import depthai as dai
 
 
 def get_disparity_scale(config: dai.StereoDepthConfig, platform: dai.Platform) -> int:
-    """Encoded disparity units per pixel, including RVC2 post-processing."""
+    """Encoded disparity units per pixel for the CAM_C-aligned WLS input."""
+    if platform == dai.Platform.RVC4:
+        # RVC4 encodes both the 63 px and 126 px disparity ranges up to 8064.
+        return 64 if config.getExtendedDisparity() else 128
+
     subpixel = 2 ** config.getSubpixelFractionalBits() if config.getSubpixel() else 1
     if platform != dai.Platform.RVC2:
         return subpixel

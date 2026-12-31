@@ -2,7 +2,7 @@
 
 This example applies host-side WLS filtering to stereo disparity, using the rectified right image as guidance, and converts the result to depth in millimeters.
 
-On RVC2, post-processing can normalize disparity beyond its subpixel precision. The conversion includes this normalization and uses the disparity frame's intrinsics for the configured CAM_C alignment.
+On RVC2, post-processing can normalize disparity beyond its subpixel precision. On RVC4, the scale depends on whether extended disparity is enabled. Both use the disparity frame's intrinsics for the configured CAM_C alignment.
 
 ## Demo
 
@@ -21,7 +21,9 @@ Here is a list of all available parameters:
                       Optional name, DeviceID or IP of the camera to connect to. (default: None)
 ```
 
-Use the following keyboard controls in the visualizer to adjust WLS filtering parameters:
+Compare **Disparity**, **WLS Colored Disparity** and **ImageFilters Disparity** in the Visualizer. All three views use the same frame and color scale. Black marks invalid pixels.
+
+The keyboard controls adjust WLS. The ImageFilters settings stay fixed.
 
 | Key | Action            |
 | --- | ----------------- |

@@ -1,3 +1,4 @@
+from typing import cast
 import logging
 import threading
 import time
@@ -36,7 +37,7 @@ class DepthAIFrameProducer(VideoFrameProducer):
         deadline = time.monotonic() + self._GRAB_TIMEOUT_S
         while not self._closed.is_set() and time.monotonic() < deadline:
             try:
-                message = self._queue.tryGet()
+                message = cast(dai.ImgFrame | None, self._queue.tryGet())
             except dai.MessageQueue.QueueException:
                 break
             if message is not None:

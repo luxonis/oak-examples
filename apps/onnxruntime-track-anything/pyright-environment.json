@@ -1,0 +1,4 @@
+{
+  "image_modules": ["onnxruntime"],
+  "site_packages": "/usr/local/python3.12/lib/python3.12/site-packages"
+}

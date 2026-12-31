@@ -1,3 +1,4 @@
+from typing import cast
 import numpy as np
 import depthai as dai
 from typing import List
@@ -40,7 +41,9 @@ class KalmanFilterNode(dai.node.HostNode):
         frames = self.input_right.tryGetAll()
         if frames:
             self._focal_length = (
-                frames[-1].getTransformation().getIntrinsicMatrix()[0][0]
+                cast(dai.ImgFrame, frames[-1])
+                .getTransformation()
+                .getIntrinsicMatrix()[0][0]
             )
         if self._focal_length is None:
             return

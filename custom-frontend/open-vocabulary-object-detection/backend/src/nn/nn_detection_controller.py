@@ -77,7 +77,7 @@ class NNDetectionController:
             self._img_q = self._nn.inputs["image_prompts"].createInputQueue()
             self._nn.inputs["image_prompts"].setReusePreviousMessage(True)
 
-        parser = self._nn.getParser(0)
+        parser = self._nn.getParser(dai.node.DetectionParser)
         self._parser_config_q = parser.inputConfig.createInputQueue()
         # Runtime configs replace both thresholds; preserve the model's NMS setting.
         self._iou_threshold = parser.initialConfig.iouThreshold
@@ -354,11 +354,11 @@ class NNDetectionController:
         dtype = self._tensor_dtype()
 
         if self._model_name == "yolo-world":
-            # YOLO-World: single texts input, send whichever prompt is active
-            if prompt_type == "text":
-                self._text_q.send(self._make_nn_data("texts", text_prompt, dtype))
-            else:
-                self._text_q.send(self._make_nn_data("texts", image_prompt, dtype))
+            prompts = text_prompt if prompt_type == "text" else image_prompt
+            if self._precision == "int8" and class_names:
+                # On INT8, zero padding can outscore real prompts. Ties favor the first class.
+                prompts[:, :, len(class_names) :] = prompts[:, :, :1]
+            self._text_q.send(self._make_nn_data("texts", prompts, dtype))
         else:
             # YOLOE: separate texts and image_prompts inputs
             self._text_q.send(self._make_nn_data("texts", text_prompt, dtype))

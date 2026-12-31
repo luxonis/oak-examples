@@ -68,6 +68,7 @@ Standalone RVC4 ONNX Runtime example using MobileSAM point/box selection and Tra
 ## Constraints
 
 - The base tag in `oakapp.toml` must be published. Use its ONNX Runtime and required read-only mount at `/opt/luxonis/npu-runtime`; do not pip-install a replacement onnxruntime wheel.
+- When changing the base image, set `site_packages` in [pyright-environment.json](pyright-environment.json) to the parent directory of the image's `onnxruntime` package.
 - All model inference and memory matching use strict QNN on Hexagon HTP. Unsupported execution must fail visibly; no implicit CPU fallback or provider switch.
 - Services must stay responsive while inference runs; never execute model work in a service callback. Unload decoder sessions only on the inference worker and preserve their compiled contexts.
 - Models and compiled contexts belong inside the app container, not `OAKAGENT_STORAGE_APP` or another external model mount. Runtime must not download missing models; require rebuilding the image.

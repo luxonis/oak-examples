@@ -1,6 +1,7 @@
 import logging
 from pathlib import Path
 
+import cv2
 import depthai as dai
 from depthai_nodes.node import ParsingNeuralNetwork
 
@@ -11,6 +12,17 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 _, args = initialize_argparser()
+
+replay_frames = 0
+if args.media_path:
+    # An incorrect frame count shifts the reset point on every loop.
+    logger.info("Counting frames in %s", args.media_path)
+    capture = cv2.VideoCapture(args.media_path, cv2.CAP_FFMPEG)
+    while capture.grab():
+        replay_frames += 1
+    capture.release()
+    if not replay_frames:
+        raise ValueError(f"No readable frames in {args.media_path}")
 
 visualizer = dai.RemoteConnection(httpPort=8082)
 device = dai.Device(dai.DeviceInfo(args.device)) if args.device else dai.Device()
@@ -38,7 +50,6 @@ with dai.Pipeline(device) as pipeline:
         det_model_description = dai.NNModelDescription(args.model, platform=platform)
     det_model_archive = dai.NNArchive(dai.getModelFromZoo(det_model_description))
 
-    # media/camera input
     if args.media_path:
         replay = pipeline.create(dai.node.ReplayVideo)
         replay.setReplayVideoFile(Path(args.media_path))
@@ -98,6 +109,7 @@ with dai.Pipeline(device) as pipeline:
         axis=args.axis,
         roi_position=args.roi_position,
         crossing_margin=args.crossing_margin,
+        replay_frames=replay_frames,
     )
 
     # visualization

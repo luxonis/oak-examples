@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 import logging
 import signal
-from typing import Optional
 
 import cv2
 import depthai as dai
@@ -64,20 +63,13 @@ with dai.Pipeline(device) as pipeline:
     visualizer.addTopic("Video H264", h264Encoder.out)
     visualizer.addTopic("Detections", detectionNetwork.out)
 
-    # Stereo depth - only for stereo devices
-    cameraFeatures = device.getConnectedCameraFeatures()
-
-    cam_mono_1: Optional[dai.CameraBoardSocket] = None
-    cam_mono_2: Optional[dai.CameraBoardSocket] = None
-    for feature in cameraFeatures:
-        if dai.CameraSensorType.MONO in feature.supportedTypes:
-            if cam_mono_1 is None:
-                cam_mono_1 = feature.socket
-            else:
-                cam_mono_2 = feature.socket
-                break
-    if cam_mono_1 and cam_mono_2:
-        if device.getIrDrivers() and not device.setIrLaserDotProjectorIntensity(1):
+    supported = dai.node.Depth.getSupportedAlgorithms(device)
+    if supported:
+        if (
+            dai.node.Depth.Algorithm.STEREO in supported
+            and device.getIrDrivers()
+            and not device.setIrLaserDotProjectorIntensity(1)
+        ):
             logger.warning("Failed to enable IR laser dot projector.")
         cam_out = cameraNode.requestOutput(
             (640, 480), type=dai.ImgFrame.Type.NV12, enableUndistortion=True
@@ -87,6 +79,9 @@ with dai.Pipeline(device) as pipeline:
         depth.build(dai.node.Depth.Algorithm.AUTO, fps=30, size=(640, 480))
         depth.setAlignTo(cam_out)
         coloredDepth = pipeline.create(ApplyDepthColormap).build(depth.depth)
+        logger.info(
+            "Depth: %s (%s)", depth.getResolvedAlgorithm(), depth.getResolvedConfig()
+        )
         coloredDepth.setColormap(cv2.COLORMAP_JET)
         visualizer.addTopic("Depth", coloredDepth.out)
 

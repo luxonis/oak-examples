@@ -1,6 +1,6 @@
 # PoE TCP Streaming
 
-This example demonstrates, how to stream video from the device to the host computer using TCP protocol. It establishes bidirectional communication between the device and the host.
+The OAK device streams JPEG frames to a computer over TCP. The computer can send focus commands back to the camera.
 
 ## Demo
 
@@ -12,44 +12,34 @@ Running this example requires a **Luxonis device** connected to your computer. R
 
 You can run the example fully on device ([`STANDALONE` mode](#standalone-mode-rvc4-only)) or using your computer as host ([`PERIPHERAL` mode](#peripheral-mode)).
 
-This example contains two scripts: `host.py` and `oak.py`. `oak.py` is the script responsible for setting up the DepthAI pipeline and running it on the device and `host.py` is the script that runs on the host computer. Both scripts support two modes: `server` and `client`. When running in `server` mode the script will act as a server and wait for a connection. When running in `client` mode the script will attempt to connect to the server. The script running in `server` mode needs to be started first and then the `client` script can be run.
+Run `oak.py` to start the camera pipeline and `host.py` to display the video. Either script can act as the server. Start the server first, then connect the client to its IP address.
 
-You can use the following keys to control the script:
+Live video uses the resolution reported by `CAM_A`, up to 1920 × 1440. File replay uses 1920 × 1440 and ignores focus commands.
 
-- `q` to quit the application.
-- `.` to increase the manual focus.
-- `,` to decrease the manual focus.
-- `a` to set to autofocus.
+In the video window, press `.` to increase manual focus, `,` to decrease it or `a` to enable autofocus. Press `q` to close the viewer. In peripheral mode, press Ctrl+C in the terminal running `oak.py` to stop the pipeline.
 
-You can run the `oak.py` script fully on device (`STANDALONE` mode) or using your your computer as host (`PERIPHERAL` mode).
+`oak.py`
 
 Here is a list of all available parameters:
 
 ```
-positional arguments:
-  {server,client}       Mode of the script.
-    server              Run in server mode.
-    client              Run in client mode.
-
-options:
-  -d DEVICE, --device DEVICE
-                        Optional name, DeviceID or IP of the camera to connect
-                        to. (default: None)
-  -media MEDIA_PATH, --media_path MEDIA_PATH
-                        Path to the media file you aim to run the model on. If
-                        not set, the model will run on the camera input.
-                        (default: None)
-  -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                        FPS limit. (default: 30)
+{server,client}       Mode of the script.
+  server              Run in server mode.
+  client              Run in client mode.
+-d DEVICE, --device DEVICE
+                      Camera name, device ID or IP address. (default: None)
+-media MEDIA_PATH, --media_path MEDIA_PATH
+                      Video file to stream instead of live camera input. (default: None)
+-fps FPS_LIMIT, --fps_limit FPS_LIMIT
+                      FPS limit. (default: 30)
 ```
 
-The `host.py` script accepts runs on the host computer and shows the video stream. It accepts the following parameters:
+`host.py`
 
 ```
-positional arguments:
-  {server,client}  Mode of the script.
-    server         Run in server mode.
-    client         Run in client mode.
+{server,client}  Mode of the script.
+  server         Run in server mode.
+  client         Run in client mode.
 ```
 
 ## Peripheral Mode

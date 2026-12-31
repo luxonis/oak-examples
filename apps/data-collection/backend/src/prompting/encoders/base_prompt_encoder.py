@@ -37,8 +37,8 @@ class BasePromptEncoder(ABC):
         self._model_name: str = model_name
         self._precision: str = precision
         self._quant_key: str = quant_key or model_name
-        self._session: InferenceSession = None
-        self._offset: int = None
+        self._session: InferenceSession | None = None
+        self._offset: int | None = None
         self._batch_bucket: Optional[int] = None
 
     def _load_model(self) -> None:

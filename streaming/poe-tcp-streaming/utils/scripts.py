@@ -16,8 +16,8 @@ def get_server_script():
                 data = pck.getData()
                 ts = pck.getTimestamp()
                 header = f"ABCDE " + str(ts.total_seconds()).ljust(18) + str(len(data)).ljust(8)
-                conn.send(bytes(header, encoding='ascii'))
-                conn.send(data)
+                conn.sendall(bytes(header, encoding='ascii'))
+                conn.sendall(data)
         except Exception as e:
             node.warn("Client disconnected")
 
@@ -25,7 +25,14 @@ def get_server_script():
         try:
             node.warn("Receiving messages")
             while True:
-                data = conn.recv(32)
+                data = bytearray()
+                while len(data) < 32:
+                    chunk = conn.recv(32 - len(data))
+                    if not chunk:
+                        return
+                    data.extend(chunk)
+                if "control" not in node.io:
+                    continue
                 txt = str(data, encoding="ascii")
                 vals = txt.split(',')
                 ctrl = CameraControl()
@@ -64,7 +71,14 @@ def get_client_script(address):
     def receive_msgs_thread(conn):
         node.warn("Receiving messages")
         while True:
-            data = conn.recv(32)
+            data = bytearray()
+            while len(data) < 32:
+                chunk = conn.recv(32 - len(data))
+                if not chunk:
+                    return
+                data.extend(chunk)
+            if "control" not in node.io:
+                continue
             txt = str(data, encoding="ascii")
             vals = txt.split(',')
             ctrl = CameraControl()
@@ -83,6 +97,6 @@ def get_client_script(address):
         data = pck.getData()
         ts = pck.getTimestamp()
         header = f"ABCDE " + str(ts.total_seconds()).ljust(18) + str(len(data)).ljust(8)
-        sock.send(bytes(header, encoding='ascii'))
-        sock.send(data)
+        sock.sendall(bytes(header, encoding='ascii'))
+        sock.sendall(data)
     """

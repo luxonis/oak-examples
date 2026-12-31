@@ -1,7 +1,7 @@
 import depthai as dai
-from typing import List
+from typing import List, cast
 
-from messages.messages import PersonData, PeopleMessage, FaceData
+from messages.messages import PersonData, PeopleMessage, FaceData, FaceFeaturesMessage
 from .associator import PersonFaceAssociator
 from .reid_manager import ReIdManager
 
@@ -39,6 +39,7 @@ class PeopleJoinNode(dai.node.HostNode):
         return self
 
     def process(self, faces_msg: dai.Buffer, tracklets_msg: dai.Tracklets) -> None:
+        faces_msg = cast(FaceFeaturesMessage, faces_msg)
         faces: List[FaceData] = faces_msg.faces
         tracklets_all = tracklets_msg.tracklets
         tracklets_live = [

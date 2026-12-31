@@ -1,7 +1,8 @@
 # People tracker
 
-This example counts how many people went up / down / left / right in the video stream, allowing you to
-receive an information about eg. how many people went into a room or went through a corridor. It uses [SCRFD Person detection](https://models.luxonis.com/luxonis/scrfd-person-detection/c3830468-3178-4de6-bc09-0543bbe28b1c)
+The tracker uses [SCRFD Person detection](https://models.luxonis.com/luxonis/scrfd-person-detection/c3830468-3178-4de6-bc09-0543bbe28b1c) to count people moving up, down, left or right in the video.
+
+The counter compares each track's start and end positions once, on removal or after 11 consecutive `LOST` updates. It counts the direction with the largest displacement above `--threshold`.
 
 ## Demo
 
@@ -17,20 +18,18 @@ Here is a list of all available parameters:
 
 ```
 -d DEVICE, --device DEVICE
-                    Optional name, DeviceID or IP of the camera to connect
-                    to. (default: None)
+                      Camera name, device ID or IP address.
 -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                    FPS limit for the model runtime. (default: 10 for RVC2 and 30 for RVC4)
+                      Frame rate limit in fps. Defaults to 10 on RVC2 and 30 on RVC4.
 -media MEDIA_PATH, --media_path MEDIA_PATH
-                    Path to the media file you aim to run the model on. If
-                    not set, the model will run on the camera input.
-                    (default: None)
+                      Video file to replay instead of live camera input.
 -t THRESHOLD, --threshold THRESHOLD
-                    Minimum distance the person has to move (across the x/y
-                    axis) to be considered a real movement. (default: 0.25)
+                      Minimum movement as a fraction of frame width or height (default: 0.25).
 ```
 
 ## Peripheral Mode
+
+On RVC2, the camera runs the detector and the host parses the results and tracks people. This avoids sending detections back to the camera for each frame. RVC4 runs the tracker on the device.
 
 ### Installation
 

@@ -19,7 +19,7 @@ def initialize_argparser():
     parser.add_argument(
         "-d",
         "--device",
-        help="Optional name, DeviceID or IP of the camera to connect to.",
+        help="Camera name, device ID or IP address.",
         required=False,
         default=None,
         type=str,
@@ -28,7 +28,7 @@ def initialize_argparser():
     parser.add_argument(
         "-media",
         "--media_path",
-        help="Path to the media file you aim to run the model on. If not set, the model will run on the camera input.",
+        help="Video file to stream instead of live camera input.",
         required=False,
         default=None,
         type=str,

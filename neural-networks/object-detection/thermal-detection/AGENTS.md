@@ -24,8 +24,8 @@ This is the repository reference for person detection on thermal imagery. Use it
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` none
 - `Frontend:` none
-- `Runs on:` effectively RVC2/OAK Thermal host mode; replay input is also supported
-- `Requires:` Luxonis Thermal hardware for live mode, or compatible replay media
+- `Runs on:` OAK Thermal for live input, RVC2 or RVC4 for replay in peripheral mode
+- `Requires:` a connected device and either a thermal sensor or a thermal video
 - `Input:` live `dai.node.Thermal` output or replay video
 - `Output:` `Video` and `Visualizations`
 - `Models:` [depthai_models/thermal_person_detection.RVC2.yaml](depthai_models/thermal_person_detection.RVC2.yaml) when present, or a compatible CLI model slug
@@ -47,8 +47,8 @@ This is the repository reference for person detection on thermal imagery. Use it
 
 ## Constraints
 
-- The category overview marks this as a thermal/RVC2-only example in practice.
-- There is no `oakapp.toml`; this is not the standalone packaging reference.
+- Set the frame rate on `Thermal` or `ReplayVideo`. The parser takes an output port and cannot set the source rate.
+- This example runs in peripheral mode only.
 - Live mode assumes thermal hardware and a compatible output path from `dai.node.Thermal`.
 
 ## Related Examples
@@ -61,4 +61,4 @@ This is the repository reference for person detection on thermal imagery. Use it
 
 - `Run:` `python3 main.py`
 - `Success looks like:` the Visualizer shows `Video` and `Visualizations`, and people in thermal imagery are detected
-- `Common failure meaning:` the device is not a thermal OAK, the thermal conversion path is broken, or the chosen model does not match the input modality
+- `Common failure meaning:` check the live sensor, YUV conversion and model input format

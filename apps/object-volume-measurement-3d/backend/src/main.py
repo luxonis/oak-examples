@@ -85,7 +85,17 @@ with serve_frontend(
         )
 
         depth = pipeline.create(dai.node.Depth)
-        depth.build(dai.node.Depth.Algorithm.AUTO, fps=args.fps_limit, size=(640, 400))
+        config = (
+            {"config": dai.DeviceModelZoo.__members__[args.depth_model]}
+            if args.depth_model
+            else {}
+        )
+        depth.build(
+            dai.node.Depth.Algorithm.__members__[args.depth_backend],
+            fps=args.fps_limit,
+            size=(640, 400),
+            **config,
+        )
         depth.setAlignTo(cam_out)
 
         imu = pipeline.create(dai.node.IMU)
@@ -132,6 +142,9 @@ with serve_frontend(
         det_process_filter.out.link(sync.inputs["detections"])
         cam_out.link(sync.inputs["rgb"])
         depth.depth.link(sync.inputs["depth"])
+        logger.info(
+            "Depth: %s (%s)", depth.getResolvedAlgorithm(), depth.getResolvedConfig()
+        )
 
         # Annotation node
         annotation_node = pipeline.create(AnnotationNode).build(
@@ -149,9 +162,15 @@ with serve_frontend(
         annotation_node.out_segm_depth.link(pcl_seg.inputDepth)
         annotation_node.out_segm.link(pcl_seg.inputColor)
 
-        # Measurement node
+        measurement_sync = pipeline.create(dai.node.Sync)
+        measurement_sync.setRunOnHost(True)
+        measurement_sync.setTimestampSource(dai.node.Sync.TimestampSource.DEVICE)
+        measurement_sync.setSyncThreshold(timedelta(milliseconds=1))
+        pcl_seg.outputPointCloud.link(measurement_sync.inputs["cloud"])
+        annotation_node.out_selection.link(measurement_sync.inputs["mode"])
+
         measurement_node = pipeline.create(MeasurementNode).build(
-            pcl_seg.outputPointCloud, annotation_node.out_selection, imu.out
+            measurement_sync.out, imu.out
         )
         measurement_node.out_result.link(annotation_node.in_meas_result)
 
@@ -215,7 +234,6 @@ with serve_frontend(
                 return {"ok": False, "error": f"bad payload: {e}"}
 
             annotation_node.setSelectionPoint(x, y)
-            annotation_node.setKeepTopOnly(True)
 
             measurement_node.reset_measurements()
             annotation_node.clearCachedMeasurements()

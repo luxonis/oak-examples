@@ -43,13 +43,13 @@ This is the repository reference for combining segmentation with unified depth a
 - `CAM_A` provides the RGB source.
 - `Depth` owns depth-source selection and aligns depth back to the color stream.
 - The color stream is resized into the segmentation model input shape.
-- [utils/annotation_node.py](utils/annotation_node.py) consumes the preview, depth, and segmentation mask and emits three derived output frames, each encoded before visualization.
+- [utils/annotation_node.py](utils/annotation_node.py) consumes the preview, depth, and segmentation mask and emits three derived output frames.
 
 ## Constraints
 
 - Depth and masks must use the undistorted preview's pixel grid.
 - The example requires three cameras and aligned depth.
-- Output streams are encoded views, not raw tensors.
+- RVC2 publishes NV12 frames directly from the host to avoid a round trip through the device encoders. RVC4 publishes H.264 streams.
 - This is semantic segmentation plus depth masking, not object-instance-aware 3D measurement.
 
 ## Related Examples

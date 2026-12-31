@@ -1,4 +1,5 @@
 import tempfile
+from pathlib import Path
 from typing import List, Tuple
 
 import cv2
@@ -19,17 +20,18 @@ class RoboflowUploader:
         class_names: List[str],
         bboxes: List[Tuple[int, int, int, int]],
     ):
-        img_file = tempfile.NamedTemporaryFile(suffix=".jpg")
-        cv2.imwrite(img_file.name, frame)
-
-        annotation = make_voc_annotations(
-            class_names, bboxes, frame.shape[1], frame.shape[0]
-        )
-        ann_file = tempfile.NamedTemporaryFile(suffix=".xml", delete=False)
-        with open(ann_file.name, "w") as f:
-            f.write(annotation)
-
-        self.project.upload(image_path=img_file.name, annotation_path=ann_file.name)
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / f"{Path(directory).name}.jpg"
+            annotation = image.with_suffix(".xml")
+            if not cv2.imwrite(str(image), frame):
+                raise OSError("Could not write the upload image")
+            annotation.write_text(
+                make_voc_annotations(
+                    class_names, bboxes, frame.shape[1], frame.shape[0]
+                ),
+                encoding="utf-8",
+            )
+            self.project.upload(image_path=str(image), annotation_path=str(annotation))
 
 
 def make_voc_annotations(

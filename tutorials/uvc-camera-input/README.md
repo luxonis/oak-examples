@@ -6,40 +6,38 @@ Use this when you want to prototype a non-onboard camera as an image source for 
 
 ## Usage
 
-Running this example requires a **Luxonis device** and a USB UVC camera visible to the host running the Python process.
+Connect a Luxonis device. For live input, attach a USB UVC camera to the computer or device that runs the Python process.
 
 - In peripheral mode, the UVC camera must be attached to the host computer.
 - In standalone mode on RVC4, the UVC camera must be attached to the OAK device and visible as `/dev/video*`.
 
 The default source is `auto`, which searches Linux USB video nodes and uses the first one that produces frames. On Windows it falls back to OpenCV camera index `0`.
 
-Available parameters:
+To replay a video, use `--uvc-device path/to/clip.mp4`. Playback follows the frame rate reported by OpenCV when available and stops at the end of the file.
 
-```text
+Here is a list of all available parameters:
+
+```
 -d DEVICE, --device DEVICE
-                    Optional name, DeviceID, or IP of the DepthAI device to connect to.
+                      DepthAI device name, device ID or IP address. (default: None)
 --uvc-device UVC_DEVICE
-                    UVC source to open. Use 'auto', a Linux path like /dev/video2, or an OpenCV index like 0.
---width WIDTH
-                    Requested UVC capture width.
---height HEIGHT
-                    Requested UVC capture height.
---fps FPS
-                    Requested UVC capture FPS.
---fourcc FOURCC
-                    Optional camera FOURCC request, for example MJPG or YUYV.
+                      Use 'auto', a device path such as /dev/video2, an OpenCV index or a video file. (default: auto)
+--width WIDTH         Requested UVC capture width. (default: 1920)
+--height HEIGHT       Requested UVC capture height. (default: 1080)
+--fps FPS             Requested UVC capture FPS. (default: 5)
+--fourcc FOURCC       Camera FOURCC such as MJPG or YUYV (default: '').
 --buffer-size BUFFER_SIZE
-                    Requested OpenCV capture buffer size. Use 0 to keep the backend default.
+                      Requested OpenCV capture buffer size. Use 0 to keep the backend default. (default: 4)
 --output-width OUTPUT_WIDTH
-                    ImageManip output width. Defaults to the requested capture width.
+                      ImageManip output width. Defaults to the requested capture width. (default: None)
 --output-height OUTPUT_HEIGHT
-                    ImageManip output height. Defaults to the requested capture height.
+                      ImageManip output height. Defaults to the requested capture height. (default: None)
 --max-frames MAX_FRAMES
-                    Stop after this many frames. Use 0 to run until interrupted.
+                      Stop after this many frames. Use 0 to run until interrupted. (default: 0)
 --fps-log-interval FPS_LOG_INTERVAL
-                    Print measured delivered FPS every N seconds. Use 0 to disable periodic logging.
+                      Print measured delivered FPS every N seconds. Use 0 to disable periodic logging. (default: 5.0)
 --http-port HTTP_PORT
-                    HTTP port used by the DepthAI Visualizer connection.
+                      HTTP port used by the DepthAI Visualizer connection. (default: 8082)
 ```
 
 ## Peripheral Mode

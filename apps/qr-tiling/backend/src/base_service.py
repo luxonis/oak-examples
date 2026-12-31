@@ -17,7 +17,7 @@ class BaseService(ABC, Generic[PayloadT]):
     """
 
     NAME: ClassVar[str]
-    PAYLOAD_MODEL: ClassVar[type[PayloadT]]
+    PAYLOAD_MODEL: ClassVar[type[BaseModel] | None]
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)

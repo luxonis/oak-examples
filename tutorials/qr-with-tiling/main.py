@@ -53,7 +53,7 @@ with dai.Pipeline(device) as pipeline:
         cam = pipeline.create(dai.node.Camera).build()
         cam_out = cam.requestOutput(IMG_SHAPE, type=frame_type, fps=args.fps_limit)
 
-    grid_size = (args.rows, args.columns)
+    grid_size = (args.columns, args.rows)
 
     tile_manager = pipeline.create(Tiling).build(
         canvasShape=IMG_SHAPE,

@@ -52,7 +52,7 @@ This is the repository reference for short-audio Whisper transcription on OAK4 w
 ## Constraints
 
 - [main.py](main.py) explicitly raises on non-RVC4 platforms.
-- The README notes that host recording crashes in standalone mode; standalone is effectively for pre-recorded audio only.
+- The standalone command uses `--audio_file` with `--file_only`. File input needs FFmpeg. Only microphone recording needs PortAudio.
 
 ## Related Examples
 
@@ -65,4 +65,4 @@ This is the repository reference for short-audio Whisper transcription on OAK4 w
 - `Run:` `python3 main.py`
 - `File mode:` `python3 main.py --audio_file <FILE>`
 - `Success looks like:` the Visualizer shows `Camera` and `Decoded Audio Message`, pressing `r` records a short clip in peripheral mode, and recognized color words drive the LED/tint output
-- `Common failure meaning:` the device is not RVC4, host audio dependencies are missing, or standalone recording was attempted
+- `Common failure meaning:` the device is not RVC4, host audio dependencies are missing, or FFmpeg cannot decode the audio

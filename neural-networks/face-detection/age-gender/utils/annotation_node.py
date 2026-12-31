@@ -1,5 +1,7 @@
+from typing import cast
 from typing import List
 import depthai as dai
+from depthai_nodes import GatheredData
 
 from depthai_nodes import SECONDARY_COLOR
 from depthai.beta import Predictions, Classifications
@@ -18,6 +20,9 @@ class AnnotationNode(dai.node.HostNode):
         return self
 
     def process(self, gather_data_msg: dai.Buffer) -> None:
+        gather_data_msg = cast(
+            GatheredData[dai.ImgDetections, dai.MessageGroup], gather_data_msg
+        )
         img_detections_msg: dai.ImgDetections = gather_data_msg.reference_data
         assert isinstance(img_detections_msg, dai.ImgDetections)
 

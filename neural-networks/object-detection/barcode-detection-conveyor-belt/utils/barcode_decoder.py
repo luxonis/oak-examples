@@ -2,7 +2,6 @@ import logging
 from typing import Callable
 
 import depthai as dai
-from PIL import Image
 import cv2
 
 LOGGER = logging.getLogger(__name__)
@@ -111,20 +110,22 @@ def _decode_with_pyzbar(cv_frame) -> list[bytes]:
     if _PYZBAR_DECODE is None:
         return []
 
-    pil_img = Image.fromarray(cv2.cvtColor(cv_frame, cv2.COLOR_BGR2RGB))
-    barcodes = _PYZBAR_DECODE(pil_img)
+    gray = cv2.cvtColor(cv_frame, cv2.COLOR_BGR2GRAY)
+    barcodes = _PYZBAR_DECODE(gray)
 
     if not barcodes:
-        for angle in (90, 180, 270):
-            rotated = pil_img.rotate(angle, expand=True)
+        for rotation in (
+            cv2.ROTATE_90_COUNTERCLOCKWISE,
+            cv2.ROTATE_180,
+            cv2.ROTATE_90_CLOCKWISE,
+        ):
+            rotated = cv2.rotate(gray, rotation)
             barcodes = _PYZBAR_DECODE(rotated)
             if barcodes:
                 break
 
     if not barcodes:
-        inv_frame = cv2.bitwise_not(cv_frame)
-        inv_pil = Image.fromarray(cv2.cvtColor(inv_frame, cv2.COLOR_BGR2RGB))
-        barcodes = _PYZBAR_DECODE(inv_pil)
+        barcodes = _PYZBAR_DECODE(cv2.bitwise_not(gray))
 
     return [bytes(barcode.data) for barcode in barcodes if barcode.data]
 

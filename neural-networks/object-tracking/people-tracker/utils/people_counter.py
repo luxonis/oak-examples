@@ -38,29 +38,27 @@ class PeopleCounter(dai.node.HostNode):
             id = str(t.id)
             centroid = get_centroid(t.roi)
 
-            # New tracklet, save its centroid
-            if t.status == dai.Tracklet.TrackingStatus.NEW:
-                self.tracking_data[id] = {}  # Reset
-                self.tracking_data[id]["coords"] = centroid
-
-            elif t.status == dai.Tracklet.TrackingStatus.TRACKED:
-                self.tracking_data[id]["lost_count"] = 0
-
-            elif t.status == dai.Tracklet.TrackingStatus.LOST:
-                self.tracking_data[id]["lost_count"] += 1
-
-                # Removes tracklet that has been lost for more than 10 frames
-                if (
-                    self.tracking_data[id]["lost_count"] > 10
-                    and "lost" not in self.tracking_data[id]
-                ):
+            status = dai.Tracklet.TrackingStatus
+            track = self.tracking_data.get(id)
+            if t.status == status.NEW or (t.status == status.TRACKED and track is None):
+                # A dropped NEW message can make TRACKED the first update.
+                self.tracking_data[id] = {"coords": centroid, "lost_count": 0}
+                continue
+            if track is None:
+                continue
+            if t.status == status.REMOVED:
+                if not track.get("finished"):
                     self.terminate_tracklet(id, centroid)
-                    self.tracking_data[id]["lost"] = True
-
-            elif (
-                t.status == dai.Tracklet.TrackingStatus.REMOVED
-            ) and "lost" not in self.tracking_data[id]:
-                self.terminate_tracklet(id, centroid)
+                del self.tracking_data[id]
+            elif track.get("finished"):
+                continue
+            elif t.status == status.TRACKED:
+                track["lost_count"] = 0
+            elif t.status == status.LOST:
+                track["lost_count"] += 1
+                if track["lost_count"] > 10:
+                    self.terminate_tracklet(id, centroid)
+                    track["finished"] = True
 
     def get_img_annotations(self, timestamp: timedelta, sequence_num: int):
         annotation_helper = AnnotationHelper()

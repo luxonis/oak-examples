@@ -50,18 +50,18 @@ Running in peripheral mode requires a host computer and there will be communicat
 python3 main.py
 ```
 
-This will run the WebRTC Streaming example.
+Open `http://localhost:8080` in your browser.
 
 ## Standalone Mode (RVC4 only)
 
 Running the example in the standalone mode, app runs entirely on the device.
 To run the example in this mode, first install the `oakctl` tool using the installation instructions [here](https://docs.luxonis.com/software-v3/oak-apps/oakctl).
 
-The app can then be run with:
+Build the browser client as described above, then run the app from the example directory.
 
 ```bash
 oakctl connect <DEVICE_IP>
 oakctl app run .
 ```
 
-This will run the example with default argument values. If you want to change these values you need to edit the `oakapp.toml` file (refer [here](https://docs.luxonis.com/software-v3/oak-apps/configuration/) for more information about this configuration file).
+Open `http://<DEVICE_IP>:<PORT>` using the port printed by the app. The OAK Agent assigns an available port at startup.

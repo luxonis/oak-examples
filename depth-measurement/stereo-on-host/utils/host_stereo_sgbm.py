@@ -9,7 +9,7 @@ class StereoSGBM(dai.node.HostNode):
     def __init__(self):
         super().__init__()
         self.max_disparity = 96
-        self.stereoProcessor = cv2.StereoSGBM_create(
+        self.stereoProcessor = cv2.StereoSGBM.create(
             minDisparity=0,
             numDisparities=self.max_disparity,
             blockSize=5,

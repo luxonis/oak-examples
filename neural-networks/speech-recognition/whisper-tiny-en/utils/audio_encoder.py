@@ -1,24 +1,21 @@
 import logging
 
 import depthai as dai
-import sounddevice as sd
 import numpy as np
-from whisper.audio import load_audio, log_mel_spectrogram, pad_or_trim
+from whisper.audio import log_mel_spectrogram, pad_or_trim
 
 logger = logging.getLogger(__name__)
 
 
 class AudioEncoder(dai.node.ThreadedHostNode):
-    def __init__(self, audio_file: str = None) -> None:
+    def __init__(self, audio: np.ndarray | None = None) -> None:
         super().__init__()
         self.output = self.createOutput()
-        self.audio_file = audio_file
+        self.audio = audio
 
     def run(self) -> None:
-        if self.audio_file:
-            logger.info(f"Processing audio file: {self.audio_file}")
-            audio = load_audio(self.audio_file)
-            mel_spectrogram = self._process_audio_array(audio)
+        if self.audio is not None:
+            mel_spectrogram = self._process_audio_array(self.audio)
 
             nn_data = dai.NNData()
             nn_data.addTensor(
@@ -39,13 +36,18 @@ class AudioEncoder(dai.node.ThreadedHostNode):
         return mel_spectrogram
 
     def _record_audio_array(self, duration=5, samplerate=16000, channels=1):
-        audio = sd.rec(
-            int(duration * samplerate),
-            samplerate=samplerate,
-            channels=channels,
-            dtype="float32",
-        )
-        sd.wait()
+        import sounddevice as sd
+
+        try:
+            audio = sd.rec(
+                int(duration * samplerate),
+                samplerate=samplerate,
+                channels=channels,
+                dtype="float32",
+            )
+            sd.wait()
+        except sd.PortAudioError as exc:
+            raise OSError(str(exc)) from exc
         logger.info("Audio recording complete.")
         return np.squeeze(audio)
 
@@ -57,7 +59,13 @@ class AudioEncoder(dai.node.ThreadedHostNode):
 
         if key == "r":
             logger.info("Recording audio...")
-            audio = self._record_audio_array()
+            try:
+                audio = self._record_audio_array()
+            except (ImportError, OSError) as exc:
+                logger.error(
+                    "Cannot record from the microphone with PortAudio: %s", exc
+                )
+                return
 
             mel_spectrogram = self._process_audio_array(audio)
 

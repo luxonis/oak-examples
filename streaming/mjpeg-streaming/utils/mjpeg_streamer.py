@@ -1,17 +1,18 @@
 import logging
-
 import threading
+from time import monotonic
 from typing import List
 
 import cv2
 import depthai as dai
 import numpy as np
 
-from utils.server import ThreadedHTTPServer, VideoStreamHandler
+from utils.server import MJPEGServer
 
 logger = logging.getLogger(__name__)
 
 HTTP_SERVER_PORT = 8083
+FRAME_INTERVAL = 1 / 10
 
 
 FONT = cv2.FONT_HERSHEY_SIMPLEX
@@ -21,6 +22,7 @@ COLOR = (0, 255, 0)
 class MJPEGStreamer(dai.node.HostNode):
     def __init__(self) -> None:
         super().__init__()
+        self._next_frame_time = 0.0
 
     def build(
         self, preview: dai.Node.Output, nn: dai.Node.Output, labels: List[str]
@@ -28,10 +30,7 @@ class MJPEGStreamer(dai.node.HostNode):
         self.link_args(preview, nn)
         self.sendProcessingToPipeline(True)
 
-        # Start server
-        self.server = ThreadedHTTPServer(
-            ("0.0.0.0", HTTP_SERVER_PORT), VideoStreamHandler
-        )
+        self.server = MJPEGServer(("0.0.0.0", HTTP_SERVER_PORT))
         self.labels = labels
         th = threading.Thread(target=self.server.serve_forever)
         th.daemon = True
@@ -43,7 +42,6 @@ class MJPEGStreamer(dai.node.HostNode):
     def _draw_detection(self, img: np.ndarray, detection: dai.ImgDetection):
         height, width, _ = img.shape
 
-        # Denormalize bounding box
         x1 = int(detection.xmin * width)
         x2 = int(detection.xmax * width)
         y1 = int(detection.ymin * height)
@@ -70,9 +68,19 @@ class MJPEGStreamer(dai.node.HostNode):
     def process(self, preview: dai.Buffer, nn: dai.ImgDetections) -> None:
         assert isinstance(preview, dai.ImgFrame)
 
+        now = monotonic()
+        if now < self._next_frame_time or not self.server.requested.is_set():
+            return
+
+        if now - self._next_frame_time >= FRAME_INTERVAL:
+            self._next_frame_time = now
+        self._next_frame_time += FRAME_INTERVAL
+
         frame = preview.getCvFrame().copy()
 
         for detection in nn.detections:
             frame = self._draw_detection(frame, detection)
 
-        self.server.frametosend = frame
+        ok, jpeg = cv2.imencode(".jpg", frame)
+        if ok:
+            self.server.publish(jpeg.tobytes())

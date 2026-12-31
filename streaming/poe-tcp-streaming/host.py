@@ -1,6 +1,4 @@
 import logging
-
-import re
 import socket
 
 import cv2
@@ -13,28 +11,43 @@ logger = logging.getLogger(__name__)
 _, args = initialize_argparser()
 
 
-def get_frame(socket, size):
-    bytes = socket.recv(4096)
-    while True:
-        read = 4096
-        if size - len(bytes) < read:
-            read = size - len(bytes)
-        bytes += socket.recv(read)
-        if size == len(bytes):
-            return bytes
+def receive_jpegs(connection):
+    marker = b"ABCDE "
+    max_size = 1920 * 1440 * 3
+    data = bytearray()
+    while chunk := connection.recv(65536):
+        data.extend(chunk)
+        while len(data) >= 32:
+            try:
+                if not data.startswith(marker):
+                    raise ValueError
+                float(data[6:24])  # Validate the timestamp.
+                size = int(data[24:32])
+                if not 0 < size <= max_size:
+                    raise ValueError
+            except ValueError:
+                logger.warning("Skipping invalid frame header")
+                start = data.find(marker, 1)
+                # The marker can span two reads.
+                del data[: start if start >= 0 else 1 - len(marker)]
+                continue
+            if len(data) < 32 + size:
+                break
+            yield data[32 : 32 + size]
+            del data[: 32 + size]
 
 
 def send_lens_pos(socket, value):
     # Leave 28 bytes for other data user might want to send to the device, eg. exposure/iso setting
     header = f"{str(value).ljust(3)},{''.ljust(28)}"  # 32 bytes in total.
     logger.info("Setting manual focus to %s", value)
-    socket.send(bytes(header, encoding="ascii"))
+    socket.sendall(bytes(header, encoding="ascii"))
 
 
 def send_autofocus(socket):
     header = f"AUT,{''.ljust(28)}"  # 32 bytes in total.
     logger.info("Setting autofocus")
-    socket.send(bytes(header, encoding="ascii"))
+    socket.sendall(bytes(header, encoding="ascii"))
 
 
 if args.mode == "client":
@@ -50,17 +63,17 @@ else:
 
 lens_pos = 100
 
-while True:
-    try:
-        header = str(connection.recv(32), encoding="ascii")
-        chunks = re.split(" +", header)
-        if chunks[0] == "ABCDE":
-            ts = float(chunks[1])
-            img_size = int(chunks[2])
-            img = get_frame(connection, img_size)
-            buf = np.frombuffer(img, dtype=np.byte)
-            frame = cv2.imdecode(buf, cv2.IMREAD_COLOR)
-            cv2.imshow("Color", frame)
+try:
+    for img in receive_jpegs(connection):
+        try:
+            frame = cv2.imdecode(np.frombuffer(img, dtype=np.uint8), cv2.IMREAD_COLOR)
+        except cv2.error as e:
+            logger.warning("Skipping invalid JPEG: %s", e)
+            continue
+        if frame is None:
+            logger.warning("Skipping invalid JPEG")
+            continue
+        cv2.imshow("Color", frame)
 
         key = cv2.waitKey(1)
         if key == ord("q"):
@@ -73,7 +86,9 @@ while True:
             send_lens_pos(connection, lens_pos)
         elif key == ord("a"):
             send_autofocus(connection)
-    except Exception as e:
-        logger.error("Error: %s", e)
-
-sock.close()
+except OSError as e:
+    logger.error("Connection closed: %s", e)
+finally:
+    if connection is not sock:
+        connection.close()
+    sock.close()

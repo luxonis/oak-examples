@@ -1,18 +1,21 @@
+from threading import Lock
 from typing import Tuple
 
 import depthai as dai
+
+from .filter_chain import FilterChain
 
 
 class StereoConfigController(dai.node.HostNode):
     def __init__(self):
         super().__init__()
 
-        self._current_cfg = dai.StereoDepthConfig()
-        self._current_cfg.setMedianFilter(dai.MedianFilter.KERNEL_7x7)
-        self._current_cfg.setLeftRightCheck(True)
-        self._current_cfg.setConfidenceThreshold(15)
-        self._current_cfg.setSubpixelFractionalBits(3)
-
+        self._filter_lock = Lock()
+        self.out_filters = self.createOutput(
+            possibleDatatypes=[
+                dai.Node.DatatypeHierarchy(dai.DatatypeEnum.ImageFiltersConfig, False)
+            ]
+        )
         self.out_cfg = self.createOutput(
             possibleDatatypes=[
                 dai.Node.DatatypeHierarchy(dai.DatatypeEnum.StereoDepthConfig, True)
@@ -24,7 +27,10 @@ class StereoConfigController(dai.node.HostNode):
             ]
         )
 
-    def build(self, preview: dai.Node.Output):
+    def build(self, preview: dai.Node.Output, config: dai.StereoDepthConfig):
+        # A fresh StereoDepthConfig can reset decimation on RVC2.
+        self._current_cfg = config
+        self.filters = FilterChain(config.getMaxDisparity())
         self.link_args(preview)
 
         return self
@@ -58,12 +64,27 @@ class StereoConfigController(dai.node.HostNode):
         img_annot.texts.append(conf_thresh)
         img_annot.texts.append(median_filter)
         img_annot.texts.append(lr_check)
+        img_annot.texts.append(
+            self._create_text_annot(
+                "ImageFilters: 1-4 select, f change, [ ] move", (0.05, 0.20)
+            )
+        )
+        with self._filter_lock:
+            labels = self.filters.labels()
+        for i, label in enumerate(labels):
+            img_annot.texts.append(
+                self._create_text_annot(label, (0.05, 0.24 + i * 0.04))
+            )
         img_annots.annotations.append(img_annot)
         img_annots.setTimestamp(frame.getTimestamp())
         self.out_annotations.send(img_annots)
 
     def handle_key_press(self, key: int):
-        if key == ord(","):
+        with self._filter_lock:
+            filters_changed = self.filters.handle_key(key)
+        if filters_changed:
+            self.out_filters.send(self.filters.config())
+        elif key == ord(","):
             curr_thresh = self._current_cfg.getConfidenceThreshold()
             self._current_cfg.setConfidenceThreshold(curr_thresh - 1)
             self.out_cfg.send(self._current_cfg)

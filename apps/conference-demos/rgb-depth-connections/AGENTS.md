@@ -26,8 +26,8 @@ This is the best app-shaped reference for composing RGB, depth, and spatial dete
 - `Entrypoint:` [main.py](main.py)
 - `Standalone path:` [oakapp.toml](oakapp.toml)
 - `Frontend:` none
-- `Runs on:` stereo-capable devices in peripheral mode; RVC4 standalone packaging also exists
-- `Requires:` color camera on `CAM_A`, mono stereo cameras on `CAM_B` and `CAM_C`
+- `Runs on:` depth-capable devices in peripheral mode; RVC4 standalone packaging also exists
+- `Requires:` color camera on `CAM_A`, a calibrated depth source
 - `Input:` RGB, unified depth, and YOLOv6 Nano spatial detections
 - `Output:` `Combined View` and `Detections`
 - `Models:` platform-specific YOLOv6 Nano descriptors in [depthai_models/](depthai_models/)
@@ -61,8 +61,8 @@ This is the best app-shaped reference for composing RGB, depth, and spatial dete
 ## Modification Guide
 
 - `Safe to change:` topic names, depth colormap styling, logo usage, label rendering, bird's-eye scaling constants
-- `Requires care:` fixed camera sockets, sync semantics, flipped-coordinate annotation math, spatial coordinate assumptions in the bird's-eye overlay
-- `Likely to break if changed blindly:` removing on-device sync, moving away from stereo-capable devices, changing the detection label map contract
+- `Requires care:` the RGB socket, sync semantics, flipped-coordinate annotation math, spatial coordinate assumptions in the bird's-eye overlay
+- `Likely to break if changed blindly:` removing on-device sync, changing the RGB and depth frame sizes independently, changing the detection label map contract
 
 ## Common Adaptations
 
@@ -73,8 +73,8 @@ This is the best app-shaped reference for composing RGB, depth, and spatial dete
 
 ## Constraints
 
-- The code assumes `CAM_A`, `CAM_B`, and `CAM_C` are the correct sockets.
-- This example requires stereo hardware and stored calibration.
+- Pass `Depth` to `SpatialDetectionNetwork.build` before reading `depth.depth`. The network sets alignment to its RGB passthrough before the depth graph is built.
+- On RVC2, the depth and RGB pipelines leave seven SHAVEs for YOLOv6. The default eight-SHAVE blob exceeds the available resources.
 - `cam.initialControl.setManualFocus(130)` is hardcoded for the RGB camera.
 - The host-side output is intentionally presentation-shaped rather than a generic reusable UI.
 
@@ -97,4 +97,4 @@ This is the best app-shaped reference for composing RGB, depth, and spatial dete
 - `Run:` `python3 main.py`
 - `Standalone run:` `oakctl app run .`
 - `Success looks like:` the Visualizer shows `Combined View` and `Detections`, with RGB, depth, labels, and the bird's-eye inset aligned in one output
-- `Common failure meaning:` the device lacks the required camera sockets, stereo calibration is unavailable, or the spatial model/runtime setup failed
+- `Common failure meaning:` no calibrated depth source is available, or the spatial model/runtime setup failed

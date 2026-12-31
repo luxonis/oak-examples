@@ -1,5 +1,6 @@
 identifier = "com.example.streaming.webrtc-streaming"
 app_version = "1.0.0"
+assign_frontend_port = true
 
 prepare_container = [
     { type = "RUN", command = "apt-get update" },

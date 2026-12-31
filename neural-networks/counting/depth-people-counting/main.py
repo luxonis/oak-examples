@@ -34,12 +34,12 @@ with dai.Pipeline(device) as pipeline:
 
         left = pipeline.create(dai.node.ReplayVideo)
         left.setReplayVideoFile(os.path.join(args.media_path, "left.mp4"))
-        left.setOutFrameType(dai.ImgFrame.Type.RAW8)
+        left.setOutFrameType(dai.ImgFrame.Type.GRAY8)
         left.setSize(SIZE)
 
         right = pipeline.create(dai.node.ReplayVideo)
         right.setReplayVideoFile(os.path.join(args.media_path, "right.mp4"))
-        right.setOutFrameType(dai.ImgFrame.Type.RAW8)
+        right.setOutFrameType(dai.ImgFrame.Type.GRAY8)
         right.setSize(SIZE)
 
         left_frame_editor = pipeline.create(FrameEditor, dai.CameraBoardSocket.CAM_B)
@@ -67,6 +67,8 @@ with dai.Pipeline(device) as pipeline:
         disparity=stereo.disparity,
         max_disparity=stereo.initialConfig.getMaxDisparity(),
         roi=(50, 50, 550, 350),
+        reference_size=SIZE,
+        disparity_threshold=args.disparity_threshold,
     )
 
     # object tracking

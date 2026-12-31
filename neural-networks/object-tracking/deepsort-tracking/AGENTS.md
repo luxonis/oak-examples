@@ -50,7 +50,7 @@ This is the repository reference for DeepSORT-style tracking using detector outp
 
 - This is a host-tracker example; it is heavier and more stateful than examples that use only `ObjectTracker`.
 - `REQ_WIDTH = 1024` and `REQ_HEIGHT = 768` are chosen deliberately for the two-stage crop flow.
-- Tracking quality depends on both the detector and embedding model, not on one stage alone.
+- Pass one OSNet embedding per detection to `DeepSort.update_tracks` in detection order. The tracker does not compute embeddings on the host.
 
 ## Related Examples
 

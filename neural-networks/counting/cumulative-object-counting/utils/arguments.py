@@ -3,14 +3,12 @@ import argparse
 
 def initialize_argparser():
     """Initialize the argument parser for the script."""
-    parser = argparse.ArgumentParser(
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter
-    )
+    parser = argparse.ArgumentParser()
 
     parser.add_argument(
         "-m",
         "--model",
-        help="Object detection model HubAI reference.",
+        help="HubAI detection model (default: %(default)s).",
         default="luxonis/yolov6-nano:r2-coco-512x288",
         type=str,
     )
@@ -18,7 +16,7 @@ def initialize_argparser():
     parser.add_argument(
         "-d",
         "--device",
-        help="Optional name, DeviceID or IP of the camera to connect to.",
+        help="Camera name, device ID or IP address.",
         required=False,
         default=None,
         type=str,
@@ -27,7 +25,7 @@ def initialize_argparser():
     parser.add_argument(
         "-fps",
         "--fps_limit",
-        help="FPS limit for the model runtime.",
+        help="Frame rate limit in fps. Defaults to 25.",
         required=False,
         default=None,
         type=int,
@@ -36,7 +34,7 @@ def initialize_argparser():
     parser.add_argument(
         "-media",
         "--media_path",
-        help="Path to the media file you aim to run the model on. If not set, the model will run on the camera input.",
+        help="Video file to replay instead of live camera input.",
         required=False,
         default=None,
         type=str,
@@ -45,7 +43,7 @@ def initialize_argparser():
     parser.add_argument(
         "-a",
         "--axis",
-        help="Axis for cumulative counting.",
+        help="Use x for up and down or y for left and right (default: %(default)s).",
         required=False,
         default="x",
         choices=["x", "y"],
@@ -55,7 +53,7 @@ def initialize_argparser():
     parser.add_argument(
         "-roi",
         "--roi_position",
-        help="Position of the axis (if 0.5, axis is placed in the middle of the frame).",
+        help="Line position from 0 to 1 (default: %(default)s).",
         required=False,
         default=0.5,
         type=float,
@@ -63,7 +61,7 @@ def initialize_argparser():
 
     parser.add_argument(
         "--crossing_margin",
-        help="Normalized half-width of the no-count band around the line.",
+        help="Normalized half-width of the crossing band (default: %(default)s).",
         default=0.02,
         type=float,
     )

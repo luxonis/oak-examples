@@ -1,3 +1,4 @@
+from typing import cast
 import depthai as dai
 import numpy as np
 from typing import Tuple
@@ -119,7 +120,7 @@ class WhisperDecoder(dai.node.ThreadedHostNode):
         """Run the decoder and process encoder outputs."""
 
         while self.isRunning():
-            raw_encoder_outputs = self.encoder_input.get()
+            raw_encoder_outputs = cast(dai.NNData, self.encoder_input.get())
             k_cache_cross = raw_encoder_outputs.getTensor("k_cache_cross")
             v_cache_cross = raw_encoder_outputs.getTensor("v_cache_cross")
             ts = raw_encoder_outputs.getTimestamp()

@@ -1,6 +1,6 @@
 import depthai as dai
 from depthai_nodes.node import ParsingNeuralNetwork
-from depthai.beta.node import ImgDetectionsFilter
+from depthai.node import ImgDetectionsFilter
 from .nn_detection_controller import NNDetectionController
 from .label_mapper_node import DetectionsLabelMapper
 from prompting.encoders.textual_prompt_encoder import TextualPromptEncoder
@@ -70,7 +70,7 @@ class NNDetectionNode(dai.node.ThreadedHostNode):
             {"runtime": "dsp", "performance_profile": "default"}
         )
         self._nn.setNumInferenceThreads(1)
-        self._nn.getParser(0).setConfidenceThreshold(confidence)
+        self._nn.getParser(dai.node.DetectionParser).setConfidenceThreshold(confidence)
 
         # A slow detector must drop stale input instead of back-pressuring the
         # camera output that also feeds the independent encoded preview.
@@ -79,13 +79,13 @@ class NNDetectionNode(dai.node.ThreadedHostNode):
         input_frame.link(self._nn.inputs["images"])
 
         # Detection filter
-        self._nn.out.link(self._det_filter.input)
+        self._nn.out.link(self._det_filter.inputs["detections"])
 
         # Add label for visualization (ImgDetectionsExtended)
-        self._det_label_mapper_extended.build(self._det_filter.output)
+        self._det_label_mapper_extended.build(self._det_filter.out)
         self.detections_extended = self._det_label_mapper_extended.out
 
-        self._det_label_mapper.build(self._det_filter.output)
+        self._det_label_mapper.build(self._det_filter.out)
         self.detections = self._det_label_mapper.out
 
         # Prompt encoders

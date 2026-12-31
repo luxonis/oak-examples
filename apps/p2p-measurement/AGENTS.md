@@ -84,6 +84,7 @@ This is the reference for interactive two-point 3D distance measurement. Use it 
 
 ## Constraints
 
+- For repeatable comparisons, pin `--depth-backend` and, for `NEURAL`, `--depth-model`. Keep the RGB alignment and FPS fixed.
 - This example is RVC2/RVC4 peripheral and RVC4 standalone.
 - The backend defaults to `15` FPS when no limit is provided.
 - Measurement quality depends on valid aligned depth for both points.

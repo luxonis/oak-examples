@@ -353,11 +353,12 @@ class CuboidFitter:
         translated_planes = self.translate_planes(distances)
         self.all_planes = np.vstack((self.planes, translated_planes))
 
-        self.corners = []
+        corners = []
         for plane_comb in combinations(self.all_planes, 3):
             point = self.intersect_planes(*plane_comb)
             if point is not None:
-                self.corners.append(point)
+                corners.append(point)
+        self.corners = np.asarray(corners)
 
         if len(self.corners) < 8:
             return np.array([0, 0, 0]), np.array([])

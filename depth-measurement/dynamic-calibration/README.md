@@ -122,6 +122,14 @@ python3 main.py --device 18443010C1BA9D1200
 
 This will run the example on a specific device.
 
+### Interactive calibration with OpenCV
+
+This script opens an OpenCV window with keyboard controls for checking and recalibrating the stereo cameras. Run it from `dynamic-calibration/` in the same Python environment.
+
+```bash
+python3 -m utils.dynamic_calibration_interactive
+```
+
 ## Standalone Mode (RVC4 only)
 
 Running the example in the standalone mode, app runs entirely on the device.

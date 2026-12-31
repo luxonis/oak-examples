@@ -1,6 +1,6 @@
 # Cumulative Object Counting
 
-This DepthAI example counts each tracked object once, on its first crossing of a line. It reports up/down or left/right totals; later crossings by the same track ID do not count. It uses [YOLOv6 Nano](https://models.luxonis.com/luxonis/yolov6-nano/face58c4-45ab-42a0-bafc-19f9fee8a034) by default, or you can supply another detector.
+The counter records the first line crossing for each track ID. It uses [YOLOv6 Nano](https://models.luxonis.com/luxonis/yolov6-nano/face58c4-45ab-42a0-bafc-19f9fee8a034) by default. You can also supply another detector.
 
 The example is inspired by / based on:
 
@@ -23,28 +23,30 @@ Here is a list of all available parameters:
 
 ```
 -m MODEL, --model MODEL
-                      HubAI reference of the object detection model. (default: luxonis/yolov6-nano:r2-coco-512x288)
+                      HubAI detection model (default: luxonis/yolov6-nano:r2-coco-512x288).
 -d DEVICE, --device DEVICE
-                      Optional name, DeviceID or IP of the camera to connect to. (default: None)
+                      Camera name, device ID or IP address.
 -fps FPS_LIMIT, --fps_limit FPS_LIMIT
-                      FPS limit for the model runtime. (default: 25)
+                      Frame rate limit in fps. Defaults to 25.
 -media MEDIA_PATH, --media_path MEDIA_PATH
-                      Path to the media file you aim to run the model on. If not set, the model will run on the camera input. (default: None)
--a AXIS, --axis AXIS
-                      Axis for cumulative counting (either x or y). (default: x)
+                      Video file to replay instead of live camera input.
+-a {x,y}, --axis {x,y}
+                      Use x for up and down or y for left and right (default: x).
 -roi ROI_POSITION, --roi_position ROI_POSITION
-                      Position of the axis (if 0.5, axis is placed in the middle of the frame). (default: 0.5)
+                      Line position from 0 to 1 (default: 0.5).
 --crossing_margin CROSSING_MARGIN
-                      Normalized half-width of the no-count band around the line. (default: 0.02)
+                      Normalized half-width of the crossing band (default: 0.02).
 --track_labels TRACK_LABELS [TRACK_LABELS ...]
-                      Model class IDs to count. By default, count every detected class. (default: None)
+                      Model class IDs to count. By default, count every detected class.
 --show_raw_detections
-                      Show raw detector boxes alongside tracked boxes. (default: False)
+                      Show raw detector boxes in the Visualizer alongside tracked boxes.
 ```
 
 ## Counting behavior and model limits
 
-A crossing requires the same track ID on opposite sides of the `--crossing_margin` band. `LOST` preserves its last side; `REMOVED` clears it. `--axis x` counts up/down and `--axis y` counts left/right.
+The counter records a crossing when the same track ID moves across the entire `--crossing_margin` band. It remembers the last side while the track is `LOST` and forgets it on `REMOVED`. Use `--axis x` for up and down or `--axis y` for left and right.
+
+With `--media_path`, the counter scans the video before playback. It counts at most one crossing per ID per loop and keeps a running total.
 
 Reliable counts require a detector that recognizes the target and a track ID that persists across the line. Use `--model` to choose a suitable detector and `--track_labels` to filter its classes. Class filtering cannot recover missed detections or changed track IDs.
 

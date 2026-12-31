@@ -6,7 +6,7 @@ import numpy as np
 import depthai as dai
 
 from depthai_nodes.node import ParsingNeuralNetwork
-from depthai.beta.node import ImgDetectionsFilter
+from depthai.node import ImgDetectionsFilter
 from .label_mapper_node import DetectionsLabelMapper
 from prompting.encoders.textual_prompt_encoder import TextualPromptEncoder
 from prompting.encoders.visual_prompt_encoder import VisualPromptEncoder
@@ -55,7 +55,7 @@ class NNDetectionController:
         self._nn.inputs["texts"].setReusePreviousMessage(True)
         self._nn.inputs["image_prompts"].setReusePreviousMessage(True)
 
-        parser = self._nn.getParser(0)
+        parser = self._nn.getParser(dai.node.DetectionParser)
         self._parser_config_q = parser.inputConfig.createInputQueue()
         # Runtime configs replace both thresholds; preserve the model's NMS setting.
         self._iou_threshold = parser.initialConfig.iouThreshold
@@ -155,8 +155,8 @@ class NNDetectionController:
             raise ValueError("label_offset must be >= 0")
 
         labels = list(range(label_offset, label_offset + len(label_names)))
-        config = dai.beta.ImgDetectionsFilterConfig()
-        config.confidenceThreshold = 0.0
+        config = dai.ImgDetectionsFilterConfig()
+        config.minConfidence = 0.0
         config.labelsToKeep = labels
         self._filter_config_q.send(config)
 
