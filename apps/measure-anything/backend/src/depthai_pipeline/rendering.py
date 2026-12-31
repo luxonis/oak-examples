@@ -1,5 +1,5 @@
 import base64
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from functools import cached_property
 
@@ -9,6 +9,94 @@ import numpy as np
 
 from depthai_pipeline.geometry import DEPTH_SIZE, CameraProjection, reference_key
 
+_EXPECTED_CLOUD_POINTS = DEPTH_SIZE[0] * DEPTH_SIZE[1]
+_EXPECTED_CLOUD_BYTES = _EXPECTED_CLOUD_POINTS * 12
+_VOID12 = np.dtype((np.void, 12))
+_FLOAT32_EXP_MASK = np.uint32(0x7F800000)
+_FLOAT32_ABS_MASK = np.uint32(0x7FFFFFFF)
+
+
+def _raw_cloud_points(cloud):
+    if hasattr(cloud, "getData") and not (
+        hasattr(cloud, "isColor") and cloud.isColor()
+    ):
+        data = cloud.getData()
+        if (
+            isinstance(data, np.ndarray)
+            and data.nbytes == _EXPECTED_CLOUD_BYTES
+            and data.flags.c_contiguous
+            and data.ctypes.data % 4 == 0
+        ):
+            return data.view(np.float32).reshape(-1, 3)
+    raw = cloud.getPoints()
+    if (
+        isinstance(raw, np.ndarray)
+        and raw.dtype == np.float32
+        and raw.flags.c_contiguous
+    ):
+        return raw
+    return np.ascontiguousarray(raw, dtype=np.float32)
+
+
+def point_validity_masks(raw_points, depth_values=None):
+    """Compute exact (valid_finite, valid_nonzero) masks using uint16/uint32 bitmasks."""
+    if not (
+        isinstance(raw_points, np.ndarray)
+        and raw_points.dtype == np.float32
+        and raw_points.flags.c_contiguous
+    ):
+        raw_points = np.ascontiguousarray(raw_points, dtype=np.float32)
+    u = raw_points.view(np.uint32)
+    finite = (
+        ((u[:, 0] & _FLOAT32_EXP_MASK) != _FLOAT32_EXP_MASK)
+        & ((u[:, 1] & _FLOAT32_EXP_MASK) != _FLOAT32_EXP_MASK)
+        & ((u[:, 2] & _FLOAT32_EXP_MASK) != _FLOAT32_EXP_MASK)
+    )
+    if depth_values is not None:
+        if depth_values.dtype == np.uint16:
+            with np.errstate(over="ignore", under="ignore"):
+                depth_valid = (depth_values - np.uint16(1)) < np.uint16(65534)
+        else:
+            depth_valid = (depth_values > 0) & (depth_values < 65535)
+        valid_finite = depth_valid & finite
+    else:
+        valid_finite = finite
+    nonzero = ((u[:, 0] | u[:, 1] | u[:, 2]) & _FLOAT32_ABS_MASK) != np.uint32(0)
+    return valid_finite, valid_finite & nonzero
+
+
+def gather_points(points, mask):
+    """Gather selected (N, 3) float32 rows via a 12-byte void view."""
+    if not (
+        isinstance(points, np.ndarray)
+        and points.dtype == np.float32
+        and points.flags.c_contiguous
+    ):
+        points = np.ascontiguousarray(points, dtype=np.float32)
+    return points.view(_VOID12).ravel()[mask].view(np.float32).reshape(-1, 3)
+
+
+def point_cloud_from_array(points, reference):
+    """Populate a dai.PointCloudData via raw byte copy instead of setPoints()."""
+    cloud = stamp(dai.PointCloudData(), reference)
+    contiguous = (
+        points
+        if (
+            isinstance(points, np.ndarray)
+            and points.dtype == np.float32
+            and points.flags.c_contiguous
+        )
+        else np.ascontiguousarray(points, dtype=np.float32)
+    )
+    if contiguous.ndim != 2 or contiguous.shape[1] != 3:
+        raise ValueError(
+            f"Expected (N, 3) float32 points, received {contiguous.shape}."
+        )
+    cloud.setData(contiguous.view(np.uint8).reshape(-1))
+    cloud.setWidth(len(contiguous))
+    cloud.setHeight(1)
+    return cloud
+
 
 @dataclass
 class SceneFrame:
@@ -17,11 +105,36 @@ class SceneFrame:
     left: dai.ImgFrame
     right: dai.ImgFrame
     depth: dai.ImgFrame
-    points: np.ndarray
     projection: CameraProjection
     generation: int
     captured_at: str = ""
-    valid_mask: np.ndarray | None = None
+    _raw_points_cache: np.ndarray | None = field(default=None, repr=False)
+
+    @cached_property
+    def _raw_points(self):
+        if self._raw_points_cache is not None:
+            return self._raw_points_cache
+        return _raw_cloud_points(self.cloud)
+
+    @cached_property
+    def _validity_masks(self):
+        return point_validity_masks(self._raw_points, self.depth.getFrame().reshape(-1))
+
+    @cached_property
+    def valid_mask(self):
+        return self._validity_masks[1]
+
+    @cached_property
+    def valid_points(self):
+        return gather_points(self._raw_points, self.valid_mask)
+
+    @cached_property
+    def points(self):
+        pts = np.array(self._raw_points, dtype=np.float32, copy=True)
+        invalid = ~self._validity_masks[0]
+        if invalid.any():
+            pts[invalid] = 0
+        return pts
 
     @cached_property
     def image(self):
@@ -42,8 +155,7 @@ class SceneFrame:
 
     @cached_property
     def filtered_cloud(self):
-        filtered = stamp(dai.PointCloudData(), self.cloud)
-        filtered.setPoints(self.points)
+        filtered = point_cloud_from_array(self.points, self.cloud)
         filtered.setTransformation(self.cloud.getTransformation())
         return filtered
 
@@ -110,39 +222,29 @@ def read_scene(group, generation):
         raise RuntimeError(
             "Aligned depth calibration must match the cloud reference and depth grid."
         )
-    raw_points = cloud.getPoints()
-    if (
-        isinstance(raw_points, np.ndarray)
-        and raw_points.dtype == np.float32
-        and raw_points.flags.c_contiguous
-        and raw_points.flags.owndata
-    ):
-        points = raw_points
-    else:
-        points = np.array(raw_points, dtype=np.float32, copy=True)
-    if points.shape != (DEPTH_SIZE[0] * DEPTH_SIZE[1], 3):
-        raise RuntimeError(
-            f"Expected an organized {DEPTH_SIZE} point cloud, received {points.shape}."
-        )
-    values = depth.getFrame().reshape(-1)
-    valid = (values > 0) & (values < 65535) & np.isfinite(points).all(axis=1)
-    invalid = ~valid
-    if invalid.any():
-        points[invalid] = 0
-    valid_nonzero = valid & (
-        (points[:, 0] != 0) | (points[:, 1] != 0) | (points[:, 2] != 0)
+    raw_points = None
+    data = (
+        cloud.getData()
+        if hasattr(cloud, "getData")
+        and not (hasattr(cloud, "isColor") and cloud.isColor())
+        else None
     )
+    if not (isinstance(data, np.ndarray) and data.nbytes == _EXPECTED_CLOUD_BYTES):
+        raw_points = _raw_cloud_points(cloud)
+        if raw_points.shape != (_EXPECTED_CLOUD_POINTS, 3):
+            raise RuntimeError(
+                f"Expected an organized {DEPTH_SIZE} point cloud, received {raw_points.shape}."
+            )
     return SceneFrame(
         cloud=cloud,
         color=color,
         left=mono_frame(left),
         right=mono_frame(right),
         depth=depth,
-        points=points,
         projection=CameraProjection.from_frame(color),
         generation=generation,
         captured_at=datetime.now(timezone.utc).isoformat(),
-        valid_mask=valid_nonzero,
+        _raw_points_cache=raw_points,
     )
 
 

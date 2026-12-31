@@ -1,4 +1,5 @@
 import os
+import sys
 from datetime import timedelta
 
 import cv2
@@ -31,6 +32,8 @@ def _host_benchmark(pipeline):
 
 
 def init_pipeline(pipeline, fps, evidence, store, workers=1):
+    if workers > 1:
+        cv2.setNumThreads(0 if sys.platform == "darwin" else 1)
     replay_calibration = load_replay_calibration(os.environ.get("DEPTHAI_REPLAY"))
     profile = {
         "configured_fps": fps,

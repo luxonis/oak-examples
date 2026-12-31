@@ -29,11 +29,13 @@ from depthai_pipeline.preview import PreviewRequest
 from depthai_pipeline.rendering import (
     annotated_image,
     candidate_preview,
+    gather_points,
     metadata_record,
     native_annotations,
     object_boxes,
+    point_cloud_from_array,
+    point_validity_masks,
     read_scene,
-    stamp,
 )
 
 logger = logging.getLogger(__name__)
@@ -48,7 +50,7 @@ class Command(dai.Buffer):
 class MeasurementController(dai.node.ThreadedHostNode):
     def __init__(self, profile, evidence=None, store=None, workers=1):
         super().__init__()
-        self.budget = 2 if workers == 1 else workers
+        self.budget = 2 if workers == 1 else workers + 2
         self.ledger = Ledger(self.budget)
         self.pending_scene = None
         self.config_delivery = None
@@ -71,8 +73,8 @@ class MeasurementController(dai.node.ThreadedHostNode):
                 ("calibration", 4),
                 ("verification", 2),
                 ("imu", 4),
-                ("detections", 4),
-                ("measurements", 4),
+                ("detections", max(4, self.budget)),
+                ("measurements", max(4, self.budget)),
                 ("saved", 2),
                 ("scene", 2),
             )
@@ -479,19 +481,14 @@ class MeasurementController(dai.node.ThreadedHostNode):
             self._submit(frame, plane)
 
     def _submit(self, frame, plane):
-        if getattr(frame, "valid_mask", None) is not None:
-            finite = frame.points[frame.valid_mask]
+        if hasattr(frame, "valid_points"):
+            finite = frame.valid_points
+        elif getattr(frame, "valid_mask", None) is not None:
+            finite = gather_points(frame.points, frame.valid_mask)
         else:
-            finite = frame.points[
-                np.isfinite(frame.points).all(axis=1)
-                & (
-                    (frame.points[:, 0] != 0)
-                    | (frame.points[:, 1] != 0)
-                    | (frame.points[:, 2] != 0)
-                )
-            ]
-        cloud = stamp(dai.PointCloudData(), frame.cloud)
-        cloud.setPoints(finite)
+            _, mask = point_validity_masks(frame.points)
+            finite = gather_points(frame.points, mask)
+        cloud = point_cloud_from_array(finite, frame.cloud)
         # Row filtering changes the cloud layout. Retain the calibrated depth
         # rectangle independently for the detector's visibility checks.
         cloud.setTransformation(frame.depth.getTransformation())

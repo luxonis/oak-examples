@@ -254,12 +254,14 @@ def test_actual_streaming_config_barrier_and_retired_half_join():
 def test_newest_pending_group_survives_stale_capture_and_drains_without_more_input():
     with dai.Pipeline(False) as p:
         c = p.create(MeasurementController, profile={}, workers=2)
+        assert c.budget == 4
         c.session.generation = 1
         c.session.phase = CalibrationPhase.READY
         c.session.plane = PLANE
         c._apply_pair = Mock()
         c._submit = Mock()
-        for sequence in (1, 2):
+        initial = tuple(range(1, c.budget + 1))
+        for sequence in initial:
             c.ledger.admit(frame(sequence), PLANE, sources(sequence))
         for sequence in (7, 8, 8, 6, 9):
             c._offer_scene(frame(sequence))
@@ -268,7 +270,7 @@ def test_newest_pending_group_survives_stale_capture_and_drains_without_more_inp
         assert c.ledger.counts["pre_admission_stale"] == 2
         c._advance_admission()
         c._submit.assert_not_called()
-        for sequence in (1, 2):
+        for sequence in initial:
             c._detections(batch(sequence))
             c._measurements(batch(sequence, "measurements"))
             c._advance_admission()
@@ -347,10 +349,10 @@ def test_completion_and_scene_share_one_batch(monkeypatch):
     from depthai_pipeline import nodes
 
     with dai.Pipeline(False) as p:
-        c = ready_controller(p, monkeypatch, (1, 2))
-        c._scene(3)
+        c = ready_controller(p, monkeypatch, (1, 2, 3, 4))
+        c._scene(5)
         c._detections(batch(1))
-        events = {"measurements": batch(1, "measurements"), "scene": 4}
+        events = {"measurements": batch(1, "measurements"), "scene": 6}
         c.isRunning = Mock(side_effect=[True, False])
         c._watchdog = Mock()
         monkeypatch.setattr(
@@ -361,7 +363,7 @@ def test_completion_and_scene_share_one_batch(monkeypatch):
             ),
         )
         c.run()
-        assert list(c.inflight) == [2, 4]
+        assert list(c.inflight) == [2, 3, 4, 6]
         assert c.pending_scene is None
         assert c.ledger.counts["pre_admission_replaced"] == 1
 
